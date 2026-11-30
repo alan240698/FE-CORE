@@ -28,15 +28,38 @@ function withBaseConfig(config = {}) {
     // second line of defense (blocks third-party script/iframe injection, restricts
     // connect-src to our own API), just not maximally strict - tightening to
     // nonce-based CSP is a separate, larger follow-up (see audit roadmap P2).
-    // connect-src hardcodes the API origin the same way apps/*/.env.example does -
-    // see the audit's CFG-1 finding about centralizing this into one config source.
+    //
+    // connect-src reads the SAME env var every app already requires for its own API
+    // calls (NEXT_PUBLIC_API_BASE_URL, ultimately from environments.config.ts via
+    // scripts/generate-infra.ts) - this used to be a 2nd, independent hardcoded copy
+    // of the API origin (see audit-devops-deployment-2026-11-30.md's CFG-1 finding:
+    // the 2 values could silently drift, e.g. a future staging environment changing
+    // the API origin would leave CSP still pointing at the old one and silently
+    // block every API call via connect-src, not via any error that names the real
+    // cause). Verified empirically (not assumed) that Next.js loads .env.local/
+    // .env.* BEFORE requiring this file - process.env.NEXT_PUBLIC_API_BASE_URL is
+    // already populated here at next.config evaluation time.
+    //
+    // Fails loudly here (not silently falling back to a broken CSP directive) if the
+    // var is somehow missing - this actually surfaces the problem EARLIER than
+    // packages/core/api-client/apiBaseUrl.ts's own Zod check, since next.config.js is
+    // evaluated before any app source (including apiBaseUrl.ts) is compiled.
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+    if (!apiBaseUrl) {
+      throw new Error(
+        "withBaseConfig(): NEXT_PUBLIC_API_BASE_URL is not set - required to build " +
+          "the Content-Security-Policy's connect-src directive. Copy .env.example to " +
+          ".env.local (see CONTRIBUTING.md) before building.",
+      );
+    }
+
     const csp = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
       "font-src 'self' data:",
-      "connect-src 'self' https://api.archetype-group.com",
+      `connect-src 'self' ${apiBaseUrl}`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
