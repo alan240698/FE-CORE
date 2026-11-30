@@ -6,4 +6,5 @@ export const vi = createMessages({
   errorTitle: "Da xay ra loi khong mong muon",
   errorRetry: "Thu lai",
   notFoundTitle: "Khong tim thay trang nay",
+  pageLoading: "Dang tai...",
 });
