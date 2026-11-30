@@ -125,6 +125,14 @@ packages/tsconfig/        - shared tsconfig bases
     - A missing/invalid value fails the build IMMEDIATELY (Zod, via
       `packages/env-schema` and `packages/core/api-client/apiBaseUrl.ts`) — this is
       intentional fail-fast behavior, not a bug to work around.
+    - **Never give a `NEXT_PUBLIC_*` env read a hardcoded literal fallback**
+      (`process.env.NEXT_PUBLIC_X ?? "some value"`) — this was a real bug twice (CSP's
+      `connect-src` and a feature flag default, both independently duplicating a value
+      `environments.config.ts`/`feature-flags.config.ts` already owned, kept "in sync"
+      only by a comment). Either read it with no fallback (fail-fast, like
+      `apiBaseUrl.ts`) or import the real default/value and reference that identifier.
+      Enforced by ESLint (`no-hardcoded-env-fallback.js`) — a literal fallback here is a
+      lint error, not just a style nit.
 11. **Feature flags: `feature-flags.config.ts`** (root, same SSOT role as
     `environments.config.ts` — generated into every app's `.env.example` the same way).
     Only add a flag TOGETHER with its first real consumer (a real conditional + a test
