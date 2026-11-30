@@ -18,7 +18,7 @@ export type Breakpoint = keyof typeof BREAKPOINTS;
  * Whether the viewport is AT LEAST `breakpoint` wide - for RENDER logic (mount/unmount
  * a different component entirely), not styling (Tailwind's own `sm:`/`md:`/... classes
  * already handle every purely-visual responsive case with zero JS, see
- * docs/HANDBOOK.md mục 10 - reach for this hook only when the decision is which
+ * docs/HANDBOOK.md section 10 - reach for this hook only when the decision is which
  * COMPONENT to render, not how to style one).
  *
  * SSR-safe BY DESIGN, not by accident: always starts `false` (matching what the
@@ -26,8 +26,8 @@ export type Breakpoint = keyof typeof BREAKPOINTS;
  * AFTER mount. This means the very first client paint intentionally shows the "narrow"
  * result for one tick, even on a wide screen - the deliberate, standard trade-off
  * that avoids a hydration mismatch (see the original hooks-catalog brief's own
- * warning: "không tạo các browser hooks đọc window ngay trong quá trình render mà
- * không có chiến lược SSR" - reading `window.matchMedia` during the INITIAL render,
+ * warning: "don't create a browser hook that reads window during render without
+ * an SSR strategy" - reading `window.matchMedia` during the INITIAL render,
  * before mount, is exactly what this avoids).
  *
  * STATUS (2026-11-27): 0 real consumer in apps/ yet - only this file's own test.

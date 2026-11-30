@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
  *
  * STATUS (2026-11-27): 0 real consumer in apps/ yet - only this file's own test. Built
  * ahead of a concrete UI need (see docs/fe-modular/audit-hooks-helpers-foundation-
- * 2026-11-27.md mục G.1). TRIGGER to wire up a real consumer: a real scroll-position,
+ * 2026-11-27.md section G.1). TRIGGER to wire up a real consumer: a real scroll-position,
  * resize, or other continuously-firing event handler appears (none exists today). If
  * no such handler appears within a reasonable time, consider removing this file rather
  * than letting it sit unconsumed indefinitely - see

@@ -1,29 +1,32 @@
-<!-- Xem CONTRIBUTING.md trước khi mở PR. Commit message phải theo Conventional Commits
-     (bắt buộc bởi commit-msg hook) - PR title nên theo format tương tự. -->
+<!-- Read CONTRIBUTING.md before opening a PR. Commit messages must follow Conventional
+     Commits (enforced by the commit-msg hook) - the PR title should follow a similar
+     format. -->
 
-## Thay đổi gì, và vì sao
+## What changed, and why
 
-<!-- Mô tả root cause nếu là bug fix, không chỉ "fix bug X". Nếu đây là PR SỬA TRỰC TIẾP
-     packages/core (không phải mở rộng qua injectEndpoints()/AuthStrategy mới), giải
-     thích rõ vì sao không mở rộng được - xem packages/core/CLAUDE.md. -->
+<!-- Describe the root cause if this is a bug fix, not just "fix bug X". If this PR
+     EDITS packages/core DIRECTLY (instead of extending it via injectEndpoints()/a new
+     AuthStrategy), explain why it couldn't be done as an extension - see
+     packages/core/CLAUDE.md. -->
 
-## Đã verify bằng cách nào
+## How was this verified
 
-<!-- Lệnh thật đã chạy, không phải "có vẻ ổn". Với thay đổi liên quan basePath/headers/
-     Multi-Zones, verify qua standalone server thật (xem CONTRIBUTING.md mục
-     "Trước khi mở Pull Request") - next start KHÔNG đủ tin cậy cho việc này. -->
+<!-- Real commands you ran, not "looks fine". For a change touching basePath/headers/
+     Multi-Zones, verify against a real standalone server (see CONTRIBUTING.md's
+     "Before opening a Pull Request" section) - next start is NOT reliable enough for
+     this. -->
 
 - [ ] `pnpm run lint && pnpm run type-check && pnpm run test && pnpm run build`
-- [ ] `pnpm run depcruise` (0 vi phạm boundary/circular dependency)
+- [ ] `pnpm run depcruise` (0 boundary/circular-dependency violations)
 - [ ] `pnpm exec prettier --check .`
-- [ ] Nếu sửa `modules.config.ts`/`environments.config.ts`/`feature-flags.config.ts`:
-      đã chạy `pnpm run generate-infra` và commit file sinh ra
-- [ ] Nếu thêm feature flag: có consumer thật + test cho cả 2 trạng thái (không phải
-      flag "để sẵn")
-- [ ] Nếu PR gọi API ngoài (Laravel): response được validate bằng Zod
-      (`transformResponse`), không chỉ ép kiểu tĩnh `as T`
+- [ ] If you edited `modules.config.ts`/`environments.config.ts`/`feature-flags.config.ts`:
+      ran `pnpm run generate-infra` and committed the generated files
+- [ ] If you added a feature flag: it has a real consumer + a test for both states (not
+      a flag "left in place for later")
+- [ ] If this PR calls an external (Laravel) API: the response is validated with Zod
+      (`transformResponse`), not just a static `as T` cast
 
-## Phạm vi ảnh hưởng
+## Blast radius
 
-<!-- Chỉ 1 app/module, hay thay đổi packages/ dùng chung? Nếu dùng chung, CODEOWNERS sẽ
-     tự yêu cầu review từ @archetype-group/frontend-platform. -->
+<!-- Just one app/module, or a change to shared packages/? If shared, CODEOWNERS will
+     automatically require review from @archetype-group/frontend-platform. -->

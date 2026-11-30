@@ -1,26 +1,27 @@
-# HOWTO — các việc thường gặp nhất
+# HOWTO — the most common tasks
 
-> Đây là tài liệu "làm thế nào", không phải "vì sao" — xem `docs/HANDBOOK.md` cho lý do đằng sau
-> mỗi quy tắc. File này chỉ liệt kê các bước thật, kèm ví dụ ngắn tham chiếu file thật đã verify
-> trong chính repo này, cho 3 việc dev mới hay cần làm nhất (xem
-> `engineering-standards-audit-2026-11-26.md` mục I/L.7 — gap "chỉ học qua ví dụ, chưa có HOWTO
-> chung" là lý do file này tồn tại).
+> This is a "how to" document, not a "why" one — see `docs/HANDBOOK.md` for the
+> reasoning behind each rule. This file only lists the real steps, with short examples
+> referencing real, verified files in this exact repo, for the tasks a new dev needs
+> most often (see `engineering-standards-audit-2026-11-26.md` section I/L.7 — the gap
+> "only learnable by example, no general HOWTO" is why this file exists).
 
-## 1. Tạo component UI mới
+## 1. Creating a new UI component
 
-**Khi nào tạo ở `packages/shared/ui/`:** chỉ khi đã có **≥ 2 nơi** cần cùng 1 component (rule-of-2,
-xem `docs/HANDBOOK.md` mục 2). Component chỉ dùng trong 1 module thì đặt ở
-`modules/<module>/components/` (hoặc `app/components/` nếu chỉ dùng trong 1 app, không phải
-module nghiệp vụ — xem `apps/shell/app/components/Nav.tsx`).
+**When to put it in `packages/shared/ui/`:** only once **≥2 places** need the exact same
+component (rule-of-2, see `docs/HANDBOOK.md` section 2). A component used in only 1
+module belongs in `modules/<module>/components/` (or `app/components/` if it's used in
+only 1 app and isn't a business module — see `apps/shell/app/components/Nav.tsx`).
 
-**Các bước** (ví dụ thật: `packages/shared/ui/page-header.tsx`, tạo khi `apps/shell/app/page.tsx`
-và `apps/it-ticket/app/page.tsx` bị phát hiện trùng lặp markup y hệt nhau):
+**Steps** (real example: `packages/shared/ui/page-header.tsx`, created when
+`apps/shell/app/page.tsx` and `apps/it-ticket/app/page.tsx` were found to have the exact
+same duplicated markup):
 
-1. Tên file `lowercase.tsx` nếu ở `packages/shared/ui/` (quy ước shadcn/ui có chủ đích), hoặc
-   `PascalCase.tsx` nếu ở `modules/<module>/components/` hay `app/components/` — không trộn 2 quy
-   ước trong cùng 1 thư mục.
-2. Export 1 function component + 1 `interface <Name>Props` riêng (không inline type trong tham
-   số nếu prop > 1-2 field):
+1. File name `lowercase.tsx` if it's in `packages/shared/ui/` (shadcn/ui convention,
+   deliberate), or `PascalCase.tsx` if it's in `modules/<module>/components/` or
+   `app/components/` — never mix the two conventions in one directory.
+2. Export one function component + its own `interface <Name>Props` (don't inline the
+   type in the parameter if it has more than 1-2 fields):
 
    ```tsx
    import { cn } from "./cn";
@@ -41,45 +42,50 @@ và `apps/it-ticket/app/page.tsx` bị phát hiện trùng lặp markup y hệt 
    }
    ```
 
-3. Thêm export vào file `index.ts` của package/module đó (public surface DUY NHẤT — named export,
-   không `export *`, xem `docs/HANDBOOK.md` mục 1).
-4. Nếu ở `packages/shared/ui/`: thêm `<name>.stories.tsx` cùng tên (xem
-   `packages/shared/ui/page-header.stories.tsx` làm mẫu) — mọi component UI dùng chung đều có
-   story đi kèm.
-5. Styling CHỈ dùng token có sẵn trong `packages/tailwind-config/theme.css`
-   (`--color-ag-*`, `--font-*`) — không hardcode hex/px tùy ý (xem `docs/HANDBOOK.md` mục 10).
+3. Add the export to that package/module's `index.ts` (its ONE public surface — named
+   export, never `export *`, see `docs/HANDBOOK.md` section 1).
+4. If it's in `packages/shared/ui/`: add a matching `<name>.stories.tsx` (see
+   `packages/shared/ui/page-header.stories.tsx` as a template) — every shared UI
+   component has a story alongside it.
+5. Styling ONLY uses the tokens already defined in `packages/tailwind-config/theme.css`
+   (`--color-ag-*`, `--font-*`) — never hardcode an arbitrary hex/px value (see
+   `docs/HANDBOOK.md` section 10).
 
-## 2. Viết custom hook mới
+## 2. Writing a new custom hook
 
-**Khi nào viết:** chỉ khi logic đó thật sự cần tái sử dụng Reac state/effect (không phải logic
-thuần — logic thuần không cần hook, đặt ở `domain/` như hàm thường, xem `docs/HANDBOOK.md` mục 3).
-Nếu hook chỉ đọc 1 field từ Redux store qua nhiều app có `RootState` khác nhau, mô hình tham khảo
-là `packages/core/auth/useAuth.ts` (lưu ý: hook này hiện CHƯA có test riêng — nếu bạn copy mẫu
-này, hãy thêm test, đừng lặp lại gap đó):
+**When to write one:** only when the logic genuinely needs to reuse React state/effects
+(not pure logic — pure logic doesn't need a hook, it belongs in `domain/` as a plain
+function, see `docs/HANDBOOK.md` section 3). If the hook only reads a single field from
+the Redux store across apps with different `RootState` shapes, the reference pattern is
+`packages/core/auth/useAuth.ts` (note: this hook currently has no test of its own — if
+you copy this pattern, add a test, don't repeat that gap):
 
 ```ts
 import { useSelector } from "react-redux";
 import type { AuthState } from "./authSlice";
 
 /**
- * OPEN/CLOSED: hoạt động ở MỌI app bất kể RootState thật của app đó khác nhau thế nào -
- * chỉ cần state có field "auth" (luôn đúng vì StoreProvider luôn wire authReducer dưới "auth").
+ * OPEN/CLOSED: works in EVERY app regardless of that app's actual RootState shape -
+ * it only needs the state to have an "auth" field (always true, since StoreProvider
+ * always wires authReducer under "auth").
  */
 export function useAuth(): AuthState {
   return useSelector((state: { auth: AuthState }) => state.auth);
 }
 ```
 
-Nếu hook gọi API (không phải đọc Redux state thuần), đó là RTK Query endpoint, không phải custom
-hook tự viết — xem mục "2. Thêm API endpoint riêng" trong `packages/core/CLAUDE.md`, dùng
-`baseApi.injectEndpoints()`, hook (`useGetXxxQuery`) tự sinh ra, không viết tay.
+If the hook calls an API (rather than reading plain Redux state), that's an RTK Query
+endpoint, not a hand-written custom hook — see "2. Adding your own API endpoint" in
+`packages/core/CLAUDE.md`, use `baseApi.injectEndpoints()`, the hook (`useGetXxxQuery`)
+is auto-generated, not hand-written.
 
-Tên file `camelCase.ts`, bắt đầu bằng `use` (vd `useAuth.ts`, `useMenu.ts`).
+File name `camelCase.ts`, starting with `use` (e.g. `useAuth.ts`, `useMenu.ts`).
 
-### Khi module của bạn thêm slice Redux ĐẦU TIÊN: thêm `store/hooks.ts`
+### When your module adds its FIRST Redux slice: add `store/hooks.ts`
 
-Đừng dùng `useSelector((state: { yourSlice: YourState }) => ...)` tay ở từng component — dễ gõ
-sai, không đồng bộ khi slice thay đổi. Thêm 1 file `modules/<module>/store/hooks.ts`:
+Don't hand-write `useSelector((state: { yourSlice: YourState }) => ...)` in every
+component — easy to typo, goes out of sync when the slice changes. Add a
+`modules/<module>/store/hooks.ts` file:
 
 ```ts
 import { useDispatch, useSelector } from "react-redux";
@@ -94,25 +100,26 @@ export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
 export const useAppSelector = useSelector.withTypes<RootState>();
 ```
 
-`YourExtra` phải khớp CHÍNH XÁC với `extraReducers` bạn truyền vào `<StoreProvider>` trong
-`app/providers.tsx` — TypeScript không tự bắt được lệch nhau giữa 2 file này (xem ví dụ thật:
-`apps/it-ticket/modules/it-ticket/store/hooks.ts` + `apps/it-ticket/app/providers.tsx`). Dùng
-`useAppSelector`/`useAppDispatch` thay cho `useSelector`/`useDispatch` trần ở mọi component trong
-module từ đây trở đi.
+`YourExtra` must match the `extraReducers` you pass to `<StoreProvider>` in
+`app/providers.tsx` EXACTLY — TypeScript cannot catch a mismatch between these 2 files
+on its own (see the real example: `apps/it-ticket/modules/it-ticket/store/hooks.ts` +
+`apps/it-ticket/app/providers.tsx`). From here on, use `useAppSelector`/`useAppDispatch`
+instead of the bare `useSelector`/`useDispatch` in every component in the module.
 
-## 3. Viết test component mới
+## 3. Writing a new component test
 
-Dùng Vitest + React Testing Library + MSW — **không mock Redux store** (RTK Query không hoạt
-động với `redux-mock-store`, xem root `CLAUDE.md` rule 5). Ví dụ thật:
+Use Vitest + React Testing Library + MSW — **never mock the Redux store** (RTK Query
+doesn't work with `redux-mock-store`, see the root `CLAUDE.md` rule 5). Real example:
 `apps/it-ticket/modules/it-ticket/components/TicketList.test.tsx`.
 
-**Các bước:**
+**Steps:**
 
-1. MSW handler luôn ở file riêng `mocks/handlers.ts`, **không** inline trong file test (kể cả
-   test đơn giản chỉ có 1 handler) — xem `apps/shell/app/mocks/handlers.ts`.
-2. Dùng `renderWithProviders` từ `@archetype/test-utils` (không phải RTL's `render` trần) — bọc
-   sẵn Redux `Provider` thật với `baseApi` middleware.
-3. Khung test tối thiểu:
+1. MSW handlers always live in their own `mocks/handlers.ts` file, **never** inline in
+   the test file (even a simple test with just 1 handler) — see
+   `apps/shell/app/mocks/handlers.ts`.
+2. Use `renderWithProviders` from `@archetype/test-utils` (not RTL's bare `render`) — it
+   already wraps a real Redux `Provider` with the `baseApi` middleware wired in.
+3. Minimal test skeleton:
 
    ```tsx
    import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
@@ -137,19 +144,23 @@ Dùng Vitest + React Testing Library + MSW — **không mock Redux store** (RTK 
    });
    ```
 
-4. Dùng `isError`/`isLoading` (RTK Query flag) để assert trạng thái lỗi/loading, không dựa vào
-   object `error` thô (xem `docs/HANDBOOK.md` mục 9).
-5. RTL không auto-cleanup giữa các test trong repo này (`test.globals: true` không được bật) —
-   `vitest.setup.ts` đã có `afterEach(() => cleanup())` sẵn cho mọi app, không cần tự thêm.
+4. Use `isError`/`isLoading` (RTK Query flags) to assert loading/error state, don't rely
+   on the raw `error` object (see `docs/HANDBOOK.md` section 9).
+5. RTL does NOT auto-cleanup between tests in this repo (`test.globals: true` isn't
+   enabled) — `vitest.setup.ts` already has `afterEach(() => cleanup())` wired in for
+   every app, no need to add it yourself.
 
-## 4. Thêm Redux slice cho module (lần đầu tiên của module đó)
+## 4. Adding a Redux slice to a module (its first one)
 
-> Xem `docs/HANDBOOK.md` mục 7 cho LÝ DO đằng sau từng bước — file này chỉ liệt kê CÁC BƯỚC.
+> See `docs/HANDBOOK.md` section 7 for the REASONING behind each step — this file only
+> lists the STEPS.
 
-**Khi nào cần:** module của bạn có UI state riêng (filter, tab đang chọn, form draft...) — KHÔNG
-phải server data (cái đó luôn qua RTK Query, xem mục 5 dưới).
+**When you need this:** your module has its own UI state (a filter, a selected tab, a
+form draft...) — NOT server data (that always goes through RTK Query, see section 5
+below).
 
-1. Tạo slice (`modules/<module>/store/<name>Slice.ts`), theo đúng mẫu `ticketSlice.ts`:
+1. Create the slice (`modules/<module>/store/<name>Slice.ts`), following
+   `ticketSlice.ts`'s exact pattern:
 
    ```ts
    import { createSlice } from "@reduxjs/toolkit";
@@ -175,13 +186,15 @@ phải server data (cái đó luôn qua RTK Query, xem mục 5 dưới).
    export const yourReducer = yourSlice.reducer;
    ```
 
-   Nếu field này có tập giá trị hữu hạn ĐÃ CÓ sẵn Zod schema (vd 1 enum API contract) — derive từ
-   `.options` của schema đó, KHÔNG hand-type lại tập giá trị (xem `docs/HANDBOOK.md` mục 7.6).
+   If this field's value set already exists as a Zod schema (e.g. an API contract enum)
+   — derive it from that schema's `.options`, don't hand-type the value set again (see
+   `docs/HANDBOOK.md` section 7.6).
 
-2. Tạo `modules/<module>/store/hooks.ts` (xem mục 2 ở trên — pattern `InferRootState`/
-   `useAppSelector`/`useAppDispatch`).
+2. Create `modules/<module>/store/hooks.ts` (see section 2 above — the
+   `InferRootState`/`useAppSelector`/`useAppDispatch` pattern).
 
-3. Wire vào `app/providers.tsx` ("use client" riêng, KHÔNG trực tiếp trong `layout.tsx`):
+3. Wire it into `app/providers.tsx` (its own `"use client"`, NOT directly in
+   `layout.tsx`):
 
    ```tsx
    import { StoreProvider } from "@archetype/core";
@@ -191,18 +204,19 @@ phải server data (cái đó luôn qua RTK Query, xem mục 5 dưới).
    }
    ```
 
-   `{ your: yourReducer }` phải khớp CHÍNH XÁC với `YourExtra` trong `store/hooks.ts` — TypeScript
-   không tự bắt lệch giữa 2 file này.
+   `{ your: yourReducer }` must match `YourExtra` in `store/hooks.ts` EXACTLY —
+   TypeScript cannot catch a mismatch between these 2 files on its own.
 
-4. Dùng trong component qua `useAppSelector`/`useAppDispatch` từ `store/hooks.ts` — KHÔNG
-   `useSelector`/`useDispatch` trần.
+4. Use it in a component via `useAppSelector`/`useAppDispatch` from `store/hooks.ts` —
+   NOT the bare `useSelector`/`useDispatch`.
 
-## 5. Thêm API endpoint mới (RTK Query)
+## 5. Adding a new API endpoint (RTK Query)
 
-**Khi nào cần:** module cần gọi 1 resource mới từ backend Laravel.
+**When you need this:** your module needs to call a new resource on the Laravel
+backend.
 
-1. Trong `modules/<module>/store/<name>Api.ts`, `injectEndpoints()` vào `baseApi` dùng chung —
-   KHÔNG tạo `createApi()` riêng:
+1. In `modules/<module>/store/<name>Api.ts`, `injectEndpoints()` into the shared
+   `baseApi` — do NOT create your own `createApi()`:
 
    ```ts
    import { z } from "zod";
@@ -224,13 +238,15 @@ phải server data (cái đó luôn qua RTK Query, xem mục 5 dưới).
    export const { useGetYourQuery } = yourApi;
    ```
 
-2. Type/schema của response: Zod là SSOT (`z.infer`), KHÔNG viết type tay riêng (xem
-   `docs/HANDBOOK.md` mục 4.4).
-3. `transformResponse` LUÔN qua `parseApiResponse()` (không bare `.parse()`/`as T`) — log rõ lý do
-   trước khi reject dữ liệu sai.
-4. Component dùng `useGetYourQuery()` tự sinh — đọc `isLoading`/`isError`/`data`, KHÔNG tự `fetch()`.
+2. Response type/schema: Zod is the SSOT (`z.infer`), don't hand-write a separate type
+   (see `docs/HANDBOOK.md` section 4.4).
+3. `transformResponse` ALWAYS goes through `parseApiResponse()` (never a bare
+   `.parse()`/`as T`) — it logs the real reason before rejecting bad data.
+4. The component uses the auto-generated `useGetYourQuery()` — read
+   `isLoading`/`isError`/`data`, don't call `fetch()` yourself.
 
 ---
 
-Thiếu HOWTO cho việc gì khác hay gặp? Thêm mục mới vào file này kèm ví dụ thật — đừng viết mẫu lý
-thuyết chưa chạy qua `pnpm run test`/`pnpm run build` thật.
+Missing a HOWTO for something else you run into often? Add a new section to this file
+with a real example — don't write a theoretical sample that hasn't actually been run
+through `pnpm run test`/`pnpm run build`.

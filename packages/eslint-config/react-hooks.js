@@ -29,7 +29,7 @@ module.exports = [
       // Catches exactly the mistake this repo's object-lookup-pattern guidance warns
       // against: a component defined (or chosen via inline conditional component
       // creation) inside another component's render body instead of at module scope -
-      // see docs/HANDBOOK.md's "Tiêu chuẩn tổ chức conditional rendering" section.
+      // see docs/HANDBOOK.md's "Organizing conditional rendering/actions" section.
       "react-hooks/static-components": "error",
       // Only flags a useMemo that doesn't return a value (used for a side effect) -
       // not "should you use useMemo here", a different, narrower correctness check.

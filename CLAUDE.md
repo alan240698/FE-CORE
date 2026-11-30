@@ -185,6 +185,6 @@ research, decisions, and the full real-command setup log live in
 `setup-tu-zero-archetype-frontend.md`.
 
 This repo's OWN `docs/adr/` holds architecture decisions specific to THIS codebase (as
-opposed to the cross-repo research above) — e.g. `0001-khong-chia-se-bundle-giua-cac-zone.md`
+opposed to the cross-repo research above) — e.g. `0001-no-shared-bundle-across-zones.md`
 (why Module Federation / CDN-shared bundles are rejected for now, and the concrete
 threshold for revisiting that).

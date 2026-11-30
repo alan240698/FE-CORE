@@ -1,25 +1,32 @@
-# `@archetype/core` — hợp đồng Open/Closed
+# `@archetype/core` — the Open/Closed contract
 
-> Package này là nền tảng dùng chung cho **mọi** app trong monorepo (`shell`, `it-ticket`, và các module sau này: `hrm`, `abi`, `dml`...). Nguyên tắc sống còn của package này: **đóng để sửa đổi, mở để mở rộng** (Open/Closed Principle). Đọc file này TRƯỚC khi định sửa bất kỳ file nào trong `packages/core/`.
+> This package is the shared foundation for **every** app in the monorepo (`shell`,
+> `it-ticket`, and future modules: `hrm`, `abi`, `dml`...). This package's survival
+> principle: **closed for modification, open for extension** (the Open/Closed
+> Principle). Read this file BEFORE planning to edit any file in `packages/core/`.
 
-## Quy tắc quan trọng nhất
+## The most important rule
 
-**Không bao giờ sửa file trong `packages/core/` để thêm tính năng cho 1 module cụ thể.** Nếu bạn thấy mình cần sửa `packages/core/store/index.ts` hay bất kỳ file nào khác ở đây để module của bạn hoạt động — dừng lại, đó là dấu hiệu bạn đang làm sai cách. Đọc tiếp phần "Cách mở rộng đúng" bên dưới.
+**Never edit a file in `packages/core/` to add a feature for one specific module.** If
+you find yourself needing to edit `packages/core/store/index.ts` or any other file here
+to make your module work — stop, that's a sign you're doing it the wrong way. Read
+"The right way to extend it" below.
 
-## Cái gì CỐ ĐỊNH (đóng, không được sửa)
+## What's FIXED (closed, must not be edited)
 
-| File                | Vai trò cố định                                                                                                                                                                                                                                                              |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth/authSlice.ts` | Duy nhất 1 state: `accessToken`, `user`, `permissions`. Không thêm field riêng cho module nào ở đây (field CHUNG cấp platform như `tenantId` thì khác — xem mục "Open/Closed sẽ tốn kém" bên dưới, vẫn chưa thêm vì chưa có consumer).                                       |
-| `auth/authApi.ts`   | `createBaseQueryWithReauth(strategy)` — cơ chế mutex chống race điều kiện + chuỗi retry khi gặp 401 CỐ ĐỊNH, dùng chung cho MỌI `AuthStrategy` (xem `auth/authApi.test.ts` — có test red/green xác nhận bug thật nếu bỏ mutex). KHÔNG module nào được tự viết lại logic này. |
-| `store/baseApi.ts`  | RTK Query API gốc, `endpoints: () => ({})` — luôn rỗng.                                                                                                                                                                                                                      |
-| `store/index.ts`    | `makeStore()` chỉ có đúng 2 reducer cố định: `auth` + `baseApi`.                                                                                                                                                                                                             |
+| File                | Fixed role                                                                                                                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auth/authSlice.ts` | Exactly 1 state: `accessToken`, `user`, `permissions`. Don't add a module-specific field here (a platform-wide shared field like `tenantId` is different — see "1 Open/Closed point that will be costly" below, still not added because there's no consumer yet).                                |
+| `auth/authApi.ts`   | `createBaseQueryWithReauth(strategy)` — the FIXED mutex-against-race-condition + 401-retry-chain mechanism, shared by EVERY `AuthStrategy` (see `auth/authApi.test.ts` — has a real red/green test confirming a real bug if the mutex is removed). NO module may re-implement this logic itself. |
+| `store/baseApi.ts`  | The root RTK Query API, `endpoints: () => ({})` — always empty.                                                                                                                                                                                                                                  |
+| `store/index.ts`    | `makeStore()` has exactly 2 fixed reducers: `auth` + `baseApi`.                                                                                                                                                                                                                                  |
 
-## Cái gì MỞ (mở rộng được từ bên ngoài, không đụng code ở đây)
+## What's OPEN (extensible from outside, without touching code here)
 
-### 1. Thêm state Redux riêng cho module của bạn
+### 1. Adding Redux state of your own for your module
 
-Dùng tham số `extraReducers` của `makeStore()`/`StoreProvider` — **không** sửa `store/index.ts`:
+Use `makeStore()`/`StoreProvider`'s `extraReducers` parameter — **do not** edit
+`store/index.ts`:
 
 ```ts
 // apps/<module>/app/providers.tsx ("use client")
@@ -31,11 +38,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
 }
 ```
 
-⚠️ **Bắt buộc**: `providers.tsx` phải có `"use client"` và nằm riêng, **không** gọi `StoreProvider` trực tiếp trong `layout.tsx` (Server Component) — một reducer (function) không serialize qua ranh giới RSC, Next.js sẽ build fail. Xem ví dụ thật đã verify tại `apps/it-ticket/app/providers.tsx`.
+⚠️ **Required**: `providers.tsx` must have `"use client"` and live in its own file —
+**never** call `StoreProvider` directly in `layout.tsx` (a Server Component) — a reducer
+(a function) doesn't serialize across the RSC boundary, Next.js will fail the build for
+real. See the real, verified example at `apps/it-ticket/app/providers.tsx`.
 
-### 2. Thêm API endpoint riêng cho module của bạn
+### 2. Adding an API endpoint of your own for your module
 
-Dùng `baseApi.injectEndpoints()` — **không** tạo `createApi()` riêng:
+Use `baseApi.injectEndpoints()` — **do not** create your own `createApi()`:
 
 ```ts
 // modules/<module>/store/yourApi.ts
@@ -50,20 +60,22 @@ const yourApi = baseApi.injectEndpoints({
 export const { useGetSomethingQuery } = yourApi;
 ```
 
-### 3. Đọc trạng thái đăng nhập
+### 3. Reading login state
 
-Dùng `useAuth()` — hoạt động được ở MỌI app dù `RootState` khác nhau (không cần biết toàn bộ `RootState` thật của app đó):
+Use `useAuth()` — works in EVERY app regardless of that app's `RootState` (no need to
+know that app's full real `RootState`):
 
 ```ts
 import { useAuth } from "@archetype/core";
 const { accessToken, user, permissions } = useAuth();
 ```
 
-### 4. Thêm auth strategy khác (SSO/SAML, API-key...) cho 1 module cụ thể
+### 4. Adding a different auth strategy (SSO/SAML, API key...) for one specific module
 
-Viết 1 `AuthStrategy` mới (xem `auth/authStrategy.ts`), gọi `createBaseQueryWithReauth(strategyMoi)`
-cho `baseApi`/`createApi()` RIÊNG của module đó — **không** sửa `cookieJwtStrategy` hay mutex/retry
-logic trong `authApi.ts` (2 cái đó dùng chung cho mọi strategy, kể cả strategy mới):
+Write a new `AuthStrategy` (see `auth/authStrategy.ts`), call
+`createBaseQueryWithReauth(yourNewStrategy)` for that module's OWN `baseApi`/
+`createApi()` — **do not** edit `cookieJwtStrategy` or the mutex/retry logic in
+`authApi.ts` (those 2 are shared by every strategy, including a new one):
 
 ```ts
 // modules/<module>/store/ssoAuthApi.ts
@@ -72,77 +84,117 @@ import type { AuthStrategy } from "@archetype/core";
 
 const ssoStrategy: AuthStrategy = {
   prepareHeaders(headers, state) {
-    /* gắn credential SSO của bạn */ return headers;
+    /* attach your SSO credential */ return headers;
   },
   async refresh(rawBaseQuery, api) {
-    /* logic refresh SSO của bạn */ return true;
+    /* your SSO refresh logic */ return true;
   },
 };
 
 export const baseQueryForSso = createBaseQueryWithReauth(ssoStrategy);
 ```
 
-Hiện tại chỉ có đúng 1 implementation (`cookieJwtStrategy`, dùng cho `baseApi` chung) — chưa có
-module nào cần strategy khác, viết phần này khi THẬT SỰ cần, không viết trước.
+Right now there's exactly 1 implementation (`cookieJwtStrategy`, used by the shared
+`baseApi`) — no module needs a different strategy yet, write this part when it's
+ACTUALLY needed, not ahead of time.
 
-## Public surface — 2 entry point, không phải 1
+## Public surface — 2 entry points, not 1
 
-- **`@archetype/core`** (`index.ts`) — surface CHO MỌI NƠI (Client lẫn Server Component).
-- **`@archetype/core/server`** (`server.ts`) — surface RIÊNG cho Server Component, hiện chỉ có `serverFetch()`.
+- **`@archetype/core`** (`index.ts`) — the surface for EVERYWHERE (both Client and
+  Server Components).
+- **`@archetype/core/server`** (`server.ts`) — a surface JUST for Server Components,
+  currently only `serverFetch()`.
 
-**Vì sao tách làm 2, không gộp chung `index.ts`:** `serverFetch()` import `next/headers` (chỉ dùng được trong Server Component). `index.ts` lại được import bởi Client Component (`StoreProvider`, `useAuth`... trong `apps/*/app/providers.tsx`, có `"use client"`). Next.js bundler phân tích TĨNH toàn bộ module graph của 1 Client Component — nếu `next/headers` có mặt BẤT KỲ ĐÂU trong graph đó (kể cả khi không ai thật sự gọi `serverFetch()`), build FAIL thật
-(`You're importing a module that depends on "next/headers"... Client Component Browser`). Gộp chung 1 barrel export cả code server-only lẫn client-dùng-được chỉ hoạt động được khi KHÔNG CÓ export nào cần API server-only — một khi có, bắt buộc phải tách.
+**Why split into 2, instead of merging into `index.ts`:** `serverFetch()` imports
+`next/headers` (only usable in a Server Component). `index.ts` is also imported by
+Client Components (`StoreProvider`, `useAuth`... in `apps/*/app/providers.tsx`, which
+have `"use client"`). Next.js's bundler STATICALLY analyzes a Client Component's entire
+module graph — if `next/headers` shows up ANYWHERE in that graph (even if nobody
+actually calls `serverFetch()`), the build really FAILS
+(`You're importing a module that depends on "next/headers"... Client Component Browser`).
+A single barrel export mixing server-only code with client-usable code only works as
+long as NONE of its exports need a server-only API — the moment one does, splitting
+becomes mandatory.
 
-`@archetype/core/server` là ngoại lệ CÓ CHỦ ĐÍCH trong ESLint boundaries (`packages/eslint-config/boundaries.js`'s `noDeepImportArchetype`) — nó LÀ 1 public surface đặt tên rõ ràng, không phải import sâu vào file nội bộ. Không bao giờ import sâu kiểu khác (`@archetype/core/auth/authSlice`...) — rule vẫn chặn đúng mọi trường hợp đó.
+`@archetype/core/server` is a DELIBERATE exception in the ESLint boundaries
+(`packages/eslint-config/boundaries.js`'s `noDeepImportArchetype`) — it IS a clearly
+named public surface, not a deep import into an internal file. Never deep-import any
+other way (`@archetype/core/auth/authSlice`...) — the rule still correctly blocks every
+other case.
 
-## `api-client/apiBaseUrl.ts` — validate `NEXT_PUBLIC_API_BASE_URL` độc lập
+## `api-client/apiBaseUrl.ts` — validates `NEXT_PUBLIC_API_BASE_URL` independently
 
-`authApi.ts` đọc `NEXT_PUBLIC_API_BASE_URL` qua file này (tự validate bằng Zod `z.string().url()`,
-KHÔNG đọc `process.env` thẳng) — `packages/core` không thể import `env.ts` đã validate của từng app
-cụ thể (hướng phụ thuộc chỉ đi app → core, không ngược lại), nên tự validate lại đúng 1 biến này
-bằng cùng 1 rule với `@archetype/env-schema`, thay vì tin `process.env` mù quáng.
+`authApi.ts` reads `NEXT_PUBLIC_API_BASE_URL` through this file (self-validated with Zod
+`z.string().url()`, NOT reading `process.env` directly) — `packages/core` cannot import
+any specific app's already-validated `env.ts` (the dependency direction only goes
+app → core, never the reverse), so it validates this one variable itself, using the
+same rule as `@archetype/env-schema`, instead of blindly trusting `process.env`.
 
-> Trước đây có thêm `api-client/httpClient.ts` — fetch wrapper cho nơi RTK Query hook không dùng
-> được (Server Component, script...). Đã XÓA (2026-11-26) vì 0 app nào dùng thật, và nó KHÔNG tương
-> đương RTK Query (không retry 401, không gọi `/auth/refresh`) — giữ 1 abstraction không ai dùng,
-> API shape chưa từng được chứng minh đúng, rủi ro hơn là lợi ích (xem
-> `audit-nextjs-core-principal-architect-2026-11-26.md`, repo `archetype-intranet-new`, finding
-> D-9). **Nếu thật sự cần fetch từ Server Component sau này**: thêm lại tương tự, nhưng viết CÙNG
-> lúc với consumer thật đầu tiên — đừng xây trước khi có nhu cầu.
+> This package used to also have `api-client/httpClient.ts` — a fetch wrapper for
+> places an RTK Query hook couldn't be used (a Server Component, a script...). It was
+> REMOVED (2026-11-26) because 0 app used it for real, and it wasn't equivalent to RTK
+> Query (no 401 retry, didn't call `/auth/refresh`) — keeping an abstraction nobody
+> used, whose API shape had never been proven correct, was more risk than benefit (see
+> `audit-nextjs-core-principal-architect-2026-11-26.md`, repo `archetype-intranet-new`,
+> finding D-9). **If fetching from a Server Component is genuinely needed later**: add
+> something similar again, but write it AT THE SAME TIME as its first real consumer —
+> don't build it ahead of the need.
 
-## Cạm bẫy thật đã gặp: `@types/node` phải tự khai ở TỪNG package, không mượn được
+## A real gotcha already hit: `@types/node` must be declared in EVERY package, it can't be borrowed
 
-`packages/core` dùng `process.env.NEXT_PUBLIC_API_BASE_URL` (trong `api-client/apiBaseUrl.ts`). Đã xác nhận bằng lỗi thật: **dù `packages/core` tự khai `@types/node` trong `devDependencies` của chính nó, bất kỳ package nào khác import `@archetype/core` rồi tự chạy `tsc --noEmit` riêng (vd `packages/shared`) vẫn báo lỗi `TS2580: Cannot find name 'process'`** nếu package đó không tự khai `@types/node` của riêng mình.
+`packages/core` uses `process.env.NEXT_PUBLIC_API_BASE_URL` (in
+`api-client/apiBaseUrl.ts`). Confirmed by a real error: **even though `packages/core`
+declares `@types/node` in its own `devDependencies`, any OTHER package that imports
+`@archetype/core` and runs its own `tsc --noEmit` (e.g. `packages/shared`) still gets
+`TS2580: Cannot find name 'process'`** if that package doesn't declare its own
+`@types/node`.
 
-**Lý do:** pnpm strict mode tạo `node_modules/@types` riêng biệt cho từng package. TypeScript resolve global ambient type (`types` field) bằng cách "đi lên" từ vị trí `tsconfig.json` CỦA PACKAGE ĐANG CHẠY `tsc`, không phải vị trí file nguồn đang được type-check — nên "mượn" `@types/node` qua dependency (`@archetype/core`) **không hoạt động**.
+**Why:** pnpm's strict mode creates a separate `node_modules/@types` for each package.
+TypeScript resolves a global ambient type (the `types` field) by walking UP from the
+location of the `tsconfig.json` of THE PACKAGE ACTUALLY RUNNING `tsc`, not from the
+location of the source file being type-checked — so "borrowing" `@types/node` through a
+dependency (`@archetype/core`) **does not work**.
 
-**Quy tắc áp dụng cho mọi module tương lai:** bất kỳ package/app nào tự chạy `tsc --noEmit` riêng (có script `type-check` trong `package.json`) VÀ import `@archetype/core` (hoặc bất kỳ package nào dùng `process.env`) đều phải tự thêm `"@types/node": "^20"` vào `devDependencies` của chính nó — kể cả khi chính package đó không trực tiếp dùng `process`.
+**Rule for every future module:** any package/app that runs its own `tsc --noEmit`
+(has a `type-check` script in `package.json`) AND imports `@archetype/core` (or any
+package that uses `process.env`) must add its own `"@types/node": "^24"` to its own
+`devDependencies` — even if that package doesn't directly use `process` itself.
 
-## 1 điểm Open/Closed còn lại sẽ TỐN KÉM nếu phải sửa muộn — biết trước, đừng ngạc nhiên
+## 1 remaining Open/Closed point that will be COSTLY to fix later — know this upfront, don't be surprised
 
-> ✅ **Multi-auth-strategy đã xử lý (2026-11-26)**: `authApi.ts` giờ là `createBaseQueryWithReauth(strategy)`
-> nhận `AuthStrategy` (xem mục "4. Thêm auth strategy khác" ở trên) — thêm strategy thứ 2 không
-> còn cần sửa file này nữa. Refactor này 0 thay đổi hành vi (verify bằng test race-condition cũ
-> vẫn pass nguyên vẹn + red/green lại 1 lần nữa để chắc chắn).
+> ✅ **Multi-auth-strategy is handled (2026-11-26)**: `authApi.ts` is now
+> `createBaseQueryWithReauth(strategy)` taking an `AuthStrategy` (see "4. Adding a
+> different auth strategy" above) — adding a 2nd strategy no longer requires editing
+> this file. This refactor changed 0 behavior (verified: the old race-condition test
+> still passes unchanged + a fresh red/green pass to be sure).
 
-**Multi-tenant SaaS** vẫn CHƯA xử lý, cố ý: `auth/authSlice.ts` (CỐ ĐỊNH) không có field
-`tenantId`/`organizationId`. Nếu cần, phải sửa thẳng file này. Hiện tại KHÔNG cần (Archetype Group
-là 1 công ty, không phải SaaS đa khách hàng) — **không thêm field này trước khi có consumer thật**,
-vì 1 field không ai đọc chính là dead code (đúng anti-pattern đã dọn nhiều lần trong dự án này:
-`ticketSlice.statusFilter`, `httpClient`...). Khi thật sự cần: thêm `tenantId: string | null` vào
-`AuthState` + `initialState`, CÙNG LÚC với consumer thật đầu tiên đọc field đó — không phải trước.
+**Multi-tenant SaaS** is still NOT handled, deliberately: `auth/authSlice.ts` (FIXED)
+has no `tenantId`/`organizationId` field. If needed, this file must be edited directly.
+Currently NOT needed (Archetype Group is 1 company, not a multi-tenant SaaS) — **don't
+add this field before there's a real consumer**, since a field nobody reads is exactly
+dead code (the same anti-pattern this project has cleaned up multiple times already:
+`ticketSlice.statusFilter`, `httpClient`...). When it's genuinely needed: add
+`tenantId: string | null` to `AuthState` + `initialState`, AT THE SAME TIME as the first
+real consumer that reads that field — not before.
 
-## Test hiện có — chạy trước khi đổi bất cứ gì
+## Existing tests — run before changing anything
 
 ```bash
-pnpm --filter @archetype/core run test         # 7 test: authSlice + authApi (kể cả race-condition)
+pnpm --filter @archetype/core run test         # 7 tests: authSlice + authApi (including the race condition)
 pnpm --filter @archetype/core run type-check
 ```
 
-Nếu sửa `authApi.ts`, bắt buộc phải giữ test "only calls /auth/refresh ONCE even when 3 requests hit 401 at the same time" pass — đây là test chống đúng bug concurrency đã xảy ra thật khi viết package này lần đầu (xem `setup-tu-zero-archetype-frontend.md`).
+If you edit `authApi.ts`, you must keep the test "only calls /auth/refresh ONCE even
+when 3 requests hit 401 at the same time" passing — this test guards against the exact
+concurrency bug that really happened when this package was first written (see
+`setup-tu-zero-archetype-frontend.md`).
 
-## Liên quan
+## Related
 
-- `audit-best-practice-structure.md` §1.5 — rủi ro race điều kiện xuyên-zone khi refresh token (vẫn cần kiểm tra `RefreshTokenService` phía Laravel, chưa xác nhận xong).
-- `nguyen-tac-code-fe-va-tai-lieu-cho-ai.md` §1.1 — vì sao CLAUDE.md lồng theo từng package/module.
-- `docs/adr/` (log tổng, chưa tạo) — ghi quyết định kiến trúc lớn liên quan tới package này khi có.
+- `audit-best-practice-structure.md` §1.5 — the cross-zone race-condition risk for
+  token refresh (still needs checking against the Laravel `RefreshTokenService`, not
+  yet confirmed).
+- `nguyen-tac-code-fe-va-tai-lieu-cho-ai.md` §1.1 — why `CLAUDE.md` is nested per
+  package/module.
+- `docs/adr/` (the overall decision log) — records major architecture decisions related
+  to this package as they happen.

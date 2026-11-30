@@ -10,7 +10,7 @@ import type { z } from "zod";
  * Query params are EXTERNAL input - a user can hand-edit, bookmark, or share the URL -
  * so they go through the same Zod-validation discipline as every other boundary in
  * this repo (environments.config.ts, feature-flags.config.ts, API responses - see
- * docs/HANDBOOK.md mục 4). Uses `safeParse` + fallback to `defaultValue`, NOT
+ * docs/HANDBOOK.md section 4). Uses `safeParse` + fallback to `defaultValue`, NOT
  * `parse`/throw - unlike a backend contract violation, a malformed query param is
  * routine, recoverable user tampering (same precedent as authApi.ts's refresh-
  * response handling: a broken external value degrades gracefully, it doesn't crash

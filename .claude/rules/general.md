@@ -58,4 +58,4 @@ justification, the handbook has the "why" + real example; don't duplicate that h
     `devDependencies`** — pnpm's strict mode means this cannot be borrowed through a
     dependency even if that dependency already declares it itself. This is a real,
     previously-hit build failure (`TS2580: Cannot find name 'process'`), not a
-    theoretical one — see `packages/core/CLAUDE.md`'s "Cạm bẫy thật đã gặp" section.
+    theoretical one — see `packages/core/CLAUDE.md`'s "A real gotcha already hit" section.

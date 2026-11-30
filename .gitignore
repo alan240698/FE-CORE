@@ -11,7 +11,7 @@ storybook-static/
 # turborepo
 .turbo/
 
-# env files — không bao giờ commit giá trị thật
+# env files — never commit real values
 .env
 .env.local
 .env.*.local

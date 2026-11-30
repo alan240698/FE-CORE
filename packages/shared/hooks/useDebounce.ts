@@ -21,7 +21,7 @@ import { useEffect, useState } from "react";
  *
  * STATUS (2026-11-27): 0 real consumer in apps/ yet - only this file's own test. Built
  * ahead of a concrete UI need (see docs/fe-modular/audit-hooks-helpers-foundation-
- * 2026-11-27.md mục G.1 in the archetype-intranet-new repo) because debounce is a
+ * 2026-11-27.md section G.1 in the archetype-intranet-new repo) because debounce is a
  * stable, industry-standard shape with near-zero risk of guessing the API wrong, and
  * is the single most likely NEXT real need (a text search input). TRIGGER to wire up a
  * real consumer: a search/filter TEXT input appears anywhere (the current status

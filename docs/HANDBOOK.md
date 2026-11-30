@@ -1,96 +1,111 @@
 # Frontend Engineering Handbook — `archetype-frontend`
 
-> Đây là quy ước kỹ thuật CHÍNH THỨC cho repo này. Dựa trên 11+ vòng audit thật (2026-11-26 →
-> 2026-11-27, xem danh sách đầy đủ ở `archetype-intranet-new/docs/fe-modular/`: core architecture,
-> verification, engineering standards, hooks/helpers foundation, architecture/security,
-> common/shared/constants, deep codebase, UI/UX/a11y, dependency/build, production readiness,
-> SEO/web-standards, Redux architecture) — mọi quy tắc ở đây đều bắt nguồn từ bằng chứng thật trong
-> chính codebase này, không phải lý thuyết chung chung. Cập nhật lần cuối: 2026-11-27 (sau đợt
-> "Build a Complete AI-Ready Development Convention & Engineering Rules System").
+> This is the OFFICIAL technical convention for this repo. Based on 11+ rounds of real
+> audits (2026-11-26 → 2026-11-27, see the full list in
+> `archetype-intranet-new/docs/fe-modular/`: core architecture, verification,
+> engineering standards, hooks/helpers foundation, architecture/security,
+> common/shared/constants, deep codebase, UI/UX/a11y, dependency/build, production
+> readiness, SEO/web-standards, Redux architecture) — every rule here comes from real
+> evidence in this exact codebase, not generic theory. Last updated: 2026-11-27 (after
+> the "Build a Complete AI-Ready Development Convention & Engineering Rules System"
+> pass).
 >
-> Đọc file này TRƯỚC khi viết code mới. Đọc thêm `CLAUDE.md` (root) cho quy tắc cấp repo, và
-> `packages/core/CLAUDE.md` cho hợp đồng Open/Closed của package nền tảng.
+> Read this file BEFORE writing new code. Also read `CLAUDE.md` (root) for repo-wide
+> rules, and `packages/core/CLAUDE.md` for the foundation package's Open/Closed
+> contract.
 >
-> Quy ước ngôn ngữ: **code + comment luôn tiếng Anh**, **UI text + tài liệu `.md` (bao gồm file
-> này) luôn tiếng Việt**.
+> Language convention: **code + comments are always English**, and **every `.md`
+> document in this repo (including this file) is always English too** (updated
+> 2026-11-30 — this file used to say UI text + `.md` docs were always Vietnamese; that
+> changed to keep all engineering documentation in English, while end-user-facing UI
+> text via `@archetype/i18n` — e.g. `apps/*/messages/vi.ts` — stays Vietnamese, since
+> that's a completely separate concern: the product's actual users).
 
 ---
 
-## 1. Cấu trúc dự án & quy ước đặt tên file
+## 1. Project structure & file naming conventions
 
-**Quy tắc:**
+**Rule:**
 
 ```
 apps/<app>/
   app/                      - Next.js App Router (layout.tsx, page.tsx, providers.tsx)
-  app/messages/vi.ts        - UI text cấp page của app này (qua @archetype/i18n)
-  app/components/           - component chỉ dùng trong app này (không phải module nghiệp vụ)
+  app/messages/vi.ts        - this app's page-level UI text (via @archetype/i18n)
+  app/components/           - components used only in this app (not a business module)
   modules/<module>/
-    domain/                 - pure business logic, KHÔNG React/Next.js
+    domain/                 - pure business logic, NO React/Next.js
     store/                  - Redux slice + RTK Query injectEndpoints
-    components/             - React component của module
-    types/                  - TypeScript type cho domain data
-    mocks/                  - MSW handler cho test
-    messages/vi.ts          - UI text cấp module (qua @archetype/i18n)
-    featureFlags.ts         - flag reader riêng của module (nếu có flag)
+    components/             - the module's React components
+    types/                  - TypeScript types for domain data
+    mocks/                  - MSW handlers for tests
+    messages/vi.ts          - module-level UI text (via @archetype/i18n)
+    featureFlags.ts         - this module's own flag reader (if it has a flag)
 packages/<package>/
-  index.ts                  - public surface DUY NHẤT, chỉ named export
+  index.ts                  - the ONE public surface, named exports only
 ```
 
-- File component: `PascalCase.tsx` (vd `TicketList.tsx`), trừ `packages/shared/ui/*` dùng
-  `lowercase.tsx` (vd `button.tsx`) — đây là quy ước **shadcn/ui có chủ đích** cho UI primitive, khác
-  component cấp feature. Không trộn 2 quy ước trong cùng 1 thư mục.
-- File hook: `camelCase.ts`, bắt đầu `use` (vd `useAuth.ts`).
-- File logic không phải hook: `camelCase.ts` (vd `ticketSlice.ts`, `authApi.ts`).
-- Test Vitest (unit/component): `<tên>.test.ts(x)`. Test Playwright (E2E): `<tên>.spec.ts`, luôn
-  nằm trong thư mục `e2e/` riêng. **Không bao giờ trộn 2 hậu tố này.**
+- Component files: `PascalCase.tsx` (e.g. `TicketList.tsx`), except `packages/shared/ui/*`
+  which uses `lowercase.tsx` (e.g. `button.tsx`) — this is a **deliberate shadcn/ui
+  convention** for UI primitives, different from feature-level components. Never mix
+  the two conventions in the same directory.
+- Hook files: `camelCase.ts`, starting with `use` (e.g. `useAuth.ts`).
+- Non-hook logic files: `camelCase.ts` (e.g. `ticketSlice.ts`, `authApi.ts`).
+- Vitest tests (unit/component): `<name>.test.ts(x)`. Playwright tests (E2E):
+  `<name>.spec.ts`, always inside their own `e2e/` directory. **Never mix these two
+  suffixes.**
 
-**Vì sao:** cấu trúc `modules/<name>/{domain,store,components,types,mocks,messages}` là convention
-TỰ ĐỘNG được sinh ra bởi `scripts/create-module.ts` cho MỌI module mới — module nào lệch khỏi cấu
-trúc này (như `it-ticket` hiện lệch 1 chỗ — xem Exception bên dưới) sẽ gây nhầm lẫn khi dev đọc
-song song nhiều module.
+**Why:** the `modules/<name>/{domain,store,components,types,mocks,messages}` structure
+is a convention AUTOMATICALLY generated by `scripts/create-module.ts` for EVERY new
+module — any module that drifts from this structure (like `it-ticket` currently drifts
+in one spot — see the Exception below) will confuse a dev reading multiple modules side
+by side.
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```
 apps/it-ticket/modules/it-ticket/store/ticketSlice.ts
 apps/it-ticket/modules/it-ticket/store/ticketApi.ts
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```
-apps/it-ticket/modules/it-ticket/ticketStuff.ts   // trộn slice + api vào 1 file "tiện"
-apps/it-ticket/TicketStore.ts                      // đặt ở app/ thay vì modules/<name>/store/
+apps/it-ticket/modules/it-ticket/ticketStuff.ts   // mixing slice + api into 1 "convenient" file
+apps/it-ticket/TicketStore.ts                      // placed in app/ instead of modules/<name>/store/
 ```
 
-**Ngoại lệ đã biết:** `apps/it-ticket/modules/it-ticket/featureFlags.ts` hiện nằm ở GỐC thư mục
-module, không khớp 6 thư mục con mà `create-module.ts` tự sinh (`engineering-standards-audit`
-finding ES-2). Cho tới khi `create-module.ts` được cập nhật, module MỚI nên tự quyết định đặt
-`featureFlags.ts` ở gốc (giống `it-ticket`) để nhất quán với tiền lệ thật duy nhất đang có, KHÔNG
-tự chế vị trí khác.
+**A known exception:** `apps/it-ticket/modules/it-ticket/featureFlags.ts` currently
+lives at the module directory's ROOT, not matching the 6 subdirectories
+`create-module.ts` auto-generates (`engineering-standards-audit` finding ES-2). Until
+`create-module.ts` is updated, a NEW module should deliberately put `featureFlags.ts` at
+its root (like `it-ticket`) to stay consistent with the one real precedent that exists,
+rather than inventing a different location.
 
 ---
 
-## 2. Tiêu chuẩn implement Component
+## 2. Component implementation standards
 
-**Quy tắc:**
+**Rule:**
 
-1. Component nghiệp vụ (trong `modules/<name>/components/`) LUÔN có `"use client"` nếu dùng hook
-   (useState/useSelector/useGetXQuery...) — mặc định App Router là Server Component.
-2. Early return cho loading/error TRƯỚC khi render nội dung chính — không lồng ternary sâu.
-3. UI text LUÔN qua `@archetype/i18n`'s `createMessages()`, KHÔNG hardcode string tiếng Việt trực
-   tiếp trong JSX.
-4. Props tên: `variant`, `size`, `disabled` cho UI primitive (theo `packages/shared/ui/button.tsx`
-   làm chuẩn) — không tự đặt tên khác (`type`, `kind`, `mode`) cho cùng khái niệm.
-5. Component UI primitive mới trong `packages/shared/ui/` PHẢI dùng `forwardRef` nếu có khả năng cần
-   compose với thư viện khác sau này (Dialog/Dropdown...).
+1. A business component (in `modules/<name>/components/`) ALWAYS has `"use client"` if
+   it uses a hook (useState/useSelector/useGetXQuery...) — App Router defaults to
+   Server Component.
+2. Early-return for loading/error BEFORE rendering the main content — no deeply nested
+   ternaries.
+3. UI text ALWAYS goes through `@archetype/i18n`'s `createMessages()`, NEVER hardcode a
+   Vietnamese string directly in JSX.
+4. Prop names: `variant`, `size`, `disabled` for UI primitives (follow
+   `packages/shared/ui/button.tsx` as the standard) — don't invent other names (`type`,
+   `kind`, `mode`) for the same concept.
+5. A new UI primitive component in `packages/shared/ui/` MUST use `forwardRef` if it
+   might need to compose with another library later (Dialog/Dropdown...).
 
-**Vì sao:** pattern early-return + role="status"/"alert" đã verify đúng chuẩn accessibility (ARIA
-live region ngầm định) qua audit thật — giữ nguyên để mọi component mới đều accessible ngay từ đầu
-mà không cần nghĩ thêm.
+**Why:** the early-return + `role="status"`/`"alert"` pattern has been verified for
+real accessibility correctness (an implicit ARIA live region) through a real audit —
+keep it as-is so every new component is accessible from the start with no extra
+thought needed.
 
-**Ví dụ ĐÚNG** (`apps/it-ticket/modules/it-ticket/components/TicketList.tsx`):
+**Correct example** (`apps/it-ticket/modules/it-ticket/components/TicketList.tsx`):
 
 ```tsx
 "use client";
@@ -106,7 +121,7 @@ export function TicketList() {
 }
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```tsx
 export function TicketList() {
@@ -114,27 +129,29 @@ export function TicketList() {
   return (
     <div>{isLoading ? <p>Dang tai...</p> : error ? <p>Loi</p> : <Table>{/* ... */}</Table>}</div>
   );
-  // sai: string hardcode, ternary lồng, trộn `error` object với `isError` flag
+  // wrong: hardcoded string, nested ternary, mixing the raw `error` object with the `isError` flag
 }
 ```
 
-**Ngoại lệ:** component DEMO/placeholder tạm (vd lúc scaffold module mới, trước khi có nghiệp vụ
-thật) được phép có text hardcode tạm thời — PHẢI thay bằng `@archetype/i18n` trước khi merge vào
-`main`.
+**Exception:** a temporary DEMO/placeholder component (e.g. right after scaffolding a
+new module, before any real business logic exists) is allowed to have temporary
+hardcoded text — it MUST be replaced with `@archetype/i18n` before merging into `main`.
 
-### 2.1 Tổ chức conditional rendering/action — Record lookup thay vì if/else dài
+### 2.1 Organizing conditional rendering/actions — a Record lookup instead of a long if/else
 
-> Nghiên cứu + đo thật 2026-11-30 (không chỉ trích dẫn "lời đồn" trên blog) trước khi viết mục này —
-> xem phần "Vì sao" để biết chính xác số liệu đo được và giới hạn thật của từng công cụ hỗ trợ.
+> Researched + measured for real on 2026-11-30 (not just repeating "common wisdom" from
+> blog posts) before writing this section — see "Why" for the exact numbers measured
+> and each tool's real limitations.
 
-**Quy tắc:** khi 1 nhánh điều kiện (chọn component để render, chọn handler để gọi, chọn label để
-hiển thị) phụ thuộc vào ĐÚNG 1 discriminant SẠCH (string union/enum, vd `TicketStatus`), ưu tiên
-`Record<DiscriminantType, X>` định nghĩa ở **module scope** (ngoài component) thay vì if/else-if
-dài hoặc switch. Dự án này đã có 2 ví dụ thật: `ticketRules.ts`'s `SLA_HOURS_BY_PRIORITY`/
-`ALLOWED_TRANSITIONS`.
+**Rule:** when a conditional branch (which component to render, which handler to call,
+which label to show) depends on exactly ONE clean discriminant (a string union/enum,
+e.g. `TicketStatus`), prefer a `Record<DiscriminantType, X>` defined at **module scope**
+(outside the component) over a long if/else-if chain or a switch. This project already
+has 2 real examples: `ticketRules.ts`'s `SLA_HOURS_BY_PRIORITY`/`ALLOWED_TRANSITIONS`.
 
 ```ts
-// ĐÚNG — module scope, TypeScript tự báo lỗi nếu TicketStatus thêm giá trị mới mà quên thêm key
+// CORRECT — module scope, TypeScript errors automatically if TicketStatus gains a new
+// value and this key is forgotten
 const SLA_HOURS_BY_PRIORITY: Record<TicketPriority, number> = {
   urgent: 4,
   high: 24,
@@ -143,80 +160,96 @@ const SLA_HOURS_BY_PRIORITY: Record<TicketPriority, number> = {
 };
 ```
 
-**Không ép dùng khi:** điều kiện phụ thuộc NHIỀU biến, hoặc mỗi nhánh có logic/side-effect khác hẳn
-nhau (không phải 1 phép tra cứu giá trị→giá trị đơn giản) — if/else hoặc switch vẫn ĐÚNG hơn trong
-trường hợp đó, ép thành Record sẽ làm code rối hơn, không phải tốt hơn.
+**Don't force this when:** a condition depends on MULTIPLE variables, or each branch
+has genuinely distinct logic/side-effects (not a simple value→value lookup) — if/else
+or switch is still CORRECT in that case; forcing it into a Record would make the code
+more confusing, not better.
 
-**Vì sao — ĐÃ ĐÍNH CHÍNH sau khi đo thật (quan trọng)**: lý do ĐÚNG để dùng pattern này là
-**readability + maintainability + TypeScript tự kiểm tra đủ case (exhaustiveness)** —
-**KHÔNG PHẢI vì nhanh hơn**. Đã tự benchmark thật (Node 24.22.3/V8, 20 triệu lần gọi, 4 case,
-đúng quy mô enum thật của dự án — không phải suy đoán từ blog):
+**Why — CORRECTED after measuring for real (important)**: the RIGHT reason to use this
+pattern is **readability + maintainability + TypeScript's free exhaustiveness
+checking** — **NOT because it's faster**. A real benchmark was run (Node 24.22.3/V8, 20
+million calls, 4 cases, matching this project's real enum sizes — not guessed from a
+blog post):
 
-| Cách viết            | Thời gian đo thật (key ngẫu nhiên, trường hợp thực tế nhất) |
-| -------------------- | ----------------------------------------------------------- |
-| `if/else`            | ~265-270ms                                                  |
-| `switch`             | ~260-275ms                                                  |
-| Record/object lookup | ~426-460ms (**chậm hơn**, không nhanh hơn)                  |
-| `Map` lookup         | ~345-360ms (chậm hơn)                                       |
+| Approach             | Real measured time (random key, the most realistic case) |
+| -------------------- | -------------------------------------------------------- |
+| `if/else`            | ~265-270ms                                               |
+| `switch`             | ~260-275ms                                               |
+| Record/object lookup | ~426-460ms (**slower**, not faster)                      |
+| `Map` lookup         | ~345-360ms (slower)                                      |
 
-Ở quy mô **4 nhánh**, `if/else`/`switch` thật ra NHANH HƠN object/Map lookup trong V8 (string so sánh
-`===` rất rẻ; truy cập property bằng key ĐỘNG có chi phí hash lookup thật) — ngược với "lời đồn"
-phổ biến. Không có nguồn nào trên internet đồng thuận rõ ràng theo 1 hướng (benchmark cộng đồng mâu
-thuẫn nhau tùy version V8). Ở quy mô UI thực tế (gọi vài lần/render, không phải 20 triệu lần/giây),
-chênh lệch này **không có ý nghĩa thực tế theo bất kỳ hướng nào** — đừng chọn pattern này vì nghĩ nó
-nhanh hơn, chọn vì nó DỄ ĐỌC + AN TOÀN KIỂU DỮ LIỆU hơn.
+At a scale of **4 branches**, `if/else`/`switch` are actually FASTER than object/Map
+lookup in V8 (string `===` comparison is very cheap; accessing a property with a
+DYNAMIC key has a real hash-lookup cost) — the opposite of the common "common wisdom".
+No source online agrees clearly in one direction (community benchmarks contradict each
+other depending on the V8 version). At real UI scale (called a handful of times per
+render, not 20 million times per second), this difference **has no practical
+significance in either direction** — don't pick this pattern because you think it's
+faster, pick it because it's MORE READABLE + TYPE-SAFER.
 
-### 2.2 Có cần `useMemo`/hook riêng cho Record lookup không — KHÔNG, nếu scope đúng
+### 2.2 Does a Record lookup need `useMemo`/its own hook — NO, if scoped correctly
 
-**Quy tắc:**
+**Rule:**
 
-1. Nếu Record/mapping KHÔNG phụ thuộc props/state (thuần tĩnh, như `SLA_HOURS_BY_PRIORITY`) →
-   **định nghĩa ở module scope, KHÔNG BAO GIỜ cần `useMemo`.** `useMemo` chỉ có tác dụng trong 1
-   component instance, 1 lần/render — 1 `const` ở module scope đã là "tạo đúng 1 lần, dùng chung
-   cho MỌI instance", tốt hơn `useMemo` (0 chi phí hook, 0 lần tính lại nào, kể cả lần đầu).
-2. Nếu Record/mapping PHẢI tạo lại mỗi render (giá trị bên trong phụ thuộc props/state/closure) →
-   **vẫn KHÔNG cần `useMemo` theo mặc định** — tạo 1 object vài key là cực rẻ, rẻ hơn cả chi phí của
-   chính `useMemo` (so sánh dependency array + giữ cache). Chỉ thêm `useMemo` khi có bằng chứng
-   profiling thật cho thấy downstream có `React.memo` child phụ thuộc vào reference identity của
-   kết quả — đúng nguyên tắc chung đã có ở mục 14.
-3. **KHÔNG tạo hook riêng (`useObjectLookup`/`useRecordMap`...) cho pattern này** — đã nghiên cứu kỹ
-   cơ chế: không có vòng đời/side-effect nào cần 1 hook quản lý ở đây, chỉ là 1 biểu thức JS thuần
-   (`const C = MAP[key]`). Tạo hook sẽ là abstraction không có giá trị thực (vi phạm rule-of-2 +
-   "không tạo abstraction không cần thiết").
-4. **Giá trị bên trong Record (component/handler) PHẢI là reference ổn định** (khai báo ở module
-   scope, KHÔNG định nghĩa component/hàm bên trong component cha) — đây là lỗi quan trọng hơn cả
-   memoization: nếu giá trị trong map là 1 component ĐƯỢC ĐỊNH NGHĨA bên trong component cha,
-   React coi đó là 1 "type" mới MỖI LẦN RENDER (so sánh theo reference), unmount+mount lại toàn bộ
-   subtree (mất state, phá DOM) — bất kể bản thân Record có ổn định hay không.
+1. If the Record/mapping does NOT depend on props/state (purely static, like
+   `SLA_HOURS_BY_PRIORITY`) → **define it at module scope, NEVER needs `useMemo`.**
+   `useMemo` only has an effect within 1 component instance, once per render — a
+   module-scope `const` already is "created exactly once, shared by EVERY instance",
+   which beats `useMemo` (0 hook overhead, 0 recomputation ever, not even the first
+   time).
+2. If the Record/mapping MUST be rebuilt every render (its values depend on
+   props/state/a closure) → **still does NOT need `useMemo` by default** — building a
+   small, few-key object is extremely cheap, cheaper than the cost of `useMemo` itself
+   (comparing the dependency array + maintaining the cache). Only add `useMemo` when
+   there's real profiling evidence that a downstream `React.memo` child depends on the
+   result's reference identity — the same general principle already in section 14.
+3. **Do NOT create a dedicated hook (`useObjectLookup`/`useRecordMap`...) for this
+   pattern** — the mechanism has been researched carefully: there's no lifecycle/side
+   effect here that needs a hook to manage, it's just a plain JS expression
+   (`const C = MAP[key]`). Creating a hook would be an abstraction with no real value
+   (violates rule-of-2 + "don't create unnecessary abstractions").
+4. **The values inside the Record (component/handler) MUST be stable references**
+   (declared at module scope, NOT defined inside the parent component) — this is a more
+   important mistake than memoization: if a value in the map is a component DEFINED
+   INSIDE the parent component, React treats it as a new "type" EVERY RENDER (compared
+   by reference), unmounting+remounting the entire subtree (losing state, destroying
+   the DOM) — regardless of whether the Record itself is stable.
 
-**Công cụ hỗ trợ tự động (đã bật, verify thật)**: ESLint `react-hooks/static-components` bắt được
-TRƯỜNG HỢP ĐƠN GIẢN (component định nghĩa + render trực tiếp bên trong component cha) — xác nhận
-bằng test thật. **Giới hạn đã xác nhận bằng test thật**: rule này KHÔNG bắt được khi component được
-định nghĩa bên trong rồi đưa vào 1 Record/object trước khi render gián tiếp qua `MAP[key]` — static
-analysis không trace qua được lớp gián tiếp đó. Vì vậy quy tắc #4 ở trên VẪN PHẢI tuân thủ bằng kỷ
-luật/code review, không chỉ dựa vào tool.
+**Automated tooling support (enabled, verified for real)**: ESLint's
+`react-hooks/static-components` catches the SIMPLE CASE (a component defined +
+rendered directly inside its parent) — confirmed with a real test. **A limitation
+confirmed with a real test**: this rule does NOT catch a component defined inline and
+then put into a `Record`/object before being rendered indirectly via `MAP[key]` —
+static analysis doesn't trace through that layer of indirection. So rule #4 above
+STILL must be followed through discipline/code review, not just relying on the tool.
 
 ---
 
-## 3. Tiêu chuẩn implement Custom Hook
+## 3. Custom hook implementation standards
 
-**Quy tắc:**
+**Rule:**
 
-1. Chỉ viết hook thủ công khi có **use case thật, lặp lại ≥ 2 nơi** hoặc logic đủ phức tạp cần tách
-   riêng để test độc lập. KHÔNG viết hook "phòng trước" (xem `packages/core/auth/useAuth.ts` —
-   case DUY NHẤT hiện có, đúng chuẩn: single responsibility, SSR-safe vì chỉ `useSelector`).
-2. Tên hook PHẢI khớp chính xác hành vi trả về — không đặt tên chung chung (`useData`, `useLogic`).
-3. Hook dùng browser API (window, document, localStorage) PHẢI tự guard `typeof window !==
-"undefined"` — codebase hiện tại CHƯA có hook nào cần việc này (0 hook dùng browser API), nhưng
-   mọi hook tương lai phải tuân thủ nếu cần.
-4. Hook có side-effect (subscription, event listener) PHẢI cleanup trong `useEffect`'s return
-   function — codebase hiện tại 0 `useEffect` nào tồn tại (dấu hiệu kỷ luật tốt, không phải thiếu).
+1. Only write a hand-written hook when there's a **real use case, repeated in ≥2
+   places**, or logic complex enough to need isolating for independent testing. Do NOT
+   write a hook "just in case" (see `packages/core/auth/useAuth.ts` — the ONLY current
+   case, and it's correct: single responsibility, SSR-safe since it's just a
+   `useSelector`).
+2. The hook's name MUST exactly match the behavior it returns — don't use a generic
+   name (`useData`, `useLogic`).
+3. A hook using a browser API (window, document, localStorage) MUST guard
+   `typeof window !== "undefined"` itself — the current codebase does NOT yet have any
+   hook that needs this (0 hooks use a browser API), but every future hook must follow
+   this if needed.
+4. A hook with a side effect (subscription, event listener) MUST clean up in its
+   `useEffect`'s return function — the current codebase has 0 `useEffect` anywhere (a
+   sign of good discipline, not a gap).
 
-**Vì sao:** audit xác nhận 100% hook phổ biến (`useBoolean`, `useDebounce`, `useLocalStorage`...)
-đều KHÔNG có use case thật trong repo này — viết trước sẽ là abstraction chết, đúng anti-pattern đã
-nhiều lần bị xóa (`httpClient` v1, `ticketSlice.statusFilter` trước khi dogfood).
+**Why:** an audit confirmed 100% of the popular hooks (`useBoolean`, `useDebounce`,
+`useLocalStorage`...) have NO real use case in this repo — writing them ahead of time
+would be a dead abstraction, the exact anti-pattern that's already been removed
+multiple times (`httpClient` v1, `ticketSlice.statusFilter` before it was dogfooded).
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```ts
 // packages/core/auth/useAuth.ts
@@ -225,43 +258,51 @@ export function useAuth(): AuthState {
 }
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```ts
-// Viết hook "cho chắc" dù chưa ai cần
+// Writing a hook "just to be safe" even though nobody needs it yet
 export function useDebounce<T>(value: T, delay: number): T {
-  // ... 20 dòng logic, 0 component nào gọi hook này
+  // ... 20 lines of logic, 0 component calls this hook
 }
 ```
 
-**Ngoại lệ:** nếu PR thêm 1 component thật sự cần debounce (vd search box cho module thứ 2), viết
-hook CÙNG LÚC với component đó, không viết trước.
+**Exception:** if a PR adds a component that genuinely needs debouncing (e.g. a search
+box for a 2nd module), write the hook AT THE SAME TIME as that component, not ahead of
+it.
 
 ---
 
-## 4. Tiêu chuẩn TypeScript
+## 4. TypeScript standards
 
-**Quy tắc:**
+**Rule:**
 
-1. `strict: true` + `noUncheckedIndexedAccess: true` bắt buộc cho MỌI package/app (đã cấu hình ở
-   `packages/tsconfig/base.json`, kế thừa qua `extends`).
-2. **Không `any`** trừ khi có comment giải thích rõ root cause (tiền lệ DUY NHẤT được chấp nhận:
-   `packages/env-schema/index.ts`'s `as never` — giải thích branded-key-type của thư viện ngoài).
-3. `import type { X }` riêng dòng cho type-only import — không trộn `import { type X, y }`.
-4. **Dữ liệu từ API ngoài (Laravel) PHẢI validate bằng Zod runtime**, không chỉ ép kiểu tĩnh (`as
-T`). _(Quy tắc từ `engineering-standards-audit` finding TS-NEW-1 — **đã áp dụng đầy đủ** ở cả 3
-   điểm gọi API thật: `ticketApi.ts`/`useMenu.ts` qua `parseApiResponse()` dùng chung
-   (`packages/core/api-client/parseApiResponse.ts`, log lỗi trước khi rethrow), `authApi.ts`'s
-   refresh response qua `safeParse` + fallback `clearCredentials()`. `serverFetch()` cũng validate
-   cùng cơ chế — xem `audit-deep-codebase-2026-11-27.md`, repo `archetype-intranet-new`.)_
-5. `catch` block PHẢI bind biến lỗi và log lại (`catch (err) { console.error(err); ... }`) trừ khi
-   có lý do rõ ràng để nuốt lỗi (và phải ghi comment giải thích).
+1. `strict: true` + `noUncheckedIndexedAccess: true` are mandatory for EVERY
+   package/app (already configured in `packages/tsconfig/base.json`, inherited via
+   `extends`).
+2. **No `any`** unless there's a comment clearly explaining the root cause (the ONLY
+   accepted precedent: `packages/env-schema/index.ts`'s `as never` — explaining an
+   external library's branded-key-type).
+3. `import type { X }` on its own line for a type-only import — don't mix
+   `import { type X, y }`.
+4. **Data from an external API (Laravel) MUST be validated with Zod at runtime**, not
+   just a static type cast (`as T`). _(A rule from the `engineering-standards-audit`
+   finding TS-NEW-1 — **now fully applied** at all 3 real API call sites:
+   `ticketApi.ts`/`useMenu.ts` via the shared `parseApiResponse()`
+   (`packages/core/api-client/parseApiResponse.ts`, logs the error before rethrowing),
+   `authApi.ts`'s refresh response via `safeParse` + a `clearCredentials()` fallback.
+   `serverFetch()` also validates through the same mechanism — see
+   `audit-deep-codebase-2026-11-27.md`, repo `archetype-intranet-new`.)_
+5. A `catch` block MUST bind the error variable and log it (`catch (err) {
+console.error(err); ... }`) unless there's a clear reason to swallow it (and that
+   reason must be explained in a comment).
 
-**Vì sao:** mọi config/env trong repo (`environments.config.ts`, `feature-flags.config.ts`,
-`modules.config.ts`) đều fail-fast bằng Zod — nguyên tắc này PHẢI áp dụng nhất quán tới ranh giới
-rủi ro cao nhất (dữ liệu từ hệ thống ngoài), không chỉ dừng ở config nội bộ.
+**Why:** every config/env value in this repo (`environments.config.ts`,
+`feature-flags.config.ts`, `modules.config.ts`) fails fast via Zod — this principle
+MUST be applied consistently all the way to the highest-risk boundary (data from an
+external system), not stop at internal config.
 
-**Ví dụ ĐÚNG (đã áp dụng thật — xem mục 4.4):**
+**Correct example (actually applied today — see section 4.4):**
 
 ```ts
 const TicketSchema = z.object({
@@ -282,75 +323,84 @@ const ticketApi = baseApi.injectEndpoints({
 });
 ```
 
-**Ví dụ SAI (không còn tồn tại trong codebase — giữ lại làm phản ví dụ):**
+**Incorrect example (no longer exists in the codebase — kept as a counter-example):**
 
 ```ts
-// cast thẳng, không parse — đây CHÍNH LÀ gap TS-NEW-1 đã tồn tại ở authApi.ts trước khi sửa
+// a direct cast, no parsing — this IS exactly the TS-NEW-1 gap that used to exist in
+// authApi.ts before it was fixed
 api.dispatch(setCredentials(refreshResult.data as { accessToken: string }));
 ```
 
-**Ngoại lệ:** script build-time nội bộ (`scripts/generate-infra.ts`, `scripts/create-module.ts`)
-không cần Zod cho output tự sinh của chính nó — rủi ro khác hẳn dữ liệu từ hệ thống ngoài.
+**Exception:** internal build-time scripts (`scripts/generate-infra.ts`,
+`scripts/create-module.ts`) don't need Zod for their own self-generated output — a
+completely different risk from data coming from an external system.
 
 ---
 
-## 5. Tiêu chuẩn implement Utility & Service
+## 5. Utility & Service implementation standards
 
-**Quy tắc:**
+**Rule:**
 
-1. Chỉ tạo utility dùng chung khi có **≥ 2 nơi** cần cùng logic (rule-of-2 cho utility, chặt hơn
-   component vì chi phí viết utility rất thấp — dễ bị lạm dụng).
-2. Utility đặt ở `packages/shared/ui/` nếu LIÊN QUAN styling (như `cn.ts`); đặt ở package riêng nếu
-   là logic thuần không liên quan UI (chưa có tiền lệ — tạo `packages/utils/` khi cần, đừng nhét vào
-   `packages/shared`).
-3. Service gọi API ngoài LUÔN qua `baseApi.injectEndpoints()` (client) hoặc
-   `@archetype/core/server`'s `serverFetch()` (Server Component) — KHÔNG tự viết `fetch()` rải rác.
+1. Only create a shared utility when **≥2 places** need the same logic (a stricter
+   rule-of-2 than for components, since the cost of writing a utility is very low —
+   easy to overuse).
+2. Put a utility in `packages/shared/ui/` if it's styling-RELATED (like `cn.ts`); put
+   it in its own package if it's pure logic unrelated to UI (no precedent yet — create
+   `packages/utils/` when needed, don't stuff it into `packages/shared`).
+3. A service calling an external API ALWAYS goes through `baseApi.injectEndpoints()`
+   (client) or `@archetype/core/server`'s `serverFetch()` (Server Component) — do NOT
+   hand-write scattered `fetch()` calls.
 
-**Vì sao:** `cn()` (`clsx`+`tailwind-merge`) là utility DUY NHẤT hiện có, đúng chuẩn vì có ≥ 10 nơi
-dùng (mọi component UI). `formatDate`/`isDefined`/`groupBy`... CHƯA tồn tại vì 0 use case thật — xem
-`engineering-standards-audit` mục F.
+**Why:** `cn()` (`clsx`+`tailwind-merge`) is the ONLY existing utility, and it's
+correct because it's used in ≥10 places (every UI component). `formatDate`/
+`isDefined`/`groupBy`... do NOT exist yet because there's 0 real use case — see
+`engineering-standards-audit` section F.
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```ts
-// packages/shared/ui/cn.ts — đúng vì ≥10 component cần merge class
+// packages/shared/ui/cn.ts — correct because ≥10 components need to merge classes
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```ts
-// Tạo formatDate() dù chưa component nào hiển thị ngày tháng cho user
+// Creating formatDate() even though no component displays a date to the user yet
 export function formatDate(iso: string): string {
   /* ... */
 }
 ```
 
-**Ngoại lệ:** utility validate/parse (Zod schema) được tạo TRƯỚC khi có 2 consumer nếu đó là 1 phần
-của fix an toàn bắt buộc (vd mục 4.4) — an toàn > rule-of-2 trong trường hợp này.
+**Exception:** a validate/parse utility (a Zod schema) may be created BEFORE there are
+2 consumers if it's part of a mandatory safety fix (e.g. section 4.4) — safety beats
+rule-of-2 in that case.
 
 ---
 
-## 6. Tiêu chuẩn tích hợp API
+## 6. API integration standards
 
-**Quy tắc:**
+**Rule:**
 
-1. MỌI gọi API tới Laravel backend đi qua `baseApi.injectEndpoints()` (RTK Query) — KHÔNG tạo
-   `createApi()` riêng, KHÔNG tự `fetch()` trong component.
-2. Server Component cần data ban đầu dùng `@archetype/core/server`'s `serverFetch(path, fallback)`
-   — luôn truyền `fallback`, luôn coi kết quả là PLACEHOLDER cho client-side RTK Query, không phải
-   nguồn sự thật duy nhất.
-3. `baseUrl` LUÔN qua `apiBaseUrl` (`packages/core/api-client/apiBaseUrl.ts`, tự validate Zod) —
-   KHÔNG đọc `process.env.NEXT_PUBLIC_API_BASE_URL` trực tiếp ở bất kỳ đâu khác.
-4. Auth header/refresh LUÔN qua `baseQueryWithReauth`/`AuthStrategy` — KHÔNG module nào tự gọi
-   `/auth/refresh`.
+1. EVERY call to the Laravel backend goes through `baseApi.injectEndpoints()` (RTK
+   Query) — do NOT create your own `createApi()`, do NOT `fetch()` directly in a
+   component.
+2. A Server Component that needs initial data uses `@archetype/core/server`'s
+   `serverFetch(path, fallback)` — always pass a `fallback`, always treat the result as
+   a PLACEHOLDER for the client-side RTK Query, never as the sole source of truth.
+3. `baseUrl` ALWAYS goes through `apiBaseUrl`
+   (`packages/core/api-client/apiBaseUrl.ts`, self-validated with Zod) — do NOT read
+   `process.env.NEXT_PUBLIC_API_BASE_URL` directly anywhere else.
+4. Auth headers/refresh ALWAYS go through `baseQueryWithReauth`/`AuthStrategy` — NO
+   module calls `/auth/refresh` itself.
 
-**Vì sao:** đây là cơ chế Open/Closed đã verify kỹ (mutex chống race condition, test red/green) —
-tự viết lại sẽ mất cơ chế chống 401-race và dễ bug lặp lại y hệt bug đã fix trước đây.
+**Why:** this is an Open/Closed mechanism that's been carefully verified (a mutex
+against the race condition, a red/green test) — reimplementing it loses the protection
+against the 401 race and risks reintroducing the exact bug already fixed before.
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```ts
 // modules/<module>/store/xApi.ts
@@ -361,39 +411,43 @@ const xApi = baseApi.injectEndpoints({
 export const { useGetXQuery } = xApi;
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```ts
-// Tự fetch trong component, bỏ qua RTK Query/mutex
+// Fetching directly in a component, bypassing RTK Query/the mutex
 useEffect(() => {
   fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/x`).then(...);
 }, []);
 ```
 
-**Ngoại lệ:** không có — đây là quy tắc CỐ ĐỊNH (Closed), xem `packages/core/CLAUDE.md`.
+**Exception:** none — this is a FIXED (Closed) rule, see `packages/core/CLAUDE.md`.
 
 ---
 
-## 7. Tiêu chuẩn quản lý State & Redux
+## 7. State management & Redux standards
 
-> Đã audit chuyên sâu ở `audit-redux-architecture-2026-11-27.md` (repo `archetype-intranet-new`) —
-> 0 Critical/High tìm được, 1 Medium (đã sửa, xem mục 7.6). Mục này mở rộng từ bản cũ để phản ánh
-> đầy đủ kết luận đó.
+> Deeply audited in `audit-redux-architecture-2026-11-27.md` (repo
+> `archetype-intranet-new`) — 0 Critical/High found, 1 Medium (fixed, see section 7.6).
+> This section expands on the previous version to fully reflect that audit's
+> conclusions.
 
-### 7.1 Ownership — ai giữ state gì
+### 7.1 Ownership — who owns which state
 
-1. State chung toàn app (auth) → `packages/core` (CỐ ĐỊNH, không sửa — xem
+1. App-wide shared state (auth) → `packages/core` (FIXED, do not edit — see
    `packages/core/CLAUDE.md`).
-2. State riêng module → `extraReducers` của `makeStore()`/`StoreProvider`, wire qua
-   `app/providers.tsx` ("use client" riêng) — KHÔNG gọi `StoreProvider` trực tiếp trong `layout.tsx`
-   (Server Component không truyền được function qua ranh giới RSC — bug build THẬT đã xảy ra, không
-   phải sở thích, 0 ngoại lệ).
-3. Server state (data từ API) → RTK Query cache, KHÔNG đồng bộ thủ công vào Redux state riêng.
-4. State chỉ cần cho 1 component → `useState` cục bộ, KHÔNG đẩy lên Redux "cho chắc".
-5. Feature flag kiểm soát hiển thị → đọc qua hàm riêng module (`featureFlags.ts`), KHÔNG lưu trong
-   Redux state.
+2. A module's own state → `makeStore()`/`StoreProvider`'s `extraReducers`, wired
+   through `app/providers.tsx` (its own `"use client"`) — do NOT call `StoreProvider`
+   directly in `layout.tsx` (a Server Component cannot pass a function across the RSC
+   boundary — a REAL build bug that has actually happened, not a preference, 0
+   exceptions).
+3. Server state (data from an API) → the RTK Query cache, do NOT manually sync it into
+   a separate Redux state.
+4. State needed by only 1 component → local `useState`, do NOT push it up to Redux
+   "just to be safe."
+5. A feature flag controlling visibility → read through the module's own function
+   (`featureFlags.ts`), do NOT store it in Redux state.
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```tsx
 // app/providers.tsx ("use client")
@@ -404,10 +458,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
 }
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```tsx
-// layout.tsx (Server Component) — build FAIL thật: function không serialize qua RSC
+// layout.tsx (a Server Component) — a REAL build FAILURE: a function doesn't serialize across the RSC boundary
 import { yourReducer } from "../modules/<module>/store/yourSlice";
 export default function RootLayout({ children }) {
   return <StoreProvider extraReducers={{ yourKey: yourReducer }}>{children}</StoreProvider>;
@@ -416,58 +470,70 @@ export default function RootLayout({ children }) {
 
 ### 7.2 Slices, Actions & Reducers
 
-1. Luôn `createSlice` (KHÔNG `createReducer`/`createAction` rời rạc) — Immer tự bảo vệ khỏi
-   mutation ngoài ý muốn.
-2. Tên action: `set<Noun>`/`clear<Noun>`/`toggle<Noun>` — verb trước, PascalCase phần còn lại (vd
-   `setCredentials`, `setStatusFilter`). KHÔNG hand-write action type string — để `createSlice` tự
-   sinh (`"<sliceName>/<actionName>"`).
-3. Mỗi slice đúng 1 trách nhiệm (vd `ticketSlice` chỉ giữ `statusFilter`, KHÔNG kiêm thêm state
-   không liên quan "cho tiện").
-4. KHÔNG tạo action riêng cho 1 giá trị đơn giản nếu reducer hiện tại đã đáp ứng — 1 field, 1
-   action là đủ, không cần tách `setStatusFilterOpen()`/`setStatusFilterClosed()` riêng từng giá trị.
-5. `createAsyncThunk`: KHÔNG dùng trong dự án này — RTK Query (`baseApi.injectEndpoints()`) đã phủ
-   100% nhu cầu async. Thêm thunk sẽ là 2 cơ chế async song song không cần thiết.
+1. Always `createSlice` (do NOT use standalone `createReducer`/`createAction`) — Immer
+   automatically guards against accidental mutation.
+2. Action names: `set<Noun>`/`clear<Noun>`/`toggle<Noun>` — verb first, PascalCase for
+   the rest (e.g. `setCredentials`, `setStatusFilter`). Do NOT hand-write the action
+   type string — let `createSlice` auto-generate it (`"<sliceName>/<actionName>"`).
+3. Each slice has exactly 1 responsibility (e.g. `ticketSlice` only holds
+   `statusFilter`, it does NOT also hold unrelated state "for convenience").
+4. Do NOT create a separate action for a single simple value change if the current
+   reducer already handles it — 1 field, 1 action is enough, no need to split into
+   `setStatusFilterOpen()`/`setStatusFilterClosed()` per value.
+5. `createAsyncThunk`: do NOT use it in this project — RTK Query
+   (`baseApi.injectEndpoints()`) already covers 100% of the async need. Adding a thunk
+   would be 2 unnecessary parallel async mechanisms.
 
 ### 7.3 Selectors
 
-1. Selector đọc 1 field đơn giản → viết **inline** tại nơi dùng (`useAppSelector((s) =>
-s.ticket.statusFilter)`), KHÔNG cần tách hàm riêng.
-2. Selector dùng được ở MỌI app bất kể `RootState` khác nhau (như `useAuth()`) → viết thành 1 hook
-   riêng ở `packages/core`, nhận type tối thiểu cần (`{ auth: AuthState }`), KHÔNG phụ thuộc
-   `RootState` đầy đủ của app gọi nó.
-3. `createSelector`/reselect: **CHƯA dùng, đúng vì chưa cần** — 0 selector nào tính toán tốn kém từ
-   nhiều field/slice trong dự án hiện tại. Chỉ thêm khi có bằng chứng profiling thật (xem mục 14).
-4. Mỗi module có slice Redux riêng PHẢI có `store/hooks.ts` xuất `useAppSelector`/`useAppDispatch`
-   (qua react-redux v9.1's `useSelector.withTypes()`/`useDispatch.withTypes()`, **KHÔNG** tự viết
-   `createTypedHooks()` factory) — xem `docs/HOWTO.md` mục 4 cho các bước đầy đủ.
+1. A selector reading 1 simple field → write it **inline** at its call site
+   (`useAppSelector((s) => s.ticket.statusFilter)`), no need for a separate function.
+2. A selector usable across EVERY app regardless of a different `RootState` (like
+   `useAuth()`) → write it as its own hook in `packages/core`, taking the minimal type
+   it needs (`{ auth: AuthState }`), NOT depending on the calling app's full
+   `RootState`.
+3. `createSelector`/reselect: **NOT used yet, correctly so, because it's not needed
+   yet** — 0 selector in the current project does an expensive computation across
+   multiple fields/slices. Only add it with real profiling evidence (see section 14).
+4. Every module with its own Redux slice MUST have a `store/hooks.ts` exporting
+   `useAppSelector`/`useAppDispatch` (via react-redux v9.1's
+   `useSelector.withTypes()`/`useDispatch.withTypes()`, **do NOT** hand-write a
+   `createTypedHooks()` factory) — see `docs/HOWTO.md` section 4 for the full steps.
 
 ### 7.4 Async & API Integration
 
-1. MỌI async/server-state đi qua RTK Query (`baseApi.injectEndpoints()`) — slice KHÔNG BAO GIỜ tự
-   gọi API hay giữ `isLoading`/`error` tay.
-2. Response normalization qua Zod's `transformResponse` (dùng `parseApiResponse()` helper dùng
-   chung) — KHÔNG qua `createEntityAdapter` trừ khi dữ liệu thật sự cần chuẩn hóa quan hệ cha-con
-   (hiện chưa có use case nào).
-3. Race condition giữa nhiều request đồng thời (vd 401-refresh) → mutex dùng chung
-   (`createBaseQueryWithReauth`), KHÔNG tự viết cơ chế khóa riêng ở module.
+1. ALL async/server state goes through RTK Query (`baseApi.injectEndpoints()`) — a
+   slice NEVER calls an API itself or holds `isLoading`/`error` by hand.
+2. Response normalization goes through Zod's `transformResponse` (using the shared
+   `parseApiResponse()` helper) — NOT through `createEntityAdapter` unless the data
+   genuinely needs parent-child relationship normalization (no such use case exists
+   yet).
+3. A race condition between multiple concurrent requests (e.g. the 401-refresh) → the
+   shared mutex (`createBaseQueryWithReauth`), do NOT hand-write a separate locking
+   mechanism per module.
 
 ### 7.5 Common & Shared Redux Logic
 
-1. Chỉ đưa logic lên `packages/core` khi THẬT SỰ dùng chung ≥2 module (vd mutex 401-refresh).
-   KHÔNG tạo `commonSlice` gom mọi state "không thuộc module cụ thể nào" — nếu chưa có ≥2 module
-   cần, giữ state đó ở module sở hữu nó.
-2. KHÔNG kéo business logic (vd `getSlaDeadline()`, `canTransitionTo()`) lên `packages/core`/shared
-   chỉ vì "có thể dùng lại sau" — giữ ở `domain/` của module sở hữu, chuyển lên common CHỈ KHI có
-   module thứ 2 thật sự cần y hệt logic đó.
+1. Only push logic up to `packages/core` when it's GENUINELY shared by ≥2 modules (e.g.
+   the 401-refresh mutex). Do NOT create a `commonSlice` to collect every piece of
+   state "not belonging to any specific module" — if there isn't yet ≥2 modules that
+   need it, keep that state in the module that owns it.
+2. Do NOT pull business logic (e.g. `getSlaDeadline()`, `canTransitionTo()`) up to
+   `packages/core`/shared just because it "could be reused later" — keep it in the
+   owning module's `domain/`, move it to common ONLY WHEN a 2nd module genuinely needs
+   the exact same logic.
 
-### 7.6 Constants & Status Values — tránh duplicate source of truth
+### 7.6 Constants & Status Values — avoiding a duplicate source of truth
 
-1. Giá trị status/enum đã có Zod schema làm SSOT (vd `TicketStatusSchema`) → MỌI nơi khác cần tập
-   giá trị đó PHẢI derive từ schema (`TicketStatusSchema.options`), KHÔNG hand-type lại.
-2. RTK Query đã cung cấp `isLoading`/`isSuccess`/`isError` dạng boolean — KHÔNG tự tạo constant
-   `"loading"`/`"success"`/`"error"` string để so sánh tay.
+1. A status/enum value that already has a Zod schema as its SSOT (e.g.
+   `TicketStatusSchema`) → EVERY other place that needs that value set MUST derive it
+   from the schema (`TicketStatusSchema.options`), do NOT hand-type it again.
+2. RTK Query already provides `isLoading`/`isSuccess`/`isError` as booleans — do NOT
+   create your own `"loading"`/`"success"`/`"error"` string constants to compare by
+   hand.
 
-**Ví dụ ĐÚNG** (sửa thật, xem `audit-redux-architecture-2026-11-27.md` finding #1):
+**Correct example** (a real fix, see `audit-redux-architecture-2026-11-27.md` finding
+#1):
 
 ```ts
 // apps/it-ticket/modules/it-ticket/components/TicketList.tsx
@@ -475,86 +541,97 @@ import { TicketStatusSchema } from "../types/ticket";
 const STATUS_OPTIONS = ["all", ...TicketStatusSchema.options];
 ```
 
-**Ví dụ SAI** (đã tồn tại thật trước khi sửa — 2 nguồn định nghĩa cho cùng 1 tập giá trị):
+**Incorrect example** (actually existed before being fixed — 2 sources of truth for the
+same value set):
 
 ```ts
-const STATUS_OPTIONS = ["all", "open", "in_progress", "resolved", "closed"]; // hand-duplicate
+const STATUS_OPTIONS = ["all", "open", "in_progress", "resolved", "closed"]; // hand-duplicated
 ```
 
 ### 7.7 Persistence
 
-**Cố ý KHÔNG có `redux-persist` hay cơ chế persist nào** — access token chỉ sống trong Redux
-memory, mất khi reload trang. KHÔNG tự thêm persistence cho `auth` slice (sẽ lưu credential ra
-ngoài memory, vi phạm chuẩn bảo mật đã audit kỹ) hay bất kỳ slice nào khác mà chưa có yêu cầu rõ
-ràng + đánh giá bảo mật riêng.
+**Deliberately NO `redux-persist` or any persistence mechanism** — the access token
+only lives in Redux memory, lost on page reload. Do NOT add persistence for the `auth`
+slice yourself (it would store a credential outside memory, violating the carefully
+audited security standard) or for any other slice without a clear requirement + its own
+separate security review.
 
 ---
 
-## 8. Tiêu chuẩn implement Form
+## 8. Form implementation standards
 
-**Quy tắc:**
+**Rule:**
 
-1. Hiện CHƯA có form thật nào (chỉ có `<select>` filter, không phải "form" submit/validate) —
-   KHÔNG cài `react-hook-form`/`formik` cho tới khi có form tạo/sửa dữ liệu đầu tiên.
-2. Khi form đầu tiên xuất hiện: dùng `react-hook-form` + Zod resolver (nhất quán với toàn bộ
-   validate pattern đã dùng ở config/env) — không chọn thư viện khác không có lý do.
-3. Field đơn giản (filter, search) KHÔNG cần thư viện form — dùng controlled input + state/Redux
-   trực tiếp, như `TicketList`'s `<select>` hiện tại.
+1. There is currently NO real form (only a `<select>` filter, not a submit/validate
+   "form") — do NOT install `react-hook-form`/`formik` until the first real
+   create/edit-data form exists.
+2. When the first form appears: use `react-hook-form` + a Zod resolver (consistent
+   with the validation pattern already used everywhere for config/env) — don't pick a
+   different library without a reason.
+3. A simple field (filter, search) does NOT need a form library — use a controlled
+   input + state/Redux directly, like `TicketList`'s current `<select>`.
 
-**Vì sao:** tránh cài đặt hạ tầng form trước khi có nhu cầu thật — đúng tinh thần toàn bộ dự án.
+**Why:** avoid installing form infrastructure before there's a real need — the same
+spirit as the entire project.
 
-**Ngoại lệ:** không áp dụng cho tới khi có PR đầu tiên thêm form thật.
+**Exception:** not applicable until the first PR that adds a real form.
 
 ---
 
-## 9. Tiêu chuẩn xử lý lỗi (Error Handling)
+## 9. Error handling standards
 
-**Quy tắc:**
+**Rule:**
 
-1. RTK Query: kiểm tra lỗi bằng **`isError`** (boolean flag), KHÔNG dùng `error` truthy-check —
-   thống nhất 1 chuẩn, đã áp dụng đúng ở MỌI consumer hiện có (`Nav.tsx`, `TicketList.tsx`).
-2. `serverFetch()`/Server Component: lỗi bất kỳ → trả `fallback`, KHÔNG throw — để client-side RTK
-   Query (có retry/refresh) xử lý tiếp.
-3. `catch` PHẢI bind biến và log (`console.error`) — không `catch {}` im lặng (xem mục 4.5).
-4. Error UI LUÔN dùng `role="alert"` + message qua `@archetype/i18n`.
+1. RTK Query: check for an error using **`isError`** (the boolean flag), do NOT use a
+   truthy-check on `error` — one consistent standard, already correctly applied at
+   EVERY existing consumer (`Nav.tsx`, `TicketList.tsx`).
+2. `serverFetch()`/Server Component: any error → return the `fallback`, do NOT throw —
+   let the client-side RTK Query (which has retry/refresh) handle it from there.
+3. `catch` MUST bind the variable and log it (`console.error`) — never a silent
+   `catch {}` (see section 4.5).
+4. Error UI ALWAYS uses `role="alert"` + a message through `@archetype/i18n`.
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```tsx
 const { data, isLoading, isError } = useGetXQuery();
 if (isError) return <p role="alert">{vi.loadError}</p>;
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```tsx
 const { data, error } = useGetXQuery();
-if (error) return <p>Loi roi</p>; // sai: dùng `error` thay vì `isError`, hardcode text
+if (error) return <p>Loi roi</p>; // wrong: using `error` instead of `isError`, hardcoded text
 ```
 
 ---
 
-## 10. Tiêu chuẩn Styling & Design System
+## 10. Styling & Design System standards
 
-**Quy tắc:**
+**Rule:**
 
-1. Màu + font LUÔN qua token `packages/tailwind-config/theme.css` (`--color-ag-*`, `--font-sans`,
-   `--font-heading`) — KHÔNG hardcode mã màu/tên font trực tiếp trong class.
-2. Merge class LUÔN qua `cn()` — KHÔNG nối string thủ công (`className={base + " " + extra}`).
-3. Spacing/shadow/border-radius: **CHƯA có token riêng** (gap đã biết) — tạm dùng giá trị Tailwind
-   mặc định nhất quán (vd luôn `rounded` không đổi sang `rounded-lg` tùy ý) cho tới khi token được
-   thêm.
-4. App mới dùng `packages/shared/ui` PHẢI thêm `@source "../../../packages/shared/**/*.{ts,tsx}";`
-   vào `globals.css` — thiếu dòng này Tailwind sẽ không quét ra class, bug đã gặp thật.
-5. Dark mode: CỐ Ý CHƯA làm — không tự thêm `dark:` class nào cho tới khi có quyết định chính thức.
+1. Colors + fonts ALWAYS go through `packages/tailwind-config/theme.css`'s tokens
+   (`--color-ag-*`, `--font-sans`, `--font-heading`) — do NOT hardcode a color code/font
+   name directly in a class.
+2. Merging classes ALWAYS goes through `cn()` — do NOT concatenate strings by hand
+   (`className={base + " " + extra}`).
+3. Spacing/shadow/border-radius: **no dedicated tokens yet** (a known gap) — use
+   Tailwind's default values consistently for now (e.g. always `rounded`, don't
+   arbitrarily switch to `rounded-lg`) until tokens are added.
+4. A new app using `packages/shared/ui` MUST add
+   `@source "../../../packages/shared/**/*.{ts,tsx}";` to its `globals.css` — without
+   this line Tailwind won't scan out the classes, a bug that's actually happened.
+5. Dark mode: DELIBERATELY not done yet — don't add any `dark:` class until there's an
+   official decision.
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```tsx
 <h1 className="font-heading text-ag-teal-700 text-3xl font-semibold">{vi.heading}</h1>
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```tsx
 <h1 style={{ color: "#055e63", fontFamily: "Archivo" }}>...</h1>
@@ -562,44 +639,50 @@ if (error) return <p>Loi roi</p>; // sai: dùng `error` thay vì `isError`, hard
 
 ---
 
-## 11. Tiêu chuẩn Accessibility
+## 11. Accessibility standards
 
-**Quy tắc:**
+**Rule:**
 
-1. Loading/error state LUÔN dùng `role="status"`/`role="alert"` (ARIA live region ngầm định) —
-   KHÔNG cần thêm `aria-live` thủ công, pattern này đã đủ.
-2. `<label>` bọc trực tiếp `<select>`/`<input>` (implicit label) là ĐỦ chuẩn HTML — KHÔNG bắt buộc
-   `htmlFor`/`id` tường minh trừ khi label và input không nằm liền kề trong DOM.
-3. KHÔNG dùng `<div onClick>` thay cho `<button>` — dùng semantic HTML element native bất cứ khi
-   nào có thể (đã đúng 100% trong codebase hiện tại).
-4. Link nội bộ LUÔN qua `<Link>` (next/link), ảnh LUÔN qua `<Image>` (next/image) — ESLint
-   `no-hardcoded-paths.js` chặn `<a href="/...">`/`<img src="/...">` viết tay.
+1. Loading/error states ALWAYS use `role="status"`/`role="alert"` (an implicit ARIA
+   live region) — no need to also add `aria-live` by hand, this pattern is already
+   enough.
+2. A `<label>` directly wrapping a `<select>`/`<input>` (an implicit label) is ENOUGH
+   to meet the HTML standard — explicit `htmlFor`/`id` is NOT required unless the label
+   and input aren't adjacent in the DOM.
+3. Do NOT use `<div onClick>` instead of `<button>` — use the native semantic HTML
+   element whenever possible (100% correct in the current codebase).
+4. An internal link ALWAYS goes through `<Link>` (next/link), an image ALWAYS through
+   `<Image>` (next/image) — ESLint's `no-hardcoded-paths.js` blocks a hand-written
+   `<a href="/...">`/`<img src="/...">`.
 
-**Vì sao:** audit xác nhận pattern hiện tại ĐÃ đúng chuẩn accessibility thật sự (không phải may
-mắn) — giữ nguyên, đừng "sửa" những gì đang đúng.
+**Why:** an audit confirmed the current pattern is ALREADY genuinely accessible (not
+just lucky) — keep it as-is, don't "fix" what's already correct.
 
 ---
 
-## 12. Tiêu chuẩn Testing
+## 12. Testing standards
 
-**Quy tắc:**
+**Rule:**
 
-1. Unit/component test: Vitest + React Testing Library + MSW. MSW handler LUÔN đặt ở file riêng
-   (`mocks/handlers.ts` cho module, hoặc file `*.mocks.ts` cạnh test cho component cấp app) — KHÔNG
-   viết inline trong file test (vi phạm hiện tại: `apps/shell/app/components/Nav.test.tsx`, cần sửa
-   khi chạm vào file).
-2. E2E: Playwright, **1 test/module** cho đúng 1 critical-path (chính sách minimal-E2E) — không viết
-   E2E cho mọi màn hình.
-3. Test naming: `describe("TênComponent/Function", () => { it("mô tả hành vi bằng tiếng Anh", ...) })`
-   — KHÔNG dùng `test()`, không bắt đầu bằng "should".
-4. RTK Query LUÔN test qua MSW (mock network), KHÔNG mock Redux store — `redux-mock-store` không
-   hoạt động đúng với RTK Query.
-5. Test race-condition/concurrency PHẢI dùng **nhiều cache-key khác nhau** (không gọi cùng 1 query
-   nhiều lần) — RTK Query tự dedupe request cùng cache-key, làm test giả pass dù logic sai.
-6. Mọi fix bug quan trọng PHẢI verify **red/green** (tái tạo lỗi trước khi fix để xác nhận test thật
-   sự bắt được bug, không chỉ viết test rồi tin là đủ).
+1. Unit/component tests: Vitest + React Testing Library + MSW. MSW handlers ALWAYS go
+   in their own file (`mocks/handlers.ts` for a module, or a `*.mocks.ts` file next to
+   the test for an app-level component) — do NOT write them inline in the test file
+   (a current violation: `apps/shell/app/components/Nav.test.tsx`, needs fixing
+   whenever that file is touched).
+2. E2E: Playwright, **1 test per module** for exactly 1 critical path (the
+   minimal-E2E policy) — don't write E2E tests for every screen.
+3. Test naming: `describe("ComponentOrFunctionName", () => { it("describes the
+behavior in English", ...) })` — do NOT use `test()`, don't start with "should".
+4. RTK Query is ALWAYS tested through MSW (mocking the network), do NOT mock the Redux
+   store — `redux-mock-store` does not work correctly with RTK Query.
+5. A race-condition/concurrency test MUST use **multiple different cache keys** (don't
+   call the same query multiple times) — RTK Query automatically dedupes a request with
+   the same cache key, which would make a test falsely pass even with broken logic.
+6. Every important bug fix MUST be verified **red/green** (reproduce the failure
+   before fixing it, to confirm the test actually catches the bug, not just write a
+   test and trust it's enough).
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```ts
 describe("TicketList", () => {
@@ -609,113 +692,126 @@ describe("TicketList", () => {
 });
 ```
 
-**Ngoại lệ:** test demo/smoke tạm lúc scaffold module mới được phép đơn giản hơn, PHẢI thay bằng
-test thật trước khi merge.
+**Exception:** a temporary demo/smoke test right after scaffolding a new module is
+allowed to be simpler, but MUST be replaced with a real test before merging.
 
 ---
 
-## 13. Quy tắc Import & Dependency
+## 13. Import & Dependency rules
 
-**Quy tắc:**
+**Rule:**
 
-1. Import từ `@archetype/*` CHỈ qua public surface (`index.ts` hoặc entry point đặt tên như
-   `@archetype/core/server`) — KHÔNG import sâu (`@archetype/core/auth/authSlice`). ESLint
-   boundaries chặn tự động.
-2. MỌI package import trực tiếp PHẢI tự khai trong `package.json` CỦA CHÍNH NÓ — không mượn qua
-   dependency khác (pnpm strict mode không cho phép, bug "phantom dependency" đã gặp nhiều lần).
-3. Package dùng `process.env` (trực tiếp hoặc gián tiếp qua dependency) PHẢI tự khai `@types/node`
-   trong `devDependencies` CỦA CHÍNH NÓ — không mượn được qua dependency (xem
-   `packages/core/CLAUDE.md`).
-4. `import type { X }` riêng dòng khi chỉ dùng làm type.
+1. Importing from `@archetype/*` goes ONLY through its public surface (`index.ts` or a
+   named entry point like `@archetype/core/server`) — do NOT deep-import
+   (`@archetype/core/auth/authSlice`). ESLint boundaries block this automatically.
+2. EVERY package imported directly MUST be declared in its OWN `package.json` — never
+   borrowed through another dependency (pnpm's strict mode doesn't allow this, the
+   "phantom dependency" bug has happened multiple times).
+3. A package using `process.env` (directly or indirectly through a dependency) MUST
+   declare its own `@types/node` in its OWN `devDependencies` — it cannot be borrowed
+   through a dependency (see `packages/core/CLAUDE.md`).
+4. `import type { X }` on its own line when only used as a type.
 
-**Ví dụ ĐÚNG:**
+**Correct example:**
 
 ```ts
 import { useAuth } from "@archetype/core";
 import type { AuthState } from "@archetype/core";
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```ts
-import { useAuth } from "@archetype/core/auth/useAuth"; // deep import, ESLint chặn
+import { useAuth } from "@archetype/core/auth/useAuth"; // deep import, blocked by ESLint
 ```
 
 ---
 
-## 14. Tiêu chuẩn Performance
+## 14. Performance standards
 
-**Quy tắc:**
+**Rule:**
 
-1. **KHÔNG** thêm `useMemo`/`useCallback`/`memo()` mà không có bằng chứng profiling thật cho thấy
-   re-render đang là vấn đề — codebase hiện tại đã ĐO THẬT bằng React `<Profiler>` API (xem
-   `PERFORMANCE_REGRESSION_REPORT.md`, repo `archetype-intranet-new`): 0 re-render thừa ở quy mô
-   hiện tại. Đây là điểm mạnh đã kiểm chứng, không phải thiếu sót hay suy đoán.
-2. Data tĩnh hiển thị ngay khi load trang → cân nhắc `serverFetch()` pattern (Server Component +
-   fallback prop) thay vì 100% client-fetch, như đã áp dụng cho `TicketList`.
-3. `cacheComponents`/`partialPrefetching` (Next.js Cache Components/PPR) LUÔN tắt trong mọi
-   `next.config.ts` — xung đột thật với Redux Toolkit's `immutableCheck` middleware.
-4. Route cần data theo từng user (dùng `cookies()`) sẽ tự động thành Dynamic (`ƒ`) — đây là đánh đổi
-   ĐÚNG, không phải regression cần "sửa lại thành Static".
-5. **Đòn bẩy performance lớn nhất của Next.js App Router: giữ `"use client"` CÀNG SÂU CÀNG TỐT
-   trong cây component** — không đánh dấu cả `page.tsx`/`layout.tsx` là `"use client"` chỉ vì 1
-   component con cần state. Component cha không cần `"use client"` nếu bản thân nó không gọi hook
-   nào — ít JS gửi tới client hơn, nhiều phần cây hơn được server-render.
-6. **`key` của mọi `.map()` PHẢI là ID ổn định, duy nhất từ dữ liệu thật** (`ticket.id`,
-   `item.path`) — KHÔNG BAO GIỜ dùng index mảng (vỡ khi reorder/insert/delete, React gán nhầm
-   state/DOM cho item sai). Cả 3 `.map()` hiện có trong repo đều đã đúng chuẩn này.
-7. Component nặng, render có điều kiện (Modal, rich-text editor, thư viện chart...) → cân nhắc
-   `next/dynamic` (kèm `ssr: false` nếu chỉ chạy client) thay vì gộp vào bundle JS ban đầu. **0
-   component nào như vậy tồn tại hiện tại** — đây là NGƯỠNG áp dụng khi xuất hiện, không phải làm
-   trước.
-8. List hiển thị hàng trăm+ dòng → cần virtualization (vd `@tanstack/react-virtual`). Chưa cần ở
-   quy mô hiện tại (vài ticket mock) — đây là ngưỡng cụ thể để quay lại `TicketList`'s `.map()`
-   trần khi dữ liệu thật đủ lớn.
+1. **Do NOT** add `useMemo`/`useCallback`/`memo()` without real profiling evidence
+   showing a re-render is actually a problem — the current codebase has been MEASURED
+   FOR REAL with React's `<Profiler>` API (see `PERFORMANCE_REGRESSION_REPORT.md`, repo
+   `archetype-intranet-new`): 0 unnecessary re-renders at the current scale. This is a
+   verified strength, not a gap or a guess.
+2. Static data shown as soon as the page loads → consider the `serverFetch()` pattern
+   (a Server Component + a fallback prop) instead of 100% client-fetching, as already
+   applied to `TicketList`.
+3. `cacheComponents`/`partialPrefetching` (Next.js Cache Components/PPR) are ALWAYS
+   disabled in every `next.config.ts` — a real conflict with Redux Toolkit's
+   `immutableCheck` middleware.
+4. A route that needs per-user data (using `cookies()`) automatically becomes Dynamic
+   (`ƒ`) — this is the CORRECT trade-off, not a regression that needs "fixing back to
+   Static."
+5. **Next.js App Router's biggest performance lever: keep `"use client"` AS DEEP AS
+   POSSIBLE in the component tree** — don't mark the whole `page.tsx`/`layout.tsx` as
+   `"use client"` just because 1 child component needs state. A parent component
+   doesn't need `"use client"` if it doesn't call any hook itself — less JS sent to the
+   client, more of the tree is server-rendered.
+6. **Every `.map()`'s `key` MUST be a stable, unique ID from real data** (`ticket.id`,
+   `item.path`) — NEVER use the array index (breaks on reorder/insert/delete, React
+   misattributes state/DOM to the wrong item). All 3 existing `.map()` calls in this
+   repo already follow this correctly.
+7. A heavy, conditionally-rendered component (a Modal, a rich-text editor, a chart
+   library...) → consider `next/dynamic` (with `ssr: false` if it only runs
+   client-side) instead of bundling it into the initial JS. **0 such component exists
+   today** — this is the THRESHOLD to apply the pattern once one appears, not something
+   to do ahead of time.
+8. A list showing hundreds+ of rows → needs virtualization (e.g.
+   `@tanstack/react-virtual`). Not needed at the current scale (a few mock tickets) —
+   this is the concrete threshold for when `TicketList`'s plain `.map()` needs to
+   change, once the real data is large enough.
 
-**Ngoại lệ:** nếu có bằng chứng profiling thật (React DevTools Profiler/`<Profiler>` API) cho thấy
-re-render gây chậm thật, thêm memoization kèm comment trích dẫn bằng chứng đó.
-
----
-
-## 15. Yêu cầu Tài liệu hóa (Documentation)
-
-**Quy tắc:**
-
-1. Mọi app mới PHẢI có `README.md` (dùng `scripts/create-module.ts` tự sinh làm điểm bắt đầu) — ghi
-   rõ vai trò, lệnh chạy, "test nào đã cover, test nào chưa". Package chỉ bắt buộc README khi đủ
-   phức tạp để cần 1 điểm bắt đầu riêng (nhiều file, có quy trình/workflow riêng như Storybook,
-   hoặc là package nền tảng nhiều app phụ thuộc) — package 1-2 file tự giải thích đủ qua tên +
-   comment trong `index.ts` KHÔNG bắt buộc (xem Ngoại lệ bên dưới). Đây là lý do
-   `tsconfig`/`eslint-config`/`i18n`/`test-utils` hiện 0 README mà KHÔNG phải vi phạm quy tắc này —
-   mỗi package đó chỉ 1-3 file, đã tự giải thích đủ.
-2. Quyết định kiến trúc LỚN (ảnh hưởng ≥ 2 module hoặc không thể đảo ngược rẻ) → viết ADR trong
-   `docs/adr/` (xem `0001-khong-chia-se-bundle-giua-cac-zone.md` làm mẫu).
-3. Package CỐ ĐỊNH (Open/Closed, như `packages/core`) PHẢI có `CLAUDE.md` riêng ghi rõ "cái gì cố
-   định/cái gì mở", kèm ví dụ code THẬT đã verify.
-4. Bug thật tìm thấy trong lúc build/sửa PHẢI ghi vào
-   `archetype-intranet-new/docs/fe-modular/setup-tu-zero-archetype-frontend.md`'s Phụ lục (nguyên
-   nhân + cách sửa), không chỉ sửa âm thầm.
-
-**Ngoại lệ:** utility/hook nhỏ (< 20 dòng, API tự giải thích qua tên + type) không bắt buộc doc
-riêng, comment đủ.
+**Exception:** if there's real profiling evidence (React DevTools Profiler/the
+`<Profiler>` API) showing a re-render is genuinely causing slowness, add memoization
+with a comment citing that evidence.
 
 ---
 
-## 16. Quy ước Git Commit & Pull Request
+## 15. Documentation requirements
 
-**Quy tắc:**
+**Rule:**
 
-1. Commit message theo Conventional Commits (`commitlint` chặn tự động): `feat:`, `fix:`,
-   `refactor:`, `docs:`, `chore:`...
-2. **Subject LUÔN chữ thường hoàn toàn**, kể cả viết tắt (`ci` không phải `CI`) — `subject-case`
-   rule chặn chữ hoa.
-3. Mỗi dòng body **≤ 100 ký tự** — `body-max-line-length` rule chặn.
-4. Branch theo CODEOWNERS — mỗi module có team riêng (`apps/it-ticket/` → team riêng, xem
-   `.github/CODEOWNERS`).
-5. PR/commit sửa `authApi.ts` PHẢI chạy lại test race-condition (`authApi.test.ts`) và xác nhận vẫn
-   pass trước khi merge.
+1. Every new app MUST have a `README.md` (use `scripts/create-module.ts`'s
+   auto-generated one as a starting point) — clearly stating its role, how to run it,
+   "which tests are covered, which aren't." A package only requires a README once it's
+   complex enough to need its own starting point (many files, its own
+   process/workflow like Storybook, or it's a foundation package many apps depend on)
+   — a 1-2 file package that already explains itself through its name + comments in
+   `index.ts` is NOT required to have one (see the Exception below). This is why
+   `tsconfig`/`eslint-config`/`i18n`/`test-utils` currently have 0 README and are NOT
+   violating this rule — each of those packages is only 1-3 files, already
+   self-explanatory.
+2. A BIG architecture decision (affecting ≥2 modules or not cheaply reversible) → write
+   an ADR in `docs/adr/` (see `0001-no-shared-bundle-across-zones.md` as a template).
+3. A FIXED package (Open/Closed, like `packages/core`) MUST have its own `CLAUDE.md`
+   clearly stating "what's fixed / what's open", with REAL verified code examples.
+4. A real bug found while building/fixing something MUST be recorded in
+   `archetype-intranet-new/docs/fe-modular/setup-tu-zero-archetype-frontend.md`'s
+   appendix (root cause + fix), not just silently fixed.
 
-**Ví dụ ĐÚNG:**
+**Exception:** a small utility/hook (<20 lines, an API that explains itself through its
+name + types) doesn't require its own doc, a comment is enough.
+
+---
+
+## 16. Git Commit & Pull Request conventions
+
+**Rule:**
+
+1. Commit messages follow Conventional Commits (automatically blocked by
+   `commitlint`): `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`...
+2. **Subject is ALWAYS fully lowercase**, even an abbreviation (`ci` not `CI`) — the
+   `subject-case` rule blocks uppercase.
+3. Each body line is **≤100 characters** — the `body-max-line-length` rule blocks this.
+4. Branches follow CODEOWNERS — each module has its own team (`apps/it-ticket/` → its
+   own team, see `.github/CODEOWNERS`).
+5. A PR/commit editing `authApi.ts` MUST re-run the race-condition test
+   (`authApi.test.ts`) and confirm it still passes before merging.
+
+**Correct example:**
 
 ```
 fix(core): validate NEXT_PUBLIC_API_BASE_URL
@@ -724,93 +820,106 @@ authApi.ts and httpClient.ts both read process.env raw, with zero
 validation at that point of use.
 ```
 
-**Ví dụ SAI:**
+**Incorrect example:**
 
 ```
-Fix CI bug  <!-- sai: "Fix" viết hoa, "CI" viết hoa -->
+Fix CI bug  <!-- wrong: "Fix" is capitalized, "CI" is uppercase -->
 ```
 
 ---
 
-## 17. Checklist Review Code
+## 17. Code Review checklist
 
-Trước khi approve PR, kiểm tra:
+Before approving a PR, check:
 
-- [ ] Không import sâu vào `@archetype/*` internals (ESLint tự chặn, nhưng xác nhận không bị tắt
-      rule cục bộ bằng `eslint-disable`).
-- [ ] Mọi `package.json` thay đổi dependency đều khai trực tiếp (không mượn transitive).
-- [ ] UI text mới qua `@archetype/i18n`, không hardcode.
-- [ ] Component/hook/utility mới có use case thật (≥ 2 nơi dùng, hoặc 1 nơi nhưng phức tạp đủ cần
-      tách) — không phải "phòng trước".
-- [ ] Data từ API ngoài có validate Zod (hoặc ghi rõ lý do tạm thời chưa, kèm issue theo dõi).
-- [ ] Test mới dùng MSW cho network, không mock Redux store.
-- [ ] Nếu sửa `authApi.ts`/`packages/core`: test race-condition vẫn pass, đã đọc
-      `packages/core/CLAUDE.md`.
-- [ ] `pnpm run generate-infra:check` sạch nếu có sửa `modules.config.ts`/`environments.config.ts`/
-      `feature-flags.config.ts`.
-- [ ] Commit message đúng Conventional Commits, chữ thường, body ≤ 100 ký tự/dòng.
-
----
-
-## 18. Definition of Done cho tính năng mới
-
-Một tính năng được coi là HOÀN THÀNH khi:
-
-- [ ] Code pass `pnpm exec turbo run lint type-check test build` sạch toàn repo.
-- [ ] `pnpm run depcruise` — 0 circular dependency mới.
-- [ ] `pnpm exec prettier --check .` sạch.
-- [ ] Có ít nhất 1 test thật cho nhánh thành công + 1 cho nhánh lỗi (nếu có xử lý lỗi).
-- [ ] Nếu có UI mới: đã tự chạy app thật (`pnpm run dev`), kiểm tra bằng mắt, không chỉ tin test
-      pass.
-- [ ] Nếu có route mới dưới module `zone: internal`: đã verify `basePath` hoạt động đúng qua
-      standalone server thật (`node .next/standalone/.../server.js`, KHÔNG dùng `next start` — đã
-      xác nhận không đáng tin với `output: standalone`).
-- [ ] README của module/app liên quan đã cập nhật đúng thực tế ("test nào đã cover, chưa cover").
-- [ ] Nếu phát hiện bug thật trong lúc làm: đã ghi vào Phụ lục
-      `setup-tu-zero-archetype-frontend.md` (repo `archetype-intranet-new`).
-- [ ] CI thật trên GitHub Actions xanh (không chỉ local).
+- [ ] No deep import into `@archetype/*` internals (ESLint blocks this automatically,
+      but confirm the rule wasn't disabled locally with `eslint-disable`).
+- [ ] Every `package.json` dependency change is declared directly (not borrowed
+      transitively).
+- [ ] New UI text goes through `@archetype/i18n`, not hardcoded.
+- [ ] A new component/hook/utility has a real use case (≥2 places using it, or 1 place
+      but complex enough to need isolating) — not "just in case."
+- [ ] Data from an external API is Zod-validated (or there's a clearly documented
+      reason it isn't yet, with a tracking issue).
+- [ ] New tests use MSW for the network, not a mocked Redux store.
+- [ ] If `authApi.ts`/`packages/core` was edited: the race-condition test still
+      passes, and `packages/core/CLAUDE.md` was read.
+- [ ] `pnpm run generate-infra:check` is clean if `modules.config.ts`/
+      `environments.config.ts`/`feature-flags.config.ts` was edited.
+- [ ] The commit message follows Conventional Commits, lowercase, body lines ≤100
+      characters.
 
 ---
 
-## 19. Tiêu chuẩn SEO & Web Standards cho module/app mới
+## 18. Definition of Done for a new feature
 
-> Đã audit ở `audit-seo-web-standards-2026-11-27.md` — app này 100% sau-auth, KHÔNG BAO GIỜ nên bị
-> search engine index. Phần lớn checklist SEO cổ điển (OG tags, sitemap, structured data) KHÔNG áp
-> dụng — mục này chỉ ghi những gì THẬT SỰ áp dụng.
+A feature is considered DONE when:
 
-**Quy tắc** (đã sinh sẵn qua `scripts/create-module.ts`, không cần tự thêm tay cho module mới):
-
-1. `<html lang="vi">` — KHÔNG `"en"`, vì mọi UI text thật đều tiếng Việt (vi phạm WCAG 3.1.1 nếu sai).
-2. `metadata.robots: { index: false, follow: false }` trong `layout.tsx` + 1 `public/robots.txt`
-   (`Disallow: /`) — defense-in-depth, phòng trường hợp lỡ bị expose public qua misconfig proxy/DNS.
-3. `app/not-found.tsx` dùng chung `ErrorFallback` (không `reset` prop — 404 không có gì để retry),
-   KHÔNG để rơi vào 404 mặc định tiếng Anh của Next.js.
-
-**Vì sao:** 3 mục này đã từng là gap thật (`lang="en"` sai ngôn ngữ, 0 robots.txt, 404 mặc định) tồn
-tại từ đầu dự án tới 2026-11-27 — đã sửa ở cả `shell`/`it-ticket` và đồng bộ vào scaffold để module
-mới không lặp lại cùng gap.
+- [ ] The code passes `pnpm exec turbo run lint type-check test build` cleanly across
+      the whole repo.
+- [ ] `pnpm run depcruise` — 0 new circular dependencies.
+- [ ] `pnpm exec prettier --check .` is clean.
+- [ ] There's at least 1 real test for the success path + 1 for the error path (if
+      error handling exists).
+- [ ] If there's new UI: the real app was actually run (`pnpm run dev`) and checked
+      visually, not just trusting that tests pass.
+- [ ] If there's a new route under a `zone: internal` module: `basePath` was verified
+      to work correctly through a real standalone server (`node
+.next/standalone/.../server.js`, do NOT use `next start` — confirmed unreliable
+      for `output: standalone`).
+- [ ] The relevant module/app's README has been updated to match reality ("which tests
+      are covered, which aren't").
+- [ ] If a real bug was found while working: it's recorded in the
+      `setup-tu-zero-archetype-frontend.md` appendix (repo `archetype-intranet-new`).
+- [ ] Real CI on GitHub Actions is green (not just local).
 
 ---
 
-## Cơ chế thực thi — trạng thái thật (cập nhật 2026-11-27)
+## 19. SEO & Web Standards for a new module/app
 
-Bảng dưới đây TỪNG là danh sách "khuyến nghị, chưa implement" (từ
-`engineering-standards-audit-2026-11-26.md` mục J/N) — hầu hết đã được triển khai qua các audit sau
-đó. Cập nhật lại trạng thái thật, không giữ nguyên bảng cũ gây hiểu nhầm là vẫn còn thiếu:
+> Audited in `audit-seo-web-standards-2026-11-27.md` — this app is 100% behind-auth,
+> it should NEVER be search-engine indexed. Most of the classic SEO checklist (OG tags,
+> sitemap, structured data) does NOT apply — this section only records what ACTUALLY
+> applies.
 
-| Cơ chế                                                                                                             | Trạng thái                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ESLint `consistent-type-imports`                                                                                   | ✅ Đã có (`packages/eslint-config/typescript-style.js:34`)                                                                                                                                                                                                                                                                                                                                                    |
-| TruffleHog secret scanning trong CI                                                                                | ✅ Đã có (`ci-frontend.yml`, hard gate, `--only-verified`)                                                                                                                                                                                                                                                                                                                                                    |
-| `docs/HOWTO.md`                                                                                                    | ✅ Đã có, đang đọc file này                                                                                                                                                                                                                                                                                                                                                                                   |
-| `CONTRIBUTING.md` + PR template                                                                                    | ✅ Đã có (`CONTRIBUTING.md`, `.github/pull_request_template.md`)                                                                                                                                                                                                                                                                                                                                              |
-| `packages/shared/ui/page-header.tsx`                                                                               | ✅ Đã có, dùng ở cả 2 `page.tsx`                                                                                                                                                                                                                                                                                                                                                                              |
-| Zod schema cho `Ticket`/`MenuItem`/refresh response                                                                | ✅ Đã có (mục 4.4)                                                                                                                                                                                                                                                                                                                                                                                            |
-| `featureFlags.ts` vị trí trong scaffold                                                                            | ✅ Đã document rõ trong `create-module.ts` (không phải bug, là ngoại lệ có chủ đích — mục 1)                                                                                                                                                                                                                                                                                                                  |
-| ESLint `no-hardcoded-env-fallback` (2026-11-30)                                                                    | ✅ Đã có (`packages/eslint-config/no-hardcoded-env-fallback.js`) — chặn `process.env.NEXT_PUBLIC_X ?? "literal"`, tìm được từ 2 bug thật (CSP's `connect-src`, feature flag default) chỉ được giữ đồng bộ bằng comment, không bằng tool. Verify red/green: tái tạo lại bug cũ → rule bắt đúng; khôi phục → sạch                                                                                               |
-| `eslint-plugin-unused-imports`                                                                                     | ❌ Chưa thêm — chưa có bằng chứng import thừa thật nào trong repo (grep xác nhận sạch), độ ưu tiên thấp                                                                                                                                                                                                                                                                                                       |
-| CI workflow permissions tường minh                                                                                 | ✅ Đã có (`permissions: { contents: read }`)                                                                                                                                                                                                                                                                                                                                                                  |
-| `.github/CODEOWNERS` enforce thật                                                                                  | ❌ Vẫn placeholder — xem `Shared/011` (repo `archetype-intranet-new`), cần admin GitHub org xác nhận                                                                                                                                                                                                                                                                                                          |
-| Type-aware ESLint (`prefer-nullish-coalescing`/`prefer-optional-chain`/`switch-exhaustiveness-check`) (2026-11-30) | ✅ Đã có (`packages/eslint-config/type-aware.js`, `projectService: true`) — verify red/green cho cả 3 rule. Chi phí đo thật: lint 4 package có script `lint` tăng từ 3.28s → 8.58s (`--force`, không cache)                                                                                                                                                                                                   |
-| `react-hooks/rules-of-hooks` + `exhaustive-deps`                                                                   | ✅ Mới bật (2026-11-30, `packages/eslint-config/react-hooks.js`) — **phát hiện khi làm việc này**: 2 rule nền tảng nhất của React Hooks **CHƯA TỪNG được bật ở bất cứ đâu trong repo** trước đó (xác nhận qua grep + đọc `eslint-config-next`'s source — plugin được đăng ký nhưng 0 rule nào enable)                                                                                                         |
-| `react-hooks/static-components`/`use-memo`/`preserve-manual-memoization`                                           | ⚠️ Đã bật, nhưng đã TỰ TEST THẬT và xác nhận giới hạn: `static-components` chỉ bắt được dạng component định nghĩa+render trực tiếp trong parent, KHÔNG bắt được qua lớp gián tiếp `Record`/map lookup (mục 2.2). `use-memo` không trigger được trong 3 lần test thật dù theo tài liệu lẽ ra phải bắt — giữ bật vì 0 rủi ro (0 false positive), nhưng KHÔNG khẳng định rule này bảo vệ được như tài liệu mô tả |
+**Rule** (already generated via `scripts/create-module.ts`, no need to add by hand for
+a new module):
+
+1. `<html lang="vi">` — NOT `"en"`, since all real UI text is Vietnamese (a WCAG 3.1.1
+   violation if wrong).
+2. `metadata.robots: { index: false, follow: false }` in `layout.tsx` + a
+   `public/robots.txt` (`Disallow: /`) — defense-in-depth, in case it's ever
+   accidentally exposed publicly through a proxy/DNS misconfiguration.
+3. `app/not-found.tsx` reusing the shared `ErrorFallback` (no `reset` prop — a 404 has
+   nothing to retry), so it doesn't fall through to Next.js's default English 404.
+
+**Why:** these 3 items used to be real gaps (`lang="en"` was the wrong language, 0
+robots.txt, the default 404) that existed from the start of the project until
+2026-11-27 — fixed in both `shell`/`it-ticket` and synced into the scaffold so a new
+module doesn't repeat the same gap.
+
+---
+
+## Enforcement mechanisms — the real state (updated 2026-11-27)
+
+The table below USED TO be a "recommended, not yet implemented" list (from
+`engineering-standards-audit-2026-11-26.md` section J/N) — most of it has since been
+implemented through later audits. Updated to reflect the real state, rather than
+keeping the old table and misleadingly implying it's still missing:
+
+| Mechanism                                                                                                          | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESLint `consistent-type-imports`                                                                                   | ✅ Already have it (`packages/eslint-config/typescript-style.js:34`)                                                                                                                                                                                                                                                                                                                                                                                              |
+| TruffleHog secret scanning in CI                                                                                   | ✅ Already have it (`ci-frontend.yml`, hard gate, `--only-verified`)                                                                                                                                                                                                                                                                                                                                                                                              |
+| `docs/HOWTO.md`                                                                                                    | ✅ Already have it, you're reading it                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `CONTRIBUTING.md` + PR template                                                                                    | ✅ Already have them (`CONTRIBUTING.md`, `.github/pull_request_template.md`)                                                                                                                                                                                                                                                                                                                                                                                      |
+| `packages/shared/ui/page-header.tsx`                                                                               | ✅ Already have it, used in both `page.tsx` files                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Zod schema for `Ticket`/`MenuItem`/the refresh response                                                            | ✅ Already have it (section 4.4)                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `featureFlags.ts`'s location in the scaffold                                                                       | ✅ Clearly documented in `create-module.ts` (not a bug, a deliberate exception — section 1)                                                                                                                                                                                                                                                                                                                                                                       |
+| ESLint `no-hardcoded-env-fallback` (2026-11-30)                                                                    | ✅ Already have it (`packages/eslint-config/no-hardcoded-env-fallback.js`) — blocks `process.env.NEXT_PUBLIC_X ?? "literal"`, found from 2 real bugs (CSP's `connect-src`, a feature flag default) that were only kept in sync by a comment, not a tool. Verified red/green: reproducing the old bug → the rule catches it correctly; reverting → clean.                                                                                                          |
+| `eslint-plugin-unused-imports`                                                                                     | ❌ Not added — no evidence of any real unused-import in the repo (a grep confirms it's clean), low priority                                                                                                                                                                                                                                                                                                                                                       |
+| Explicit CI workflow permissions                                                                                   | ✅ Already have it (`permissions: { contents: read }`)                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `.github/CODEOWNERS` actually enforced                                                                             | ❌ Still a placeholder — see `Shared/011` (repo `archetype-intranet-new`), needs a GitHub org admin to confirm                                                                                                                                                                                                                                                                                                                                                    |
+| Type-aware ESLint (`prefer-nullish-coalescing`/`prefer-optional-chain`/`switch-exhaustiveness-check`) (2026-11-30) | ✅ Already have it (`packages/eslint-config/type-aware.js`, `projectService: true`) — verified red/green for all 3 rules. Real measured cost: lint for the 4 packages with a `lint` script went from 3.28s → 8.58s (`--force`, no cache)                                                                                                                                                                                                                          |
+| `react-hooks/rules-of-hooks` + `exhaustive-deps`                                                                   | ✅ Newly enabled (2026-11-30, `packages/eslint-config/react-hooks.js`) — **found while doing this work**: the 2 most foundational React Hooks rules were **NEVER enabled anywhere in this repo** before (confirmed by grep + reading `eslint-config-next`'s source — the plugin was registered but 0 of its rules were enabled)                                                                                                                                   |
+| `react-hooks/static-components`/`use-memo`/`preserve-manual-memoization`                                           | ⚠️ Enabled, but ACTUALLY TESTED FOR REAL and confirmed limits: `static-components` only catches a component defined+rendered directly inside its parent, does NOT catch it through a `Record`/map-lookup indirection layer (section 2.2). `use-memo` did not trigger across 3 real test attempts even though the docs say it should — kept enabled since it has 0 risk (0 false positives), but NOT claiming this rule protects as described in its documentation |
