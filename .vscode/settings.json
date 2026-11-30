@@ -1,0 +1,35 @@
+{
+  // Prettier is the ONLY formatter in this repo (0 formatting rules exist in the
+  // ESLint config - see packages/eslint-config/ - by deliberate design, so there is
+  // never a fight between the 2). This only takes effect for someone who has the
+  // Prettier extension installed (see .vscode/extensions.json) - everyone else, or
+  // anyone using a different editor entirely, is unaffected.
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+
+  // ESLint v9 flat config (eslint.config.mjs) is auto-detected by the ESLint
+  // extension (v2.4+) - no "eslint.experimental.useFlatConfig" flag needed (that flag
+  // was removed once flat config became the extension's default).
+  "eslint.useFlatConfig": true,
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+
+  // This repo has 12 workspace packages (apps/*, packages/*), each its own
+  // eslint.config.mjs/tsconfig.json - "auto" above lets the extension find the right
+  // one per file instead of only linting from the repo root.
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+
+  // Tailwind v4 CSS-first config (packages/tailwind-config/theme.css) - the
+  // extension's own content scanner already understands `@theme`/`@import
+  // "tailwindcss"` with 0 extra config in recent versions; "cn(...)" is this repo's
+  // actual class-merging call (see packages/shared/ui/cn.ts), not the extension's
+  // default guess, so it's listed explicitly to catch classes passed through it.
+  "tailwindCSS.classFunctions": ["cn", "cva"],
+
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true
+}

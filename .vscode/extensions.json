@@ -1,0 +1,10 @@
+{
+  // Recommendations only - VS Code/Cursor/Windsurf shows a one-time install prompt,
+  // nothing is forced, and no other editor ever sees this file.
+  "recommendations": [
+    "esbenp.prettier-vscode",
+    "dbaeumer.vscode-eslint",
+    "bradlc.vscode-tailwindcss",
+    "editorconfig.editorconfig"
+  ]
+}
