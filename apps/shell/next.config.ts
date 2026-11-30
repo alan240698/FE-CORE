@@ -9,7 +9,7 @@ import { withBaseConfig } from "@archetype/next-config";
 // 3.2), so it's turned off entirely instead of working around each error it causes.
 //
 // Multi-Zones routing (proxying "/<module>/*" to that module's own origin) is NOT
-// configured here via `rewrites` - see apps/shell/middleware.ts for why and how.
+// configured here via `rewrites` - see apps/shell/proxy.ts for why and how.
 const nextConfig: NextConfig = withBaseConfig({
   turbopack: {
     rules: {
