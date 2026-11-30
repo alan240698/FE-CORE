@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 
 /**
- * Cross-platform equivalent of `next dev -p ${PORT:-<default>}` - a package.json
+ * Cross-platform equivalent of `<command> -p ${PORT:-<default>}` - a package.json
  * script can't safely use POSIX parameter-expansion syntax (`${VAR:-default}`):
  * pnpm/npm run scripts through each OS's own native shell, and Windows' cmd.exe
  * doesn't understand that syntax (0 other script in this repo uses shell-specific
@@ -9,24 +9,29 @@ import { spawn } from "node:child_process";
  * audit-code-standardization-2026-11-30.md's Phase 11 cross-platform review, repo
  * archetype-intranet-new).
  *
- * Confirmed empirically (2026-11-30): `next dev` reads the REAL `process.env.PORT`
- * (a genuine OS-level env var, e.g. `PORT=4000 pnpm run dev`) to pick its port, but
- * does NOT read a `PORT=` line from `.env.local` for this - that file is only loaded
- * later, for application code's own `process.env` access, not the CLI's own port
- * selection at boot. This script exists so each app still gets a SANE DEFAULT (no
- * collision between apps/shell and apps/<module> when running `pnpm run dev` with 0
- * setup - a real, previously-reproducible bug, see commit history) while staying
- * genuinely overridable: if a developer's machine already has that default port taken
- * by something else, they set a real PORT env var themselves - nothing here is
- * hardcoded in a way that requires editing this file or its callers.
+ * Generic on purpose (NOT "next dev" specific) - confirmed empirically (2026-11-30)
+ * that this exact hardcoded-port-with-no-override risk existed independently in 3
+ * places: apps/shell's and apps/it-ticket's own "dev" scripts (both "next dev" - this
+ * is what the first version of this script fixed), AND packages/shared's "storybook"
+ * script. `next dev` happens to also read a real `process.env.PORT` itself, but
+ * `storybook dev` does NOT (confirmed: running it with only a PORT env var set, no
+ * `-p` flag, picked a random free port, ignoring PORT entirely) - this script doesn't
+ * depend on that per-tool behavior either way, since it always resolves the real port
+ * itself and passes an explicit `-p <port>` to whatever command it wraps.
  *
- * Usage: tsx ../../scripts/dev-with-port.ts <default-port> - the default is this one
- * app's own sane value (see apps/shell/package.json's and apps/it-ticket/package.json's
- * "dev" scripts, and scripts/create-module.ts's packageJsonTemplate() for new modules).
+ * This script exists so each caller still gets a SANE DEFAULT (no collision between
+ * 2 dev servers running with 0 setup - a real, previously-reproducible bug, see commit
+ * history) while staying genuinely overridable: if a developer's machine already has
+ * that default port taken by something else, they set a real PORT env var themselves -
+ * nothing here is hardcoded in a way that requires editing this file or its callers.
+ *
+ * Usage: tsx ../../scripts/dev-with-port.ts <default-port> -- <command> [args...]
+ * e.g.:  tsx ../../scripts/dev-with-port.ts 3101 -- next dev
+ * e.g.:  tsx ../../scripts/dev-with-port.ts 6006 -- storybook dev --config-dir ui/.storybook
  */
-const defaultPort = process.argv[2];
-if (!defaultPort) {
-  console.error("Usage: tsx scripts/dev-with-port.ts <default-port>");
+const [defaultPort, separator, ...commandParts] = process.argv.slice(2);
+if (!defaultPort || separator !== "--" || commandParts.length === 0) {
+  console.error("Usage: tsx scripts/dev-with-port.ts <default-port> -- <command> [args...]");
   process.exit(1);
 }
 
@@ -45,5 +50,5 @@ if (!/^\d+$/.test(port)) {
   process.exit(1);
 }
 
-const child = spawn(`next dev -p ${port}`, { stdio: "inherit", shell: true });
+const child = spawn(`${commandParts.join(" ")} -p ${port}`, { stdio: "inherit", shell: true });
 child.on("exit", (code) => process.exit(code ?? 0));

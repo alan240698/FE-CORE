@@ -7,7 +7,7 @@
     "type-check": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
-    "storybook": "storybook dev -p 6006 --config-dir ui/.storybook",
+    "storybook": "tsx ../../scripts/dev-with-port.ts 6006 -- storybook dev --config-dir ui/.storybook",
     "build:storybook": "storybook build --config-dir ui/.storybook"
   },
   "peerDependencies": {

@@ -107,7 +107,7 @@ function packageJsonTemplate(name: string, zone: "internal" | "standalone", port
         // scripts/dev-with-port.ts's own doc comment for why this needs a tiny wrapper
         // instead of inline shell syntax (cross-platform: Windows' cmd.exe doesn't
         // understand `${VAR:-default}`).
-        dev: `tsx ../../scripts/dev-with-port.ts ${port}`,
+        dev: `tsx ../../scripts/dev-with-port.ts ${port} -- next dev`,
         build: "next build",
         start: "next start",
         lint: "eslint",
@@ -419,7 +419,12 @@ afterEach(() => {
 function playwrightConfigTemplate(port: number): string {
   return `import { defineConfig, devices } from "@playwright/test";
 
-const PORT = ${port};
+// A real PORT env var overrides this default (e.g. if ${port} is already taken by
+// something else on this machine) - same reasoning as this app's own package.json
+// "dev" script (see scripts/dev-with-port.ts's doc comment). No wrapper script needed
+// here unlike that case - this file is real TypeScript, so the fallback is a plain JS
+// expression, not something requiring shell-specific syntax.
+const PORT = process.env.PORT ? Number(process.env.PORT) : ${port};
 
 export default defineConfig({
   testDir: "./e2e",

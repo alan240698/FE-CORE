@@ -1,6 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3101;
+// A real PORT env var overrides this default (e.g. if 3101 is already taken by
+// something else on this machine) - same reasoning as apps/it-ticket/package.json's
+// "dev" script (see scripts/dev-with-port.ts's doc comment). No wrapper script needed
+// here unlike that case - this file is real TypeScript, so the fallback is a plain JS
+// expression, not something requiring shell-specific syntax.
+const PORT = process.env.PORT ? Number(process.env.PORT) : 3101;
 
 export default defineConfig({
   testDir: "./e2e",

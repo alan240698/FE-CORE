@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "tsx ../../scripts/dev-with-port.ts 3101",
+    "dev": "tsx ../../scripts/dev-with-port.ts 3101 -- next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint --max-warnings=0",
