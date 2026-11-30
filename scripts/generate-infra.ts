@@ -222,10 +222,23 @@ networks:
 
 // Pin the SAME version as root package.json's "turbo" devDependency resolves to today
 // (^2.3.3 -> 2.11.13 at the time this constant was introduced) - bump this alongside
-// that file. Used in generateDockerfile() below so every app's image installs the
-// exact same turbo globally, just to run `turbo prune` (no monorepo-wide `pnpm install`
-// needed for that step - confirmed empirically against a clean `git archive` checkout).
+// that file. Used in generateDockerfile() below, downloaded as a checksum-verified
+// binary (the same approach Turborepo's own official Docker guide uses -
+// https://turborepo.dev/repo/docs/guides/tools/docker - not `npm install -g turbo`,
+// which only relies on npm registry integrity rather than a pinned, independently
+// verifiable checksum) - no monorepo-wide `pnpm install` needed for the `turbo prune`
+// step either way (confirmed empirically against a clean `git archive` checkout).
 const TURBO_VERSION = "2.11.13";
+
+// Pinned to an EXACT patch (not just "24", unlike .nvmrc/CI's setup-node step, which
+// stay loose on purpose for local dev/CI convenience) - this is specifically about
+// reproducible PRODUCTION artifacts: an unpinned `node:24-alpine` tag can silently
+// shift to a different patch release between 2 builds of the identical source, with
+// nothing in the diff showing why. Matches Next.js's own official Docker example
+// pattern (`ARG NODE_VERSION=24.13.0-slim`, pinned + overridable). Bump deliberately
+// (not automatically) - re-verify the full Docker test in
+// docker-implementation-2026-11-30.md (repo archetype-intranet-new) after bumping.
+const NODE_VERSION = "24.22.3";
 
 /** Builds a multi-stage Dockerfile for 1 Next.js app (`appName` = its directory name
  * under apps/, e.g. "shell" or "it-ticket") - `healthPath` is this app's real
@@ -251,18 +264,45 @@ function generateDockerfile(appName: string, healthPath: string): string {
 # - this image needs the whole workspace visible to prune/install correctly, exactly
 # like \`turbo run build\` itself needs the repo root as its working directory.
 
+# Pinned to an exact patch (not a floating "24-alpine" tag) for reproducible production
+# artifacts - override with --build-arg for a deliberate, reviewable bump only.
+ARG NODE_VERSION=${NODE_VERSION}
+
 # ---- Stage 1: prune the monorepo down to just what ${pkgName} needs ----
 # \`turbo prune\` reads package.json/pnpm-lock.yaml directly - it needs 0 node_modules
 # installed to run, so this stage never runs \`pnpm install\` at all (confirmed
 # empirically against a clean \`git archive\` checkout before this generator was written).
-FROM node:24-alpine AS pruner
+FROM node:\${NODE_VERSION}-alpine AS pruner
 WORKDIR /app
-RUN npm install -g turbo@${TURBO_VERSION}
+RUN apk add --no-cache curl
+# Checksum-verified binary download (the same approach as Turborepo's own official
+# Docker guide, not \`npm install -g turbo\`) - detects the real build architecture via
+# \`uname -m\`, not a Docker buildx platform arg, so this works correctly even for a
+# locally-run \`docker build\` with no buildx platform specified.
+ARG TURBO_VERSION=${TURBO_VERSION}
+RUN set -eu; \\
+  case "$(uname -m)" in \\
+    x86_64) target=x86_64-unknown-linux-musl ;; \\
+    aarch64) target=aarch64-unknown-linux-musl ;; \\
+    *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \\
+  esac; \\
+  archive="turbo-$TURBO_VERSION-$target.tar.gz"; \\
+  release="https://github.com/vercel/turborepo/releases/download/v$TURBO_VERSION"; \\
+  cd /tmp; \\
+  curl -fsSL "$release/SHA256SUMS" -o SHA256SUMS; \\
+  curl -fsSL "$release/$archive" -o "$archive"; \\
+  awk -v name="$archive" '$2 == name && NF == 2 { print }' SHA256SUMS > turbo-checksum; \\
+  [ "$(wc -l < turbo-checksum)" -eq 1 ]; \\
+  sha256sum -c turbo-checksum; \\
+  tar -xzf "$archive" -C /usr/local/bin turbo; \\
+  chmod 755 /usr/local/bin/turbo; \\
+  rm SHA256SUMS turbo-checksum "$archive"
 COPY . .
+ENV TURBO_TELEMETRY_DISABLED=1
 RUN turbo prune ${pkgName} --docker
 
 # ---- Stage 2: install deps (cached by lockfile) + build ----
-FROM node:24-alpine AS installer
+FROM node:\${NODE_VERSION}-alpine AS installer
 WORKDIR /app
 # libc6-compat: required for Next.js's native deps (sharp, etc.) on Alpine - this is
 # Next.js's own official Docker example's fix for musl-libc compatibility gaps, not
@@ -307,11 +347,20 @@ RUN pnpm exec turbo run build --filter=${pkgName}
 # exact same manual-copy step is also needed when running
 # \`node .next/standalone/.../server.js\` directly, outside Docker). Both are copied in
 # explicitly below.
-FROM node:24-alpine AS runner
+FROM node:\${NODE_VERSION}-alpine AS runner
 WORKDIR /app
 RUN apk add --no-cache libc6-compat
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+
+# This stage only ever runs \`node apps/${appName}/server.js\` - it never invokes npm,
+# npx, or corepack, but the base node:\${NODE_VERSION}-alpine image bundles all 3 anyway.
+# Confirmed by a real Trivy scan (2026-11-30): 0 vulnerabilities in Alpine's own OS
+# packages and 0 in this app's actual dependency tree, but 6 HIGH CVEs in npm's OWN
+# vendored node_modules (bundled inside the base image, unrelated to anything this app
+# depends on) - removed here since they're dead weight AND unnecessary attack surface,
+# not because any vulnerable code here is ever executed.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 COPY --from=installer --chown=nextjs:nodejs /app/apps/${appName}/.next/standalone ./
