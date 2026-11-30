@@ -95,14 +95,19 @@ async function write(path: string, content: string): Promise<void> {
   console.log(`  wrote ${path.replace(ROOT + "/", "")}`);
 }
 
-function packageJsonTemplate(name: string, zone: "internal" | "standalone"): string {
+function packageJsonTemplate(name: string, zone: "internal" | "standalone", port: number): string {
   return JSON.stringify(
     {
       name: `@archetype/${name}`,
       version: "0.1.0",
       private: true,
       scripts: {
-        dev: "next dev",
+        // Not a hardcoded "next dev -p <port>" - a real PORT env var (e.g.
+        // `PORT=4000 pnpm run dev`) still overrides this default, see
+        // scripts/dev-with-port.ts's own doc comment for why this needs a tiny wrapper
+        // instead of inline shell syntax (cross-platform: Windows' cmd.exe doesn't
+        // understand `${VAR:-default}`).
+        dev: `tsx ../../scripts/dev-with-port.ts ${port}`,
         build: "next build",
         start: "next start",
         lint: "eslint",
@@ -551,7 +556,7 @@ async function main() {
 
   console.log(`Scaffolding apps/${name} (zone: ${zone}${domain ? `, domain: ${domain}` : ""})...`);
 
-  await write(join(appDir, "package.json"), packageJsonTemplate(name, zone));
+  await write(join(appDir, "package.json"), packageJsonTemplate(name, zone, port));
   await write(join(appDir, "tsconfig.json"), tsconfigTemplate());
   await write(join(appDir, "eslint.config.mjs"), eslintConfigTemplate());
   await write(join(appDir, "next.config.ts"), nextConfigTemplate(zone));
