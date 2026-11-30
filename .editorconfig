@@ -1,0 +1,29 @@
+# EditorConfig gives every editor (not just ones that read Prettier/ESLint configs
+# natively) the same basic file formatting, with 0 developer setup - see
+# https://editorconfig.org for supported editors/plugins.
+#
+# Kept intentionally in sync with .prettierrc.json (2-space indent, LF line endings) -
+# Prettier remains the actual source of truth for JS/TS/JSON/CSS/MD formatting details
+# this file can't express (quote style, trailing commas, print width); this file only
+# covers what EditorConfig itself understands, for every file Prettier doesn't touch
+# too (e.g. .env.example, Dockerfiles, shell scripts).
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Generated/vendored content - never hand-edited, don't reformat on save.
+[{pnpm-lock.yaml,*.generated.js,*.generated.ts}]
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+
+[*.md]
+# Prettier's own proseWrap default ("preserve") relies on exact existing line breaks -
+# trimming trailing whitespace is still safe (Prettier does this too), but don't force
+# a final newline fight with Prettier's own markdown output.
+trim_trailing_whitespace = false
