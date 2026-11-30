@@ -129,7 +129,7 @@ function packageJsonTemplate(name: string, zone: "internal" | "standalone"): str
         "@playwright/test": "^1.49.1",
         "@testing-library/jest-dom": "^6.6.3",
         "@testing-library/react": "^16.1.0",
-        "@types/node": "^20",
+        "@types/node": "^24",
         "@types/react": "^19",
         "@types/react-dom": "^19",
         "@vitejs/plugin-react": "^4.3.4",

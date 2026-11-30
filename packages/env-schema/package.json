@@ -12,7 +12,7 @@
   },
   "devDependencies": {
     "@archetype/tsconfig": "workspace:*",
-    "@types/node": "^20",
+    "@types/node": "^24",
     "typescript": "^5.7.2"
   }
 }
