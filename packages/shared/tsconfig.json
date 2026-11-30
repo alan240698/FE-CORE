@@ -6,6 +6,6 @@
     "module": "esnext",
     "jsx": "react-jsx"
   },
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", "ui/.storybook/**/*.ts"],
   "exclude": ["node_modules"]
 }

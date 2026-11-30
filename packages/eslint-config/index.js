@@ -5,4 +5,5 @@ module.exports = [
   ...require("./no-hardcoded-paths"),
   ...require("./no-hardcoded-env-fallback"),
   ...require("./typescript-style"),
+  ...require("./type-aware"),
 ];
