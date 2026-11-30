@@ -607,8 +607,13 @@ re-render gây chậm thật, thêm memoization kèm comment trích dẫn bằng
 
 **Quy tắc:**
 
-1. Mọi package/app mới PHẢI có `README.md` (dùng `scripts/create-module.ts` tự sinh làm điểm bắt
-   đầu) — ghi rõ vai trò, lệnh chạy, "test nào đã cover, test nào chưa".
+1. Mọi app mới PHẢI có `README.md` (dùng `scripts/create-module.ts` tự sinh làm điểm bắt đầu) — ghi
+   rõ vai trò, lệnh chạy, "test nào đã cover, test nào chưa". Package chỉ bắt buộc README khi đủ
+   phức tạp để cần 1 điểm bắt đầu riêng (nhiều file, có quy trình/workflow riêng như Storybook,
+   hoặc là package nền tảng nhiều app phụ thuộc) — package 1-2 file tự giải thích đủ qua tên +
+   comment trong `index.ts` KHÔNG bắt buộc (xem Ngoại lệ bên dưới). Đây là lý do
+   `tsconfig`/`eslint-config`/`i18n`/`test-utils` hiện 0 README mà KHÔNG phải vi phạm quy tắc này —
+   mỗi package đó chỉ 1-3 file, đã tự giải thích đủ.
 2. Quyết định kiến trúc LỚN (ảnh hưởng ≥ 2 module hoặc không thể đảo ngược rẻ) → viết ADR trong
    `docs/adr/` (xem `0001-khong-chia-se-bundle-giua-cac-zone.md` làm mẫu).
 3. Package CỐ ĐỊNH (Open/Closed, như `packages/core`) PHẢI có `CLAUDE.md` riêng ghi rõ "cái gì cố
