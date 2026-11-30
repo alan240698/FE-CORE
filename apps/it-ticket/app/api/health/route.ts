@@ -9,8 +9,8 @@
 // `IMAGE_TAG` used to deploy is set by a process this repo has no visibility into).
 // This field exists so that WHICHEVER pipeline builds the real image can set
 // RELEASE_SHA (e.g. to the same git SHA it uses for IMAGE_TAG) and make "which commit
-// is actually running in production" answerable from the running container itself,
-// instead of only from deploy logs. Defaults to "unknown" until that pipeline sets it -
+// is actually running in production" answerable from inside the running Docker instance
+// itself, instead of only from deploy logs. Defaults to "unknown" until that pipeline sets it -
 // this is a capability the route provides, not a claim that it's populated today.
 export async function GET() {
   return Response.json(

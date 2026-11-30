@@ -97,8 +97,18 @@ rather than inventing a different location.
 4. Prop names: `variant`, `size`, `disabled` for UI primitives (follow
    `packages/shared/ui/button.tsx` as the standard) — don't invent other names (`type`,
    `kind`, `mode`) for the same concept.
-5. A new UI primitive component in `packages/shared/ui/` MUST use `forwardRef` if it
-   might need to compose with another library later (Dialog/Dropdown...).
+5. A UI primitive in `packages/shared/ui/` only needs `forwardRef` once it genuinely
+   composes with another primitive that needs the underlying DOM node (e.g. `Button`
+   used as a `Dialog`'s trigger) — add it to that SPECIFIC component AT THAT POINT, not
+   ahead of time. As of 2026-11-30, 0 of the 4 existing primitives (`Button`, `Table`,
+   `PageHeader`, `ErrorFallback`) have it, because 0 composable primitive
+   (Dialog/Dropdown/Tooltip) exists yet to need it — this is a deliberate rule-of-2
+   deferral, not a gap (see `audit-frontend-common-core-2026-11-30.md` finding UI-1,
+   repo `archetype-intranet-new`, for why the older unconditional wording was corrected).
+6. **Icon library**: when the first real icon need appears, use `lucide-react` (the
+   standard pairing for this repo's shadcn/ui-style primitives) — decide once, here,
+   rather than letting the first urgent PR pick one under time pressure. Not installed
+   as of 2026-11-30 — 0 icon is used anywhere in the app today.
 
 **Why:** the early-return + `role="status"`/`"alert"` pattern has been verified for
 real accessibility correctness (an implicit ARIA live region) through a real audit —

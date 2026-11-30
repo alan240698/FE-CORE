@@ -37,6 +37,11 @@ export type Breakpoint = keyof typeof BREAKPOINTS;
  * need appears within a reasonable time, consider removing this file rather than
  * letting it sit unconsumed indefinitely - see
  * audit-architecture-security-review-2026-11-27.md, finding A7.
+ *
+ * REVIEW CHECKPOINT (added 2026-11-30, see audit-frontend-common-core-2026-11-30.md
+ * finding HOOKS-1): "within a reasonable time" above has no automatic enforcement - if
+ * this still has 0 real consumer by the time a 2nd business module (after it-ticket) is
+ * scaffolded, or by 2027-02-28, whichever comes first, revisit this file then.
  */
 export function useBreakpoint(breakpoint: Breakpoint): boolean {
   const query = `(min-width: ${BREAKPOINTS[breakpoint]}px)`;

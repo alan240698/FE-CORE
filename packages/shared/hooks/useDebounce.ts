@@ -28,6 +28,11 @@ import { useEffect, useState } from "react";
  * filter is an instant `<select>`, not debounced). If a 2nd hook is added in this same
  * unconsumed state without a plan, stop and reconsider - this is the "dead
  * abstraction" pattern (D-9 finding) this repo has already had to clean up twice.
+ *
+ * REVIEW CHECKPOINT (added 2026-11-30, see audit-frontend-common-core-2026-11-30.md
+ * finding HOOKS-1, repo archetype-intranet-new): if this still has 0 real consumer by
+ * the time a 2nd business module (after it-ticket) is scaffolded, or by 2027-02-28,
+ * whichever comes first, revisit this file then.
  */
 export function useDebounce<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 /**
  * Critical-path test (per the project's minimal-E2E policy - see
@@ -41,4 +42,17 @@ test("loads and displays the ticket list from the API", async ({ page }) => {
   // its loading state entirely and renders directly; useGetTicketsQuery() then
   // replaces that with the route-mocked data below once it resolves client-side.
   await expect(page.getByText("Printer not working")).toBeVisible();
+
+  // Accessibility regression gate (WCAG 2.1/2.2 AA) - this is the one automated check
+  // that previously only ran as a one-off manual pass (see
+  // audit-ui-ux-a11y-2026-11-27.md, repo archetype-intranet-new, 0 violations found at
+  // the time). Wiring it into this already-existing critical-path test, rather than
+  // adding a new test file, keeps the minimal-E2E policy (docs/HANDBOOK.md section 12
+  // rule 2) intact while closing the gap: a future PR that regresses accessibility (e.g.
+  // removing a role="alert"/role="status", adding outline-none) now fails CI instead of
+  // silently passing.
+  const accessibilityScanResults = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(accessibilityScanResults.violations).toEqual([]);
 });

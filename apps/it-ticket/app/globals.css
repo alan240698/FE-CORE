@@ -2,6 +2,31 @@
 @import "@archetype/tailwind-config/theme.css";
 @source "../../../packages/shared/**/*.{ts,tsx}";
 
+/* Tailwind v4's content scanner is not AST-aware - it tokenizes comments, string
+ * literals and identifiers too, not just className usage. A plain English word that
+ * happens to match a Tailwind utility name (e.g. "table", "container", "transition"
+ * inside a test assertion or a code comment) gets emitted into production CSS even
+ * though 0 JSX element actually uses that class - confirmed by diffing real production
+ * builds, see audit-frontend-common-core-2026-11-30.md finding TW-1 (repo
+ * archetype-intranet-new).
+ *
+ * The source-not directive below only accepts a literal directory path, NOT a glob or
+ * wildcard pattern - confirmed empirically (2026-11-30) against this exact Tailwind
+ * v4.3.3/Turbopack setup: a bare directory reference (the e2e exclude below) actually
+ * excludes that directory from scanning, but adding any wildcard suffix - tried with
+ * several variants, targeting the e2e directory, a test-file suffix pattern, and an
+ * exact nested path - parses without error yet excludes NOTHING (verified via a real
+ * production-build byte-size diff for each variant). This means a test file living in
+ * the SAME directory as real source (e.g. TicketList's test next to TicketList itself)
+ * cannot be excluded without also excluding its real neighbor - not attempted here,
+ * since that would risk silently dropping classes TicketList.tsx actually needs. The
+ * residual false-positive utilities this leaves in production CSS (from a role-query
+ * string in TicketList's test, and from the transition-related identifiers in
+ * ticketRules.ts) are accepted: renaming real domain vocabulary or changing a test's
+ * query strategy just to dodge this scanner quirk would cost more than the roughly 700
+ * bytes of unused CSS it saves. */
+@source not "../e2e";
+
 /* "--background"/"--foreground"/"--font-sans" were create-next-app's own boilerplate
  * theme (zinc/black, Geist) - removed because they silently shadowed the brand tokens
  * from @archetype/tailwind-config/theme.css (same "--font-sans" variable name, imported
