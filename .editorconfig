@@ -17,11 +17,6 @@ indent_size = 2
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-# Generated/vendored content - never hand-edited, don't reformat on save.
-[{pnpm-lock.yaml,*.generated.js,*.generated.ts}]
-insert_final_newline = unset
-trim_trailing_whitespace = unset
-
 [*.md]
 # Prettier's own proseWrap default ("preserve") relies on exact existing line breaks -
 # trimming trailing whitespace is still safe (Prettier does this too), but don't force
