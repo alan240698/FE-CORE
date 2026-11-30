@@ -5,7 +5,8 @@
   "main": "./index.ts",
   "scripts": {
     "test": "vitest run",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.5.0",
@@ -19,17 +20,21 @@
     "react-dom": "^19"
   },
   "devDependencies": {
+    "@archetype/eslint-config": "workspace:*",
     "@archetype/tsconfig": "workspace:*",
+    "@eslint/js": "^9.17.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^9",
     "jsdom": "^25.0.1",
     "msw": "^2.7.0",
     "next": "16.4.6",
     "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0",
     "vitest": "^4.1.11"
   }
 }

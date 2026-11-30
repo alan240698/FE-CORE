@@ -35,6 +35,16 @@ module.exports = [
       // Record<UnionType, X> lookups already get for free elsewhere in this repo
       // (see domain/ticketRules.ts's SLA_HOURS_BY_PRIORITY/ALLOWED_TRANSITIONS).
       "@typescript-eslint/switch-exhaustiveness-check": "error",
+      // no-floating-promises/no-misused-promises: catch an un-awaited (or
+      // await-missing) Promise passed where sync code is expected - a real bug class
+      // for a codebase built on RTK Query/serverFetch (an unhandled rejection from a
+      // dropped Promise fails silently, no error surfaces anywhere). Added
+      // 2026-11-30 alongside the other 2 rules above since projectService was already
+      // wired up here - see audit-code-standardization-2026-11-30.md finding ESL-2,
+      // repo archetype-intranet-new, for the real violations found/fixed when this
+      // was turned on (or confirmation that 0 existed).
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
     },
   },
 ];

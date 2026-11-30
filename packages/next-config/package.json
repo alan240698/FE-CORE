@@ -2,5 +2,13 @@
   "name": "@archetype/next-config",
   "version": "0.0.0",
   "private": true,
-  "main": "./index.js"
+  "main": "./index.js",
+  "scripts": {
+    "lint": "eslint . --max-warnings=0"
+  },
+  "devDependencies": {
+    "@archetype/eslint-config": "workspace:*",
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9"
+  }
 }

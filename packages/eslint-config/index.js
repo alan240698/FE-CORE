@@ -4,6 +4,7 @@ module.exports = [
   ...require("./boundaries"),
   ...require("./no-hardcoded-paths"),
   ...require("./no-hardcoded-env-fallback"),
+  ...require("./code-quality"),
   ...require("./typescript-style"),
   ...require("./type-aware"),
   ...require("./react-hooks"),

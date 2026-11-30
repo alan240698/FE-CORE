@@ -24,9 +24,7 @@ export function StoreProvider<TExtra extends ReducersMapObject>({
   children: React.ReactNode;
 }) {
   const storeRef = useRef<ReturnType<typeof makeStore<TExtra>> | null>(null);
-  if (!storeRef.current) {
-    storeRef.current = makeStore(extraReducers as TExtra);
-  }
+  storeRef.current ??= makeStore(extraReducers as TExtra);
 
   return <Provider store={storeRef.current}>{children}</Provider>;
 }
