@@ -43,13 +43,22 @@ not a generic "looks fine" pass. Every item below traces to a real rule in
    unique `key` (never the array index)? Is any new `useMemo`/`useCallback`/`memo()`
    backed by an actual profiling result, not a guess? See
    `.claude/rules/components-and-hooks.md`.
-7. **Test check**: does the diff include a test for the success path? For the error
+7. **Conditional-dispatch check**: a new if/else-if chain or switch keyed on a single
+   clean string union (status/type/variant) should probably be a module-scope
+   `Record<DiscriminantType, X>` instead (readability + exhaustiveness, not speed —
+   see `docs/HANDBOOK.md` §2.1, don't let anyone justify this with a performance
+   claim, a real benchmark found the opposite for small case counts). If the diff
+   already uses a `Record`/map lookup to pick a component: are the mapped values
+   declared at module scope (not inside the parent component)? ESLint's
+   `react-hooks/static-components` only catches the simple inline-component form, not
+   this map-indirection shape — check it manually.
+8. **Test check**: does the diff include a test for the success path? For the error
    path, if error handling was added/changed? Is a bug fix's test verified red/green
    (not just added after the fix with no red phase ever observed)?
-8. **i18n check**: any hardcoded UI string that should go through
+9. **i18n check**: any hardcoded UI string that should go through
    `@archetype/i18n`'s `createMessages()`?
-9. **Commit message check**: Conventional Commits, lowercase subject, body lines
-   ≤100 chars.
+10. **Commit message check**: Conventional Commits, lowercase subject, body lines
+    ≤100 chars.
 
 ## Constraints
 

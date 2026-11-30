@@ -50,6 +50,28 @@ Full rationale: `docs/HANDBOOK.md` §2-3, `docs/HOWTO.md` §1-2.
     `@tanstack/react-virtual`) — not needed today (max a handful of mock tickets), but
     is the concrete threshold for when `TicketList`'s plain `.map()` needs to change,
     per `audit-ui-ux-a11y-2026-11-27.md`.
+11. **Prefer a `Record<DiscriminantType, X>` defined at module scope over an if/else-if
+    chain or switch** when a branch is a clean lookup keyed by a single string union
+    (which component to render, which handler to call, which label to show) — see
+    `domain/ticketRules.ts`'s `SLA_HOURS_BY_PRIORITY`/`ALLOWED_TRANSITIONS`. The reason
+    is readability + TypeScript exhaustiveness checking, **not speed** — a real
+    benchmark (Node 24/V8, 2026-11-30, see `docs/HANDBOOK.md` §2.1) found `if/else`/
+    `switch` actually faster than object/Map lookup for this repo's typical 4-case
+    enums; don't justify this pattern with a performance claim. Don't force it when a
+    condition depends on multiple variables or each branch has genuinely distinct
+    logic/side-effects — if/else or switch is still correct there.
+12. **Never put `useMemo`/a custom hook around a `Record` lookup** — a static (prop/
+    state-independent) `Record` belongs at module scope (created once, shared by every
+    instance, cheaper and simpler than `useMemo`); one that must be rebuilt per render
+    is cheap enough to just rebuild, with `useMemo` reserved for a profiled, proven
+    need per general.md. The values stored in the `Record` must be stable references
+    (components/functions declared at module scope) — a component defined inside the
+    parent and put into the map is a brand new "type" to React on every render
+    (triggers a full unmount/remount of that subtree) regardless of whether the map
+    itself is memoized. ESLint's `react-hooks/static-components` catches the simple
+    form of this (a component defined and rendered directly inside its parent) but,
+    verified by testing it directly, does NOT reliably catch this exact map-indirection
+    shape — this one still needs code review, not just the lint rule.
 
 ## Hooks
 

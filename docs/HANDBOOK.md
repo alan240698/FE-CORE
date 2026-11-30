@@ -122,6 +122,80 @@ export function TicketList() {
 thật) được phép có text hardcode tạm thời — PHẢI thay bằng `@archetype/i18n` trước khi merge vào
 `main`.
 
+### 2.1 Tổ chức conditional rendering/action — Record lookup thay vì if/else dài
+
+> Nghiên cứu + đo thật 2026-11-30 (không chỉ trích dẫn "lời đồn" trên blog) trước khi viết mục này —
+> xem phần "Vì sao" để biết chính xác số liệu đo được và giới hạn thật của từng công cụ hỗ trợ.
+
+**Quy tắc:** khi 1 nhánh điều kiện (chọn component để render, chọn handler để gọi, chọn label để
+hiển thị) phụ thuộc vào ĐÚNG 1 discriminant SẠCH (string union/enum, vd `TicketStatus`), ưu tiên
+`Record<DiscriminantType, X>` định nghĩa ở **module scope** (ngoài component) thay vì if/else-if
+dài hoặc switch. Dự án này đã có 2 ví dụ thật: `ticketRules.ts`'s `SLA_HOURS_BY_PRIORITY`/
+`ALLOWED_TRANSITIONS`.
+
+```ts
+// ĐÚNG — module scope, TypeScript tự báo lỗi nếu TicketStatus thêm giá trị mới mà quên thêm key
+const SLA_HOURS_BY_PRIORITY: Record<TicketPriority, number> = {
+  urgent: 4,
+  high: 24,
+  medium: 72,
+  low: 168,
+};
+```
+
+**Không ép dùng khi:** điều kiện phụ thuộc NHIỀU biến, hoặc mỗi nhánh có logic/side-effect khác hẳn
+nhau (không phải 1 phép tra cứu giá trị→giá trị đơn giản) — if/else hoặc switch vẫn ĐÚNG hơn trong
+trường hợp đó, ép thành Record sẽ làm code rối hơn, không phải tốt hơn.
+
+**Vì sao — ĐÃ ĐÍNH CHÍNH sau khi đo thật (quan trọng)**: lý do ĐÚNG để dùng pattern này là
+**readability + maintainability + TypeScript tự kiểm tra đủ case (exhaustiveness)** —
+**KHÔNG PHẢI vì nhanh hơn**. Đã tự benchmark thật (Node 24.22.3/V8, 20 triệu lần gọi, 4 case,
+đúng quy mô enum thật của dự án — không phải suy đoán từ blog):
+
+| Cách viết            | Thời gian đo thật (key ngẫu nhiên, trường hợp thực tế nhất) |
+| -------------------- | ----------------------------------------------------------- |
+| `if/else`            | ~265-270ms                                                  |
+| `switch`             | ~260-275ms                                                  |
+| Record/object lookup | ~426-460ms (**chậm hơn**, không nhanh hơn)                  |
+| `Map` lookup         | ~345-360ms (chậm hơn)                                       |
+
+Ở quy mô **4 nhánh**, `if/else`/`switch` thật ra NHANH HƠN object/Map lookup trong V8 (string so sánh
+`===` rất rẻ; truy cập property bằng key ĐỘNG có chi phí hash lookup thật) — ngược với "lời đồn"
+phổ biến. Không có nguồn nào trên internet đồng thuận rõ ràng theo 1 hướng (benchmark cộng đồng mâu
+thuẫn nhau tùy version V8). Ở quy mô UI thực tế (gọi vài lần/render, không phải 20 triệu lần/giây),
+chênh lệch này **không có ý nghĩa thực tế theo bất kỳ hướng nào** — đừng chọn pattern này vì nghĩ nó
+nhanh hơn, chọn vì nó DỄ ĐỌC + AN TOÀN KIỂU DỮ LIỆU hơn.
+
+### 2.2 Có cần `useMemo`/hook riêng cho Record lookup không — KHÔNG, nếu scope đúng
+
+**Quy tắc:**
+
+1. Nếu Record/mapping KHÔNG phụ thuộc props/state (thuần tĩnh, như `SLA_HOURS_BY_PRIORITY`) →
+   **định nghĩa ở module scope, KHÔNG BAO GIỜ cần `useMemo`.** `useMemo` chỉ có tác dụng trong 1
+   component instance, 1 lần/render — 1 `const` ở module scope đã là "tạo đúng 1 lần, dùng chung
+   cho MỌI instance", tốt hơn `useMemo` (0 chi phí hook, 0 lần tính lại nào, kể cả lần đầu).
+2. Nếu Record/mapping PHẢI tạo lại mỗi render (giá trị bên trong phụ thuộc props/state/closure) →
+   **vẫn KHÔNG cần `useMemo` theo mặc định** — tạo 1 object vài key là cực rẻ, rẻ hơn cả chi phí của
+   chính `useMemo` (so sánh dependency array + giữ cache). Chỉ thêm `useMemo` khi có bằng chứng
+   profiling thật cho thấy downstream có `React.memo` child phụ thuộc vào reference identity của
+   kết quả — đúng nguyên tắc chung đã có ở mục 14.
+3. **KHÔNG tạo hook riêng (`useObjectLookup`/`useRecordMap`...) cho pattern này** — đã nghiên cứu kỹ
+   cơ chế: không có vòng đời/side-effect nào cần 1 hook quản lý ở đây, chỉ là 1 biểu thức JS thuần
+   (`const C = MAP[key]`). Tạo hook sẽ là abstraction không có giá trị thực (vi phạm rule-of-2 +
+   "không tạo abstraction không cần thiết").
+4. **Giá trị bên trong Record (component/handler) PHẢI là reference ổn định** (khai báo ở module
+   scope, KHÔNG định nghĩa component/hàm bên trong component cha) — đây là lỗi quan trọng hơn cả
+   memoization: nếu giá trị trong map là 1 component ĐƯỢC ĐỊNH NGHĨA bên trong component cha,
+   React coi đó là 1 "type" mới MỖI LẦN RENDER (so sánh theo reference), unmount+mount lại toàn bộ
+   subtree (mất state, phá DOM) — bất kể bản thân Record có ổn định hay không.
+
+**Công cụ hỗ trợ tự động (đã bật, verify thật)**: ESLint `react-hooks/static-components` bắt được
+TRƯỜNG HỢP ĐƠN GIẢN (component định nghĩa + render trực tiếp bên trong component cha) — xác nhận
+bằng test thật. **Giới hạn đã xác nhận bằng test thật**: rule này KHÔNG bắt được khi component được
+định nghĩa bên trong rồi đưa vào 1 Record/object trước khi render gián tiếp qua `MAP[key]` — static
+analysis không trace qua được lớp gián tiếp đó. Vì vậy quy tắc #4 ở trên VẪN PHẢI tuân thủ bằng kỷ
+luật/code review, không chỉ dựa vào tool.
+
 ---
 
 ## 3. Tiêu chuẩn implement Custom Hook
@@ -724,16 +798,19 @@ Bảng dưới đây TỪNG là danh sách "khuyến nghị, chưa implement" (t
 `engineering-standards-audit-2026-11-26.md` mục J/N) — hầu hết đã được triển khai qua các audit sau
 đó. Cập nhật lại trạng thái thật, không giữ nguyên bảng cũ gây hiểu nhầm là vẫn còn thiếu:
 
-| Cơ chế                                              | Trạng thái                                                                                                                                                                                                                                                                                                      |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ESLint `consistent-type-imports`                    | ✅ Đã có (`packages/eslint-config/typescript-style.js:34`)                                                                                                                                                                                                                                                      |
-| TruffleHog secret scanning trong CI                 | ✅ Đã có (`ci-frontend.yml`, hard gate, `--only-verified`)                                                                                                                                                                                                                                                      |
-| `docs/HOWTO.md`                                     | ✅ Đã có, đang đọc file này                                                                                                                                                                                                                                                                                     |
-| `CONTRIBUTING.md` + PR template                     | ✅ Đã có (`CONTRIBUTING.md`, `.github/pull_request_template.md`)                                                                                                                                                                                                                                                |
-| `packages/shared/ui/page-header.tsx`                | ✅ Đã có, dùng ở cả 2 `page.tsx`                                                                                                                                                                                                                                                                                |
-| Zod schema cho `Ticket`/`MenuItem`/refresh response | ✅ Đã có (mục 4.4)                                                                                                                                                                                                                                                                                              |
-| `featureFlags.ts` vị trí trong scaffold             | ✅ Đã document rõ trong `create-module.ts` (không phải bug, là ngoại lệ có chủ đích — mục 1)                                                                                                                                                                                                                    |
-| ESLint `no-hardcoded-env-fallback` (2026-11-30)     | ✅ Đã có (`packages/eslint-config/no-hardcoded-env-fallback.js`) — chặn `process.env.NEXT_PUBLIC_X ?? "literal"`, tìm được từ 2 bug thật (CSP's `connect-src`, feature flag default) chỉ được giữ đồng bộ bằng comment, không bằng tool. Verify red/green: tái tạo lại bug cũ → rule bắt đúng; khôi phục → sạch |
-| `eslint-plugin-unused-imports`                      | ❌ Chưa thêm — chưa có bằng chứng import thừa thật nào trong repo (grep xác nhận sạch), độ ưu tiên thấp                                                                                                                                                                                                         |
-| CI workflow permissions tường minh                  | ✅ Đã có (`permissions: { contents: read }`)                                                                                                                                                                                                                                                                    |
-| `.github/CODEOWNERS` enforce thật                   | ❌ Vẫn placeholder — xem `Shared/011` (repo `archetype-intranet-new`), cần admin GitHub org xác nhận                                                                                                                                                                                                            |
+| Cơ chế                                                                                                             | Trạng thái                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESLint `consistent-type-imports`                                                                                   | ✅ Đã có (`packages/eslint-config/typescript-style.js:34`)                                                                                                                                                                                                                                                                                                                                                    |
+| TruffleHog secret scanning trong CI                                                                                | ✅ Đã có (`ci-frontend.yml`, hard gate, `--only-verified`)                                                                                                                                                                                                                                                                                                                                                    |
+| `docs/HOWTO.md`                                                                                                    | ✅ Đã có, đang đọc file này                                                                                                                                                                                                                                                                                                                                                                                   |
+| `CONTRIBUTING.md` + PR template                                                                                    | ✅ Đã có (`CONTRIBUTING.md`, `.github/pull_request_template.md`)                                                                                                                                                                                                                                                                                                                                              |
+| `packages/shared/ui/page-header.tsx`                                                                               | ✅ Đã có, dùng ở cả 2 `page.tsx`                                                                                                                                                                                                                                                                                                                                                                              |
+| Zod schema cho `Ticket`/`MenuItem`/refresh response                                                                | ✅ Đã có (mục 4.4)                                                                                                                                                                                                                                                                                                                                                                                            |
+| `featureFlags.ts` vị trí trong scaffold                                                                            | ✅ Đã document rõ trong `create-module.ts` (không phải bug, là ngoại lệ có chủ đích — mục 1)                                                                                                                                                                                                                                                                                                                  |
+| ESLint `no-hardcoded-env-fallback` (2026-11-30)                                                                    | ✅ Đã có (`packages/eslint-config/no-hardcoded-env-fallback.js`) — chặn `process.env.NEXT_PUBLIC_X ?? "literal"`, tìm được từ 2 bug thật (CSP's `connect-src`, feature flag default) chỉ được giữ đồng bộ bằng comment, không bằng tool. Verify red/green: tái tạo lại bug cũ → rule bắt đúng; khôi phục → sạch                                                                                               |
+| `eslint-plugin-unused-imports`                                                                                     | ❌ Chưa thêm — chưa có bằng chứng import thừa thật nào trong repo (grep xác nhận sạch), độ ưu tiên thấp                                                                                                                                                                                                                                                                                                       |
+| CI workflow permissions tường minh                                                                                 | ✅ Đã có (`permissions: { contents: read }`)                                                                                                                                                                                                                                                                                                                                                                  |
+| `.github/CODEOWNERS` enforce thật                                                                                  | ❌ Vẫn placeholder — xem `Shared/011` (repo `archetype-intranet-new`), cần admin GitHub org xác nhận                                                                                                                                                                                                                                                                                                          |
+| Type-aware ESLint (`prefer-nullish-coalescing`/`prefer-optional-chain`/`switch-exhaustiveness-check`) (2026-11-30) | ✅ Đã có (`packages/eslint-config/type-aware.js`, `projectService: true`) — verify red/green cho cả 3 rule. Chi phí đo thật: lint 4 package có script `lint` tăng từ 3.28s → 8.58s (`--force`, không cache)                                                                                                                                                                                                   |
+| `react-hooks/rules-of-hooks` + `exhaustive-deps`                                                                   | ✅ Mới bật (2026-11-30, `packages/eslint-config/react-hooks.js`) — **phát hiện khi làm việc này**: 2 rule nền tảng nhất của React Hooks **CHƯA TỪNG được bật ở bất cứ đâu trong repo** trước đó (xác nhận qua grep + đọc `eslint-config-next`'s source — plugin được đăng ký nhưng 0 rule nào enable)                                                                                                         |
+| `react-hooks/static-components`/`use-memo`/`preserve-manual-memoization`                                           | ⚠️ Đã bật, nhưng đã TỰ TEST THẬT và xác nhận giới hạn: `static-components` chỉ bắt được dạng component định nghĩa+render trực tiếp trong parent, KHÔNG bắt được qua lớp gián tiếp `Record`/map lookup (mục 2.2). `use-memo` không trigger được trong 3 lần test thật dù theo tài liệu lẽ ra phải bắt — giữ bật vì 0 rủi ro (0 false positive), nhưng KHÔNG khẳng định rule này bảo vệ được như tài liệu mô tả |

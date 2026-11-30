@@ -4,6 +4,7 @@
   "private": true,
   "main": "./index.js",
   "dependencies": {
-    "eslint-plugin-import": "^2.32.0"
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-react-hooks": "^7.1.1"
   }
 }

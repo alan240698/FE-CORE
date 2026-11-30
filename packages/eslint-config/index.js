@@ -6,4 +6,5 @@ module.exports = [
   ...require("./no-hardcoded-env-fallback"),
   ...require("./typescript-style"),
   ...require("./type-aware"),
+  ...require("./react-hooks"),
 ];
