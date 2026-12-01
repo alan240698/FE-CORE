@@ -2,29 +2,31 @@
 // (see nguyen-tac-code-fe-va-tai-lieu-cho-ai.md section 2.1).
 // renderWithProviders moved to @archetype/test-utils - this package is UI-only and
 // must not depend on @archetype/core (state/business) just for a test helper.
+//
+// `ui/` is organized into atoms/layout/overlays/data-display/feedback/utils
+// subfolders (2026-12-01) - each entry below still re-exports from the component's
+// OWN file directly (never through a per-subfolder index.ts), so this file stays the
+// single real barrel and tree-shaking is unaffected - see
+// .claude/rules/components-and-hooks.md #4 for the full reasoning.
 
-export { Button } from "./ui/button";
+export { Button } from "./ui/atoms/button";
 export type {
   ButtonOwnProps,
   ButtonProps,
   ButtonSize,
   ButtonTone,
   ButtonVariant,
-} from "./ui/button";
-export { Table, TableHeader, TableBody, TableRow, TableCell } from "./ui/table";
-export { PageHeader } from "./ui/page-header";
-export type { PageHeaderProps } from "./ui/page-header";
-export { ErrorFallback } from "./ui/error-fallback";
-export type { ErrorFallbackProps } from "./ui/error-fallback";
-export { LanguageSwitcher } from "./ui/language-switcher";
-export type { LanguageSwitcherProps } from "./ui/language-switcher";
-export { cn } from "./ui/cn";
-
-// Atoms ported from the Archetype Group Design System mockup (2026-12-01) - see each
-// file's own doc comment.
-export { Box } from "./ui/box";
-export type { BoxOwnProps, BoxProps, BoxDisplay, BoxPadding, BoxRadius, BoxShadow } from "./ui/box";
-export { Typography } from "./ui/typography";
+} from "./ui/atoms/button";
+export { Box } from "./ui/atoms/box";
+export type {
+  BoxOwnProps,
+  BoxProps,
+  BoxDisplay,
+  BoxPadding,
+  BoxRadius,
+  BoxShadow,
+} from "./ui/atoms/box";
+export { Typography } from "./ui/atoms/typography";
 export type {
   TypographyOwnProps,
   TypographyProps,
@@ -33,24 +35,97 @@ export type {
   TypographyWeight,
   TypographyAlign,
   TypographyTone,
-} from "./ui/typography";
-export { Avatar } from "./ui/avatar";
-export type { AvatarOwnProps, AvatarProps, AvatarSize, AvatarShape } from "./ui/avatar";
-// Divider and Menu/MenuItem were ported from the mockup alongside the atoms above but
-// had 0 real consumer anywhere in this repo - removed per the rule-of-2 (see
-// .claude/rules/general.md #1; this repo has already deleted 2 speculative
-// abstractions before, ticketSlice.statusFilter/httpClient, for the same reason). Add
-// them back WITH their first real consumer (e.g. a working multi-product switcher or
-// a real notifications dropdown), not ahead of it.
+} from "./ui/atoms/typography";
+export { Avatar } from "./ui/atoms/avatar";
+export type { AvatarOwnProps, AvatarProps, AvatarSize, AvatarShape } from "./ui/atoms/avatar";
+export { Badge } from "./ui/atoms/badge";
+export type {
+  BadgeOwnProps,
+  BadgeProps,
+  BadgeVariant,
+  BadgeTone,
+  BadgeShape,
+  BadgeSize,
+} from "./ui/atoms/badge";
+export { Link } from "./ui/atoms/link";
+export type { LinkOwnProps, LinkProps, LinkVariant, LinkSize } from "./ui/atoms/link";
+// Divider and Menu/MenuItem were ported from the mockup alongside the atoms above,
+// deleted for having 0 real consumer (rule-of-2, see .claude/rules/general.md #1),
+// and re-added 2026-12-01 together with the full layout-system port below, which
+// gives both a real consumer (ShellSidebar's section divider, ProductSwitcher's
+// dropdown).
+export { Divider } from "./ui/atoms/divider";
+export type { DividerProps, DividerOrientation, DividerVariant } from "./ui/atoms/divider";
 
-// App shell skeleton (sidebar/header/footer) - see app-shell.tsx's own doc comment for
-// what is deliberately NOT included yet (tabs, breadcrumb, AI panel, command palette).
-export { AppShell } from "./ui/app-shell";
-export type { AppShellProps } from "./ui/app-shell";
-export { AppSidebar } from "./ui/app-sidebar";
-export type { AppSidebarProps, AppSidebarNavItem } from "./ui/app-sidebar";
-export { AppHeader } from "./ui/app-header";
-export type { AppHeaderProps } from "./ui/app-header";
+export { Table, TableHeader, TableBody, TableRow, TableCell } from "./ui/data-display/table";
+export { ErrorFallback } from "./ui/feedback/error-fallback";
+export type { ErrorFallbackProps } from "./ui/feedback/error-fallback";
+
+export { Menu, MenuItem } from "./ui/overlays/menu";
+export type { MenuProps, MenuItemProps, MenuPlacement, MenuPoint } from "./ui/overlays/menu";
+export { NotificationsMenu } from "./ui/overlays/notifications-menu";
+export type {
+  NotificationItem,
+  NotificationsMenuLabels,
+  NotificationsMenuProps,
+} from "./ui/overlays/notifications-menu";
+export { CommandPalette, CommandPaletteTrigger } from "./ui/overlays/command-palette";
+export type {
+  CommandPaletteItem,
+  CommandPaletteLabels,
+  CommandPaletteTriggerLabels,
+} from "./ui/overlays/command-palette";
+export { NewTabDialog } from "./ui/overlays/new-tab-dialog";
+export type {
+  NewTabArea,
+  NewTabCapability,
+  NewTabDialogLabels,
+  NewTabDialogProps,
+  NewTabPage,
+} from "./ui/overlays/new-tab-dialog";
+
+// The full layout system (AppFrame/TabStrip/Breadcrumb/ShellSidebar/CommandPalette/
+// NewTabDialog/...), ported from /home/luong/streamlined-intranet-layout (2026-12-01),
+// replacing the previous static AppShell/AppSidebar/AppHeader skeleton.
+export { AppFrame, useAppFrame } from "./ui/layout/app-frame";
+export type { AppFrameProps } from "./ui/layout/app-frame";
+export { AppSidebar } from "./ui/layout/app-sidebar";
+export type { AppSidebarProps } from "./ui/layout/app-sidebar";
+export { AppHeader } from "./ui/layout/app-header";
+export type { AppHeaderProps } from "./ui/layout/app-header";
+export { PageBody } from "./ui/layout/page-body";
+export type { PageBodyProps } from "./ui/layout/page-body";
+export { PageHeader } from "./ui/layout/page-header";
+export type { PageHeaderProps } from "./ui/layout/page-header";
+export { LanguageSwitcher } from "./ui/layout/language-switcher";
+export type { LanguageSwitcherProps } from "./ui/layout/language-switcher";
+export { ProductSwitcher } from "./ui/layout/product-switcher";
+export type { ProductOption, ProductSwitcherProps } from "./ui/layout/product-switcher";
+export { SidebarAccount } from "./ui/layout/sidebar-account";
+export type { SidebarAccountProps } from "./ui/layout/sidebar-account";
+export { ShellSidebar } from "./ui/layout/shell-sidebar";
+export type {
+  ShellSidebarItem,
+  ShellSidebarSection,
+  ShellSidebarProps,
+} from "./ui/layout/shell-sidebar";
+export { SidebarSearch } from "./ui/layout/sidebar-search";
+export type { SidebarSearchProps } from "./ui/layout/sidebar-search";
+export { SidebarPinned } from "./ui/layout/sidebar-pinned";
+export type {
+  SidebarPinGroup,
+  SidebarPinnedItem,
+  SidebarPinnedLabels,
+  SidebarPinnedProps,
+} from "./ui/layout/sidebar-pinned";
+export { SidebarRecents } from "./ui/layout/sidebar-recents";
+export type { SidebarRecentItem, SidebarRecentsProps } from "./ui/layout/sidebar-recents";
+export { TabStrip } from "./ui/layout/tab-strip";
+export type { TabStripTab, TabStripAction, TabStripProps } from "./ui/layout/tab-strip";
+export { Breadcrumb } from "./ui/layout/breadcrumb";
+export type { BreadcrumbItem, BreadcrumbProps } from "./ui/layout/breadcrumb";
+
+export { cn } from "./ui/utils/cn";
 
 export { useDebounce } from "./hooks/useDebounce";
 export { useThrottle } from "./hooks/useThrottle";
@@ -58,3 +133,6 @@ export { useControllableState } from "./hooks/useControllableState";
 export type { UseControllableStateOptions } from "./hooks/useControllableState";
 export { useBreakpoint } from "./hooks/useBreakpoint";
 export type { Breakpoint } from "./hooks/useBreakpoint";
+export { useStoredFlag } from "./hooks/useStoredFlag";
+export { useMediaQuery, DESKTOP_QUERY } from "./hooks/useMediaQuery";
+export { useWorkspaceTabs } from "./hooks/useWorkspaceTabs";

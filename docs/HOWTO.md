@@ -13,18 +13,21 @@ component (rule-of-2, see `docs/HANDBOOK.md` section 2). A component used in onl
 module belongs in `modules/<module>/components/` (or `app/components/` if it's used in
 only 1 app and isn't a business module — see `apps/shell/app/components/Nav.tsx`).
 
-**Steps** (real example: `packages/shared/ui/page-header.tsx`, created when
+**Steps** (real example: `packages/shared/ui/layout/page-header.tsx`, created when
 `apps/shell/app/page.tsx` and `apps/it-ticket/app/page.tsx` were found to have the exact
 same duplicated markup):
 
 1. File name `lowercase.tsx` if it's in `packages/shared/ui/` (shadcn/ui convention,
    deliberate), or `PascalCase.tsx` if it's in `modules/<module>/components/` or
-   `app/components/` — never mix the two conventions in one directory.
+   `app/components/` — never mix the two conventions in one directory. Inside
+   `packages/shared/ui/`, pick the subfolder matching what the component IS -
+   `atoms/`, `layout/`, `overlays/`, `data-display/`, or `feedback/` (see
+   `packages/shared/README.md`'s own Structure section for what each one holds).
 2. Export one function component + its own `interface <Name>Props` (don't inline the
    type in the parameter if it has more than 1-2 fields):
 
    ```tsx
-   import { cn } from "./cn";
+   import { cn } from "../utils/cn";
 
    export interface PageHeaderProps {
      title: string;
@@ -44,9 +47,9 @@ same duplicated markup):
 
 3. Add the export to that package/module's `index.ts` (its ONE public surface — named
    export, never `export *`, see `docs/HANDBOOK.md` section 1).
-4. If it's in `packages/shared/ui/`: add a matching `<name>.stories.tsx` (see
-   `packages/shared/ui/page-header.stories.tsx` as a template) — every shared UI
-   component has a story alongside it.
+4. If it's in `packages/shared/ui/`: add a matching `<name>.stories.tsx` in the SAME
+   subfolder (see `packages/shared/ui/layout/page-header.stories.tsx` as a template)
+   — every shared UI component has a story alongside it.
 5. Styling ONLY uses the tokens already defined in `packages/tailwind-config/theme.css`
    (`--color-ag-*`, `--font-*`) — never hardcode an arbitrary hex/px value (see
    `docs/HANDBOOK.md` section 10).

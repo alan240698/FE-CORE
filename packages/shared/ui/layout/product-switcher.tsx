@@ -1,0 +1,107 @@
+"use client";
+
+import { Check, ChevronsUpDown } from "lucide-react";
+import { useRef, useState } from "react";
+import { Box } from "../atoms/box";
+import { Button } from "../atoms/button";
+import { Menu, MenuItem } from "../overlays/menu";
+import { Typography } from "../atoms/typography";
+
+// Ported from /home/luong/streamlined-intranet-layout (2026-12-01), with 2
+// deliberate changes: `next/image` -> plain `<img>` (this package stays Next.js-free,
+// same reasoning as avatar.tsx's own doc comment), and `logoSrc` is optional (no
+// placeholder logo asset exists yet - omit it rather than invent one). Every visible
+// string is a required prop (.claude/rules/general.md #3).
+
+export interface ProductOption {
+  id: string;
+  name: string;
+}
+
+export interface ProductSwitcherProps {
+  /** The organisation shown under the product name. */
+  brand: string;
+  logoSrc?: string;
+  products: ProductOption[];
+  currentId: string;
+  onChange: (id: string) => void;
+  /** Accessible name of the dropdown menu, e.g. "Products". */
+  menuLabel: string;
+  /** Accessible label of the switcher button, given the current product's name. */
+  switcherAriaLabel: (productName: string) => string;
+}
+
+/** The header of the sidebar: the product in use, and a list to switch to another one. */
+export function ProductSwitcher({
+  brand,
+  logoSrc,
+  products,
+  currentId,
+  onChange,
+  menuLabel,
+  switcherAriaLabel,
+}: ProductSwitcherProps) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const product = products.find((item) => item.id === currentId) ?? products[0];
+
+  return (
+    <Box ref={anchorRef} className="h-12 shrink-0 border-b border-line">
+      <Button
+        variant="ghost"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={switcherAriaLabel(product?.name ?? brand)}
+        onClick={() => setOpen((value) => !value)}
+        className="h-full w-full justify-between gap-2 rounded-none px-3 font-normal hover:bg-neutral-50"
+      >
+        <Box as="span" className="flex min-w-0 items-center gap-2">
+          {logoSrc ? (
+            // A generic shared atom, not tied to any one app's next/image loader
+            // config - plain <img> is correct here, same as avatar.tsx.
+            <img
+              src={logoSrc}
+              alt=""
+              width={22}
+              height={22}
+              className="h-[22px] w-[22px] shrink-0 object-contain"
+            />
+          ) : null}
+          <Box as="span" className="flex min-w-0 flex-col text-left">
+            <Typography as="span" size="xs" tone="muted" className="leading-none">
+              {product?.name}
+            </Typography>
+            <Typography as="span" size="sm" weight="semibold" truncate className="leading-tight">
+              {brand}
+            </Typography>
+          </Box>
+        </Box>
+        <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-neutral-500" />
+      </Button>
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={anchorRef}
+        placement="bottom-start"
+        ariaLabel={menuLabel}
+        minWidth={224}
+      >
+        {products.map((item) => (
+          <MenuItem
+            key={item.id}
+            onSelect={() => onChange(item.id)}
+            icon={
+              item.id === currentId ? (
+                <Check size={14} />
+              ) : (
+                <Box as="span" className="inline-block size-3.5" />
+              )
+            }
+          >
+            {item.name}
+          </MenuItem>
+        ))}
+      </Menu>
+    </Box>
+  );
+}

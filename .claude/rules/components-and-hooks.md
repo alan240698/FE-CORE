@@ -19,12 +19,27 @@ Full rationale: `docs/HANDBOOK.md` §2-3, `docs/HOWTO.md` §1-2.
 2. Early-return for loading/error BEFORE the main render path — no deep nested
    ternaries.
 3. Prop names: `variant`, `size`, `disabled` for UI primitives (match
-   `packages/shared/ui/button.tsx`) — don't invent synonyms (`type`, `kind`, `mode`)
-   for the same concept.
-4. A `packages/shared/ui/` component is `lowercase.tsx` (shadcn/ui convention,
-   deliberate); a feature component in `modules/<name>/components/` or
-   `app/components/` is `PascalCase.tsx`. Never mix the two conventions in one
-   directory.
+   `packages/shared/ui/atoms/button.tsx`) — don't invent synonyms (`type`, `kind`,
+   `mode`) for the same concept.
+4. A `packages/shared/ui/` component is `lowercase.tsx` (shadcn/ui file-naming
+   convention, deliberate); a feature component in `modules/<name>/components/` or
+   `app/components/` is `PascalCase.tsx`. Never mix the two naming conventions in one
+   directory. `ui/` itself is organized into subfolders by category —
+   `atoms/` (Box, Typography, Button, Badge, Link, Avatar, Divider — generic,
+   composable primitives with no business/layout semantics), `layout/` (the app
+   frame/sidebar/header family — AppFrame, AppSidebar, AppHeader, ShellSidebar,
+   TabStrip, Breadcrumb, ProductSwitcher, PageBody, PageHeader, LanguageSwitcher,
+   Sidebar*), `overlays/` (portal/floating UI — Menu, CommandPalette, NewTabDialog,
+   NotificationsMenu, PanelSearchField), `data-display/` (Table), `feedback/`
+   (ErrorFallback), and `utils/` (cn, the polymorphic-ref helper, non-component
+   constants — no React components). A new component goes in the subfolder matching
+   what it IS, not where its first caller happens to live. This subfolder split
+   (2026-12-01) does NOT reintroduce per-subfolder barrel files — the root
+   `packages/shared/index.ts` still re-exports every component directly from its own
+   file (`./ui/atoms/box`, `./ui/layout/app-frame`, ...), never through an
+   intermediate `./ui/atoms/index.ts`, so tree-shaking is unaffected (see
+   `packages/shared/index.ts`'s own comment on why a barrel-of-barrels was
+   specifically avoided).
 5. Loading/error states use `role="status"`/`role="alert"` (implicit ARIA live
    region) — don't add `aria-live` manually on top of this.
 6. Only create a `packages/shared/ui/` component when ≥2 real places need the exact

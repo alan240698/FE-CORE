@@ -151,17 +151,54 @@
   color: var(--color-brand-teal);
 }
 
-/* Form controls stay true white (not the soft canvas); wired through ui-btn-outline
-   (@archetype/shared's Button "outline" variant - its only real consumer today).
-   ui-control/ui-dropdown-panel (for a future Input/Select/dropdown) are NOT ported yet
-   - add them together with that component, per the rule-of-2 (.claude/rules/general.md
-   #1), not ahead of it. */
+/* Form controls and dropdown panels stay true white (not the soft canvas); wired
+   through ui-control/ui-dropdown-panel/ui-btn-outline below. ui-control: Menu's panel
+   and CommandPaletteTrigger's search-field look-alike. ui-dropdown-panel: Menu
+   (ProductSwitcher's dropdown). */
 .bg-surface-input,
+.ui-control:not(:disabled):not([aria-disabled="true"]),
+.ui-dropdown-panel,
 .ui-btn-outline:not(:disabled) {
   background-color: #ffffff !important;
 }
 
 @layer components {
+  .ui-control {
+    border-radius: var(--radius-control);
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--color-neutral-300);
+    background-color: var(--color-surface-input);
+  }
+  .ui-control:focus,
+  .ui-control:focus-visible {
+    outline: none;
+  }
+  /* Opt-in light shadow of a control. */
+  .ui-control-shadow {
+    box-shadow: var(--shadow-control);
+  }
+  .ui-control-shadow:focus,
+  .ui-control-shadow:focus-visible {
+    box-shadow: var(--shadow-control);
+  }
+  .ui-control:disabled,
+  .ui-control[aria-disabled="true"] {
+    box-shadow: none;
+    cursor: not-allowed;
+    background-color: var(--color-neutral-50) !important;
+    opacity: 0.5;
+  }
+
+  .ui-dropdown-panel {
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-popover);
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--color-line);
+    background-color: var(--color-surface-input);
+  }
+
   .ui-btn-outline {
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.9),
@@ -184,13 +221,171 @@
   }
 }
 
+/* Entrance animations for the layout system (AppFrame's mobile drawer, Menu/
+   CommandPalette/NewTabDialog's panels, ShellSidebar's context switch, the sidebar's
+   expand/collapse) - keyframes defined just below this layer. */
+@keyframes sidebar-context-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes drawer-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes drawer-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes switcher-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+/* A bottom sheet on a phone, rising from the bottom edge. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @layer utilities {
-  /* Used by @archetype/shared's AppSidebar nav rows/footer. */
+  /* Used by @archetype/shared's AppSidebar nav rows/footer and ShellSidebar/Menu rows. */
   .motion-colors {
     transition:
       color var(--motion-base) var(--ease-standard),
       background-color var(--motion-base) var(--ease-standard),
       border-color var(--motion-base) var(--ease-standard);
+  }
+  .motion-sidebar-width {
+    transition:
+      width var(--motion-panel) var(--ease-standard),
+      padding var(--motion-panel) var(--ease-standard);
+  }
+  .motion-label {
+    transition:
+      opacity 100ms var(--ease-standard),
+      transform 120ms var(--ease-standard),
+      max-width var(--motion-panel) var(--ease-standard);
+  }
+  .motion-context-enter {
+    animation: sidebar-context-enter var(--motion-base) var(--ease-enter) both;
+  }
+  .motion-drawer-backdrop {
+    animation: drawer-backdrop-in 140ms var(--ease-enter) both;
+  }
+  .motion-drawer-panel {
+    animation: drawer-panel-in var(--motion-panel) var(--ease-enter) both;
+  }
+  .motion-switcher-pop {
+    animation: switcher-pop 150ms var(--ease-enter) both;
+  }
+  .motion-sheet-up {
+    animation: sheet-up var(--motion-panel) var(--ease-enter) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-context-enter,
+  .motion-drawer-panel,
+  .motion-switcher-pop,
+  .motion-sheet-up {
+    transform: none !important;
+    animation: none !important;
+  }
+  .motion-label,
+  .motion-sidebar-width,
+  .motion-colors,
+  .motion-drawer-backdrop {
+    transition-duration: 80ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* The active tab's animated brand gradient (TabStrip) - drifting radial blooms of the
+   logo's green/blue/sky into one another. Pure decoration: disabled entirely under
+   prefers-reduced-motion below, where it falls back to --tab-blue as a flat fill. */
+@property --tab-a {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 5%;
+}
+@property --tab-b {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 25%;
+}
+@property --tab-c {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 95%;
+}
+@property --tab-d {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 80%;
+}
+@keyframes tab-drift-a {
+  to {
+    --tab-a: 50%;
+  }
+}
+@keyframes tab-drift-b {
+  to {
+    --tab-b: 85%;
+  }
+}
+@keyframes tab-drift-c {
+  to {
+    --tab-c: 40%;
+  }
+}
+@keyframes tab-drift-d {
+  to {
+    --tab-d: 15%;
+  }
+}
+.tab-brand-active {
+  --tab-blue: #55c8f6;
+  background:
+    radial-gradient(55% 170% at var(--tab-a) 30%, var(--color-brand-green), transparent 72%),
+    radial-gradient(45% 150% at var(--tab-b) 115%, var(--color-brand-sky), transparent 72%),
+    radial-gradient(50% 160% at var(--tab-c) 35%, var(--tab-blue), transparent 74%),
+    radial-gradient(34% 140% at var(--tab-d) -15%, var(--color-brand-green), transparent 70%),
+    var(--tab-blue);
+  animation:
+    tab-drift-a 7s ease-in-out infinite alternate,
+    tab-drift-b 9s ease-in-out infinite alternate,
+    tab-drift-c 11s ease-in-out infinite alternate,
+    tab-drift-d 13s ease-in-out infinite alternate;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-brand-active {
+    animation: none;
   }
 }
 

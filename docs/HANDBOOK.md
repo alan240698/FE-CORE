@@ -45,9 +45,13 @@ packages/<package>/
 ```
 
 - Component files: `PascalCase.tsx` (e.g. `TicketList.tsx`), except `packages/shared/ui/*`
-  which uses `lowercase.tsx` (e.g. `button.tsx`) — this is a **deliberate shadcn/ui
+  which uses `lowercase.tsx` (e.g. `atoms/button.tsx`) — this is a **deliberate shadcn/ui
   convention** for UI primitives, different from feature-level components. Never mix
-  the two conventions in the same directory.
+  the two conventions in the same directory. `packages/shared/ui/` is itself split into
+  subfolders by category (`atoms/`, `layout/`, `overlays/`, `data-display/`,
+  `feedback/`, `utils/` — see `packages/shared/README.md`'s Structure section) without
+  any per-subfolder `index.ts` barrel — the package's root `index.ts` still re-exports
+  every component directly from its own file.
 - Hook files: `camelCase.ts`, starting with `use` (e.g. `useAuth.ts`).
 - Non-hook logic files: `camelCase.ts` (e.g. `ticketSlice.ts`, `authApi.ts`).
 - Vitest tests (unit/component): `<name>.test.ts(x)`. Playwright tests (E2E):
@@ -95,8 +99,8 @@ rather than inventing a different location.
 3. UI text ALWAYS goes through `@archetype/i18n`'s `createMessages()`, NEVER hardcode a
    Vietnamese string directly in JSX.
 4. Prop names: `variant`, `size`, `disabled` for UI primitives (follow
-   `packages/shared/ui/button.tsx` as the standard) — don't invent other names (`type`,
-   `kind`, `mode`) for the same concept.
+   `packages/shared/ui/atoms/button.tsx` as the standard) — don't invent other names
+   (`type`, `kind`, `mode`) for the same concept.
 5. A UI primitive in `packages/shared/ui/` only needs `forwardRef` once it genuinely
    composes with another primitive that needs the underlying DOM node (e.g. `Button`
    used as a `Dialog`'s trigger) — add it to that SPECIFIC component AT THAT POINT, not
@@ -354,9 +358,10 @@ completely different risk from data coming from an external system.
 1. Only create a shared utility when **≥2 places** need the same logic (a stricter
    rule-of-2 than for components, since the cost of writing a utility is very low —
    easy to overuse).
-2. Put a utility in `packages/shared/ui/` if it's styling-RELATED (like `cn.ts`); put
-   it in its own package if it's pure logic unrelated to UI (no precedent yet — create
-   `packages/utils/` when needed, don't stuff it into `packages/shared`).
+2. Put a utility in `packages/shared/ui/utils/` if it's styling-RELATED (like
+   `cn.ts`); put it in its own package if it's pure logic unrelated to UI (no
+   precedent yet — create `packages/utils/` when needed, don't stuff it into
+   `packages/shared`).
 3. A service calling an external API ALWAYS goes through `baseApi.injectEndpoints()`
    (client) or `@archetype/core/server`'s `serverFetch()` (Server Component) — do NOT
    hand-write scattered `fetch()` calls.
@@ -369,7 +374,7 @@ correct because it's used in ≥10 places (every UI component). `formatDate`/
 **Correct example:**
 
 ```ts
-// packages/shared/ui/cn.ts — correct because ≥10 components need to merge classes
+// packages/shared/ui/utils/cn.ts — correct because ≥10 components need to merge classes
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
@@ -923,7 +928,7 @@ keeping the old table and misleadingly implying it's still missing:
 | TruffleHog secret scanning in CI                                                                                   | ✅ Already have it (`ci-frontend.yml`, hard gate, `--only-verified`)                                                                                                                                                                                                                                                                                                                                                                                              |
 | `docs/HOWTO.md`                                                                                                    | ✅ Already have it, you're reading it                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `CONTRIBUTING.md` + PR template                                                                                    | ✅ Already have them (`CONTRIBUTING.md`, `.github/pull_request_template.md`)                                                                                                                                                                                                                                                                                                                                                                                      |
-| `packages/shared/ui/page-header.tsx`                                                                               | ✅ Already have it, used in both `page.tsx` files                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `packages/shared/ui/layout/page-header.tsx`                                                                        | ✅ Already have it, used in both `page.tsx` files                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Zod schema for `Ticket`/`MenuItem`/the refresh response                                                            | ✅ Already have it (section 4.4)                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `featureFlags.ts`'s location in the scaffold                                                                       | ✅ Clearly documented in `create-module.ts` (not a bug, a deliberate exception — section 1)                                                                                                                                                                                                                                                                                                                                                                       |
 | ESLint `no-hardcoded-env-fallback` (2026-11-30)                                                                    | ✅ Already have it (`packages/eslint-config/no-hardcoded-env-fallback.js`) — blocks `process.env.NEXT_PUBLIC_X ?? "literal"`, found from 2 real bugs (CSP's `connect-src`, a feature flag default) that were only kept in sync by a comment, not a tool. Verified red/green: reproducing the old bug → the rule catches it correctly; reverting → clean.                                                                                                          |

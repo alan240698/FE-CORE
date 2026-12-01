@@ -14,12 +14,29 @@ Next.js/Redux, it belongs in `packages/core` or a module's own
 ## Structure
 
 ```
-ui/        - UI primitives (lowercase.tsx file names - shadcn/ui convention, deliberate)
-  <name>.tsx
-  <name>.stories.tsx   - every ui/ component has a matching story
-  .storybook/          - Storybook config, isolated from the rest of the monorepo
+ui/        - UI primitives (lowercase.tsx file names - shadcn/ui convention, deliberate),
+             organized into subfolders by category (2026-12-01):
+  atoms/         - generic, composable primitives (Box, Typography, Button, Badge,
+                   Link, Avatar, Divider) - no business/layout semantics of their own
+  layout/        - the app frame/sidebar/header family (AppFrame, AppSidebar,
+                   AppHeader, ShellSidebar, TabStrip, Breadcrumb, ProductSwitcher,
+                   PageBody, PageHeader, LanguageSwitcher, Sidebar*)
+  overlays/      - portal/floating UI (Menu, CommandPalette, NewTabDialog,
+                   NotificationsMenu, PanelSearchField)
+  data-display/  - Table
+  feedback/      - ErrorFallback
+  utils/         - cn, the polymorphic-ref helper, non-component constants - no
+                   React components here
+  <subfolder>/<name>.tsx
+  <subfolder>/<name>.stories.tsx   - every ui/ component has a matching story
+  .storybook/    - Storybook config (stories glob is recursive), isolated from the
+                   rest of the monorepo
 hooks/      - pure-React hooks with 0 Next.js/Redux dependency
 ```
+
+The root `index.ts` still re-exports every component directly from its own file
+(never through a per-subfolder `index.ts`) - this subfolder split does NOT add a
+barrel-of-barrels; see `index.ts`'s own comment.
 
 ## When to add something here (rule-of-2)
 
@@ -42,12 +59,18 @@ pnpm --filter @archetype/shared run type-check
 
 ## Test coverage status
 
-- `ui/`: `Button`, `Table`, `PageHeader`, `ErrorFallback` — each has a Storybook story
-  (visual/interaction coverage), not all have a Vitest unit test (most are thin enough
-  that the story + consuming app's own tests cover them).
+- `ui/`: every component (atoms, the full layout system, overlays, `Table`,
+  `ErrorFallback`) has a Storybook story (visual/interaction coverage); none have a
+  Vitest unit test (thin enough that the story + consuming apps' own tests cover
+  them) - matches the hooks-get-unit-tests/components-get-stories split documented in
+  `.claude/rules/components-and-hooks.md`'s Hooks section.
 - `hooks/`: `useDebounce`, `useThrottle` have real red/green-verified Vitest tests
   (including fake-timer edge cases). `useControllableState`, `useBreakpoint` have
-  basic tests. None have a real app consumer yet (see rule-of-2 note above).
+  basic tests; none of those 4 have a real app consumer yet (see rule-of-2 note
+  above). `useStoredFlag`, `useMediaQuery`, `useWorkspaceTabs` (2026-12-01) DO have
+  real consumers (`apps/shell` and `apps/it-ticket`'s own `app/providers.tsx`) and
+  each has its own Vitest suite - `useWorkspaceTabs`'s is what caught a real bug
+  during development (the first page of a session never entering `recentIds`).
 
 ## Full conventions
 

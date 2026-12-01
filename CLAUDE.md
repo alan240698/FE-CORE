@@ -68,7 +68,7 @@ apps/<module>/        - one Next.js app PER business module, independently deplo
   modules/<module>/   - that module's own business logic (domain/, store/, components/)
   app/providers.tsx   - "use client" wrapper for StoreProvider (see note below)
 packages/core/        - shared auth/store/API foundation - Open/Closed, read its CLAUDE.md
-packages/shared/      - shared UI (shadcn-style, Storybook) + test-utils
+packages/shared/      - shared UI (ui/{atoms,layout,overlays,data-display,feedback,utils}/, shadcn-style file naming, Storybook) + test-utils
 packages/eslint-config/   - shared ESLint rules (architecture boundaries)
 packages/tailwind-config/ - shared brand tokens (Archetype Group design system)
 packages/next-config/     - shared next.config.js base (output: standalone, headers)
