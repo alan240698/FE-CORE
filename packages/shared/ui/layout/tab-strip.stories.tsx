@@ -41,7 +41,6 @@ export const Interactive: Story = {
         ariaLabel="Open tabs"
         scrollLeftLabel="Scroll tabs left"
         scrollRightLabel="Scroll tabs right"
-        closeTabLabel={(label) => `Close ${label}`}
       />
     );
   },

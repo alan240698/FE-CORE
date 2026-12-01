@@ -26,7 +26,6 @@ export const vi = createMessages({
   tabsAriaLabel: "Cac tab dang mo",
   scrollTabsLeftLabel: "Cuon tab sang trai",
   scrollTabsRightLabel: "Cuon tab sang phai",
-  closeTabPrefix: "Dong",
   breadcrumbAriaLabel: "Duong dan",
   backLabel: "Quay lai",
   forwardLabel: "Tien",

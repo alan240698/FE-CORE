@@ -38,7 +38,6 @@ export const en = createMessages({
   tabsAriaLabel: "Open tabs",
   scrollTabsLeftLabel: "Scroll tabs left",
   scrollTabsRightLabel: "Scroll tabs right",
-  closeTabPrefix: "Close",
   breadcrumbAriaLabel: "Breadcrumb",
   backLabel: "Back",
   forwardLabel: "Forward",

@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
-import type { MouseEvent, RefObject } from "react";
+import type { KeyboardEvent, MouseEvent, RefObject } from "react";
 import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { cn } from "../utils/cn";
@@ -37,8 +37,6 @@ export interface TabStripProps {
   ariaLabel: string;
   scrollLeftLabel: string;
   scrollRightLabel: string;
-  /** Accessible label of a tab's close button, given its label. */
-  closeTabLabel: (tabLabel: string) => string;
 }
 
 interface MenuState {
@@ -101,34 +99,56 @@ interface TabProps {
   onActivate: (id: string) => void;
   onClose: (id: string) => void;
   onContextMenu?: (event: MouseEvent) => void;
-  closeTabLabel: (tabLabel: string) => string;
 }
 
-/** One tab: its pill, label, optional icon, and close button (shown on hover/focus, or always when active). */
-function Tab({ tab, active, onActivate, onClose, onContextMenu, closeTabLabel }: TabProps) {
+/**
+ * One tab: its pill, label, optional icon, and close affordance (shown on hover/
+ * focus, or always when active).
+ *
+ * The whole pill is the ONE focusable `role="tab"` control (not a `<button>` wrapping
+ * ANOTHER button) - two real axe/a11y rules rule out the more obvious nested-button
+ * structure this was first written with: `aria-required-children` (a `role="tablist"`
+ * may only contain `role="tab"` children - a plain, roleless wrapper div around 2
+ * buttons gets "flattened" through for that check, so the close button was being
+ * read as an invalid second tablist child), and then `nested-interactive` (once
+ * `role="tab"` moved onto that wrapper to fix the first problem, it became an
+ * interactive control itself, which per WAI-ARIA must not contain focusable
+ * descendants - 2 native buttons nested inside it still violated that). The close
+ * "button" below is therefore `tabIndex={-1}` (never reachable via Tab, so it's not
+ * "focusable content") - Delete/Backspace while the tab itself is focused is the
+ * keyboard path to closing it instead, see `onKeyDown` below.
+ */
+function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
   const tone = TAB_TONE[active ? "active" : "inactive"];
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onActivate(tab.id);
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      onClose(tab.id);
+    }
+  };
+
   return (
     <Box
       role="tab"
       aria-selected={active}
+      tabIndex={0}
+      title={tab.label}
       data-tab-id={tab.id}
       className={cn(
-        "group flex h-8 w-[180px] min-w-[44px] shrink items-center self-center rounded-full border",
+        "group flex h-8 w-[180px] min-w-[44px] shrink cursor-pointer items-center self-center rounded-full border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         tone.box,
       )}
+      onClick={() => onActivate(tab.id)}
+      onKeyDown={onKeyDown}
       onContextMenu={onContextMenu}
       onMouseDown={(e: MouseEvent) => e.button === 1 && e.preventDefault()}
       onAuxClick={(e: MouseEvent) => e.button === 1 && onClose(tab.id)}
     >
-      <Button
-        variant="ghost"
-        title={tab.label}
-        className={cn(
-          "h-8 min-w-0 flex-1 justify-start gap-1.5 px-2 font-normal no-underline hover:bg-transparent",
-          tone.text,
-        )}
-        onClick={() => onActivate(tab.id)}
-      >
+      <Box as="span" className={cn("flex h-8 min-w-0 flex-1 items-center gap-1.5 px-2", tone.text)}>
         {tab.icon ? (
           <tab.icon
             size={14}
@@ -146,19 +166,31 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu, closeTabLabel }:
         >
           {tab.label}
         </Typography>
-      </Button>
-      <Button
-        variant="ghost"
-        iconOnly
-        icon={<X />}
-        aria-label={closeTabLabel(tab.label)}
+      </Box>
+      {/* No ARIA role at all (not even with tabIndex={-1}) - axe's nested-interactive
+          check (confirmed by actually running it) still flags a negative-tabindex
+          role="button" nested inside role="tab": some assistive technologies can
+          still land on an interactively-ROLED element by means other than the Tab
+          key (e.g. a screen reader's virtual-cursor/browse-mode navigation), so
+          tabIndex alone doesn't make it safe - only dropping the role does.
+          aria-hidden excludes it from the accessibility tree entirely; it stays a
+          real mouse/pointer click target, and Delete/Backspace on the focused tab
+          (see onKeyDown above) is the keyboard/AT path to closing it instead. */}
+      <Box
+        as="span"
+        aria-hidden
         className={cn(
-          "mr-1 h-5 w-5 shrink-0 hover:bg-transparent",
+          "mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full [&>svg]:size-3.5",
           tone.closeIcon,
           !active && "hidden group-focus-within:inline-flex group-hover:inline-flex",
         )}
-        onClick={() => onClose(tab.id)}
-      />
+        onClick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onClose(tab.id);
+        }}
+      >
+        <X />
+      </Box>
     </Box>
   );
 }
@@ -224,7 +256,6 @@ export function TabStrip({
   ariaLabel,
   scrollLeftLabel,
   scrollRightLabel,
-  closeTabLabel,
 }: TabStripProps) {
   const strip = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -268,7 +299,6 @@ export function TabStrip({
                 active={active}
                 onActivate={onActivate}
                 onClose={onClose}
-                closeTabLabel={closeTabLabel}
                 onContextMenu={
                   contextActions
                     ? (e) => {

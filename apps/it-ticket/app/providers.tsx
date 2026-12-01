@@ -79,7 +79,6 @@ export interface ItTicketMessages {
   tabsAriaLabel: string;
   scrollTabsLeftLabel: string;
   scrollTabsRightLabel: string;
-  closeTabPrefix: string;
   breadcrumbAriaLabel: string;
   backLabel: string;
   forwardLabel: string;
@@ -350,7 +349,6 @@ export function Providers({
                 ariaLabel={t.tabsAriaLabel}
                 scrollLeftLabel={t.scrollTabsLeftLabel}
                 scrollRightLabel={t.scrollTabsRightLabel}
-                closeTabLabel={(label) => `${t.closeTabPrefix} ${label}`}
               />
             </AppHeader>
           }
