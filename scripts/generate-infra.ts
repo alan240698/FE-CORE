@@ -66,9 +66,12 @@ function envVarName(moduleName: string): string {
 
 /** Each "internal" module's own local-dev port - 3101 + its position among "internal"
  * zone modules (it-ticket, the only one today, is index 0 -> 3101). The SAME scheme
- * scripts/create-module.ts's nextDevPort() uses when scaffolding a brand new module
- * (there, counted from existing apps/ directories instead - the 2 methods agree for
- * the normal one-module-at-a-time workflow). Kept as ONE shared formula so a 2nd
+ * scripts/create-module.ts's nextDevPort() uses when scaffolding a brand new module -
+ * BOTH now count "internal" zone modules in modules.config.ts itself (fixed
+ * 2026-12-01: nextDevPort() used to count apps/ directories instead, which silently
+ * disagreed with this formula the moment an "internal" and a "standalone" module were
+ * interleaved - see nextDevPort()'s own doc comment for the concrete mismatch this
+ * caused). Kept as ONE shared formula (same counting basis in both places) so a 2nd
  * internal module's own "dev" script and shell's fallback for THAT module never drift
  * apart - confirmed this WOULD have silently drifted: the module doc comment below
  * used to hardcode "3101" for every module regardless of name, which only ever worked
