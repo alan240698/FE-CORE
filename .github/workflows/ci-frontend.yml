@@ -121,11 +121,11 @@ jobs:
       # Alpine's own OS packages and this app's real dependency tree are both clean; the
       # only findings before this were 6 HIGH CVEs in npm's own bundled node_modules
       # (part of the base node:*-alpine image, never invoked since the runner stage only
-      # ever runs `node apps/<app>/server.js`) - scripts/generate-infra.ts's
+      # ever runs `node apps/<app>/server.js`) - scripts/generate-infra/templates/dockerfile.ts's
       # generateDockerfile() now strips npm/npx/corepack out of the runner stage
       # specifically because of this finding, not as a general size optimization.
       # Pinned to an exact digest (not a floating tag) - same reproducibility discipline
-      # as NODE_VERSION/TURBO_VERSION in scripts/generate-infra.ts; re-verify this step
+      # as NODE_VERSION/TURBO_VERSION in scripts/generate-infra/templates/dockerfile.ts; re-verify this step
       # still passes clean before bumping it. Note this is the `aquasec/trivy` SCANNER
       # image's own version (0.76.2 at the time this was pinned) - a DIFFERENT, much
       # higher version number than the unrelated `aquasecurity/trivy-action` GitHub
