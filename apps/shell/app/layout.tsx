@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { House, Ticket } from "lucide-react";
 import { StoreProvider } from "@archetype/core";
 import {
@@ -43,14 +44,21 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <LocaleProvider initialLocale={locale}>
           <StoreProvider>
             <AppShell
-              brandName="Archetype Group"
-              productName="Intranet portal"
+              brandName={t.brandName}
+              productName={t.productName}
               navItems={[
-                { label: t.heading, href: "/", icon: <House />, active: true },
-                { label: "IT Ticket", href: "/it-ticket", icon: <Ticket /> },
+                { label: t.navHome, href: "/", icon: <House />, active: true },
+                // Cross-zone (a different Next.js app, see apps/shell/proxy.ts) -
+                // `external: true` so this always renders as a plain <a>, never
+                // through `linkComponent` (`next/link`'s `Link` would prepend
+                // shell's OWN basePath, which happens to be empty today but
+                // shouldn't be relied on - see AppSidebarNavItem's own doc comment).
+                { label: t.navItTicket, href: "/it-ticket", icon: <Ticket />, external: true },
               ]}
               userName={t.userGuest}
-              headerContent={<LanguageSwitcher />}
+              linkComponent={Link}
+              notificationsLabel={t.notificationsLabel}
+              headerContent={<LanguageSwitcher ariaLabel={t.languageLabel} />}
             >
               {children}
             </AppShell>

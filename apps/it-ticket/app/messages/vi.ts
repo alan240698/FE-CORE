@@ -8,4 +8,10 @@ export const vi = createMessages({
   notFoundTitle: "Khong tim thay trang nay",
   pageLoading: "Dang tai...",
   userGuest: "Khach",
+  brandName: "Archetype Group",
+  productName: "Cong thong tin noi bo",
+  navHome: "Trang chu",
+  settingsLabel: "Cai dat",
+  notificationsLabel: "Thong bao",
+  languageLabel: "Ngon ngu",
 });

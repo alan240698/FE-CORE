@@ -10,4 +10,14 @@ export const en = createMessages({
   errorTitle: "An unexpected error occurred",
   errorRetry: "Retry",
   notFoundTitle: "Page not found",
+  // App shell chrome (AppShell/AppSidebar/AppHeader, @archetype/shared) - these take
+  // every visible string as a prop specifically so no app hardcodes UI text inside
+  // that Next.js-free package (see .claude/rules/general.md #3).
+  brandName: "Archetype Group",
+  productName: "Intranet portal",
+  navHome: "Home",
+  navItTicket: "IT Ticket",
+  settingsLabel: "Settings",
+  notificationsLabel: "Notifications",
+  languageLabel: "Language",
 });

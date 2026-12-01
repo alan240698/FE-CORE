@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang={locale} className={`h-full antialiased ${fontVariables}`}>
       <body className="min-h-full flex flex-col">
-        <Providers locale={locale} userName={t.userGuest}>
+        <Providers locale={locale} messages={t}>
           {children}
         </Providers>
       </body>

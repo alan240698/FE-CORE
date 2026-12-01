@@ -8,16 +8,21 @@ const LOCALE_LABEL: Record<string, string> = {
   vi: "VI",
 };
 
+export interface LanguageSwitcherProps {
+  /** Accessible group label - e.g. "Language" / "Ngon ngu" (see .claude/rules/general.md #3: no hardcoded UI text in this package). */
+  ariaLabel: string;
+}
+
 /**
  * Renders every SUPPORTED_LOCALES entry (not a hardcoded 2-button EN/VI pair) - adding
  * a 3rd locale to @archetype/i18n's SUPPORTED_LOCALES later means this component picks
  * it up automatically, no edit needed here.
  */
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ ariaLabel }: LanguageSwitcherProps) {
   const { locale, setLocale } = useLocale();
 
   return (
-    <div role="group" aria-label="Language" className="flex gap-1">
+    <div role="group" aria-label={ariaLabel} className="flex gap-1">
       {SUPPORTED_LOCALES.map((candidate) => (
         <button
           key={candidate}
@@ -27,8 +32,8 @@ export function LanguageSwitcher() {
           className={cn(
             "rounded px-2 py-1 text-xs font-medium transition-colors",
             candidate === locale
-              ? "bg-ag-teal-700 text-white"
-              : "text-ag-grey-600 hover:bg-ag-grey-100",
+              ? "bg-primary text-white"
+              : "text-neutral-600 hover:bg-neutral-100",
           )}
         >
           {LOCALE_LABEL[candidate] ?? candidate.toUpperCase()}

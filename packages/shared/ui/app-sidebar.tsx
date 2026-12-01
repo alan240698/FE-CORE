@@ -1,10 +1,8 @@
-"use client";
-
-import { Settings } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ElementType, ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { Box } from "./box";
 import { cn } from "./cn";
+import { SidebarSettingsButton } from "./sidebar-settings-button";
 import { Typography } from "./typography";
 
 // Simplified port of the Archetype Group Design System mockup's app shell
@@ -15,12 +13,29 @@ import { Typography } from "./typography";
 // palette trigger, the AI assistant promo card - all of those are tied to the
 // tab/page-catalog content system this repo doesn't have yet. Add them back once that
 // content layer exists, rather than guessing its shape now.
+//
+// This file has NO "use client" directive - everything here is static markup; the one
+// real interactive piece (the settings button) is its own Client Component
+// (sidebar-settings-button.tsx), so this stays Server-renderable (see
+// .claude/rules/components-and-hooks.md #1).
 
 export interface AppSidebarNavItem {
   label: string;
   href: string;
   icon?: ReactNode;
   active?: boolean;
+  /**
+   * `true` for a link that leaves this app's own Multi-Zones origin (e.g. shell <->
+   * it-ticket) - rendered as a plain `<a>` regardless of `linkComponent`.
+   * `next/link`'s `Link` auto-prepends the CURRENT app's own `basePath` to every
+   * href it renders - correct for a same-zone link (the href is basePath-relative,
+   * e.g. `"/"` inside it-ticket correctly becomes `/it-ticket`), but WRONG for a
+   * cross-zone link, where the href is already a full, origin-relative path (e.g.
+   * `/` meaning shell's own root) that must NOT be prepended with this app's
+   * basePath - confirmed by a real bug: `Link href="/it-ticket"` rendered from
+   * INSIDE it-ticket (basePath "/it-ticket") produced `/it-ticket/it-ticket`.
+   */
+  external?: boolean;
 }
 
 export interface AppSidebarProps {
@@ -31,8 +46,20 @@ export interface AppSidebarProps {
   navItems: AppSidebarNavItem[];
   userName: string;
   userRole?: string;
-  /** Called when the small gear icon in the footer is pressed - e.g. open a settings/guide dialog. Omit to hide the button. */
+  /**
+   * The element every nav row renders as (`next/link`'s `Link` in a real app,
+   * Storybook/tests fall back to a plain `"a"`) - packages/shared stays Next.js-free
+   * (see .claude/rules/architecture.md #4), so it cannot import `next/link` itself,
+   * but a hand-written `href` string on a plain `<a>` would silently ignore
+   * `basePath` (see root CLAUDE.md #3 / .claude/rules/architecture.md #7) - this
+   * dependency-injection is how the real app gets real `<Link>` navigation without
+   * packages/shared needing the import.
+   */
+  linkComponent?: ElementType;
+  /** Called when the small gear icon in the footer is pressed - e.g. open a settings/guide dialog. Omit (with `settingsLabel`) to hide the button. */
   onSettingsClick?: () => void;
+  /** Accessible label/title for the settings button - required together with `onSettingsClick` (see .claude/rules/general.md #3: no hardcoded UI text in this package). */
+  settingsLabel?: string;
 }
 
 /** Sidebar header: logo + product name - a static row for now (no multi-product switcher yet, see this file's own doc comment). */
@@ -54,12 +81,19 @@ function SidebarBrand({ brandName, productName }: { brandName: string; productNa
   );
 }
 
-function SidebarNav({ items }: { items: AppSidebarNavItem[] }) {
+function SidebarNav({
+  items,
+  linkComponent,
+}: {
+  items: AppSidebarNavItem[];
+  linkComponent: ElementType;
+}) {
   return (
     <Box as="nav" aria-label="Primary" className="flex flex-col gap-0.5">
       {items.map((item) => (
-        <a
+        <Box
           key={item.href}
+          as={item.external ? "a" : linkComponent}
           href={item.href}
           aria-current={item.active ? "page" : undefined}
           className={cn(
@@ -88,7 +122,7 @@ function SidebarNav({ items }: { items: AppSidebarNavItem[] }) {
           >
             {item.label}
           </Typography>
-        </a>
+        </Box>
       ))}
     </Box>
   );
@@ -99,7 +133,8 @@ function SidebarFooter({
   userName,
   userRole,
   onSettingsClick,
-}: Pick<AppSidebarProps, "userName" | "userRole" | "onSettingsClick">) {
+  settingsLabel,
+}: Pick<AppSidebarProps, "userName" | "userRole" | "onSettingsClick" | "settingsLabel">) {
   return (
     <Box className="flex shrink-0 items-center gap-1 border-t border-neutral-200 p-2">
       <Avatar fallback={userName.charAt(0)} size="sm" />
@@ -113,16 +148,8 @@ function SidebarFooter({
           </Typography>
         ) : null}
       </Box>
-      {onSettingsClick ? (
-        <button
-          type="button"
-          aria-label="Settings"
-          title="Settings"
-          onClick={onSettingsClick}
-          className="motion-colors flex h-7 w-7 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
-        >
-          <Settings size={16} />
-        </button>
+      {onSettingsClick && settingsLabel ? (
+        <SidebarSettingsButton label={settingsLabel} onClick={onSettingsClick} />
       ) : null}
     </Box>
   );
@@ -134,7 +161,9 @@ export function AppSidebar({
   navItems,
   userName,
   userRole,
+  linkComponent = "a",
   onSettingsClick,
+  settingsLabel,
 }: AppSidebarProps) {
   return (
     <Box
@@ -144,9 +173,14 @@ export function AppSidebar({
     >
       <SidebarBrand brandName={brandName} productName={productName} />
       <Box className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
-        <SidebarNav items={navItems} />
+        <SidebarNav items={navItems} linkComponent={linkComponent} />
       </Box>
-      <SidebarFooter userName={userName} userRole={userRole} onSettingsClick={onSettingsClick} />
+      <SidebarFooter
+        userName={userName}
+        userRole={userRole}
+        onSettingsClick={onSettingsClick}
+        settingsLabel={settingsLabel}
+      />
     </Box>
   );
 }

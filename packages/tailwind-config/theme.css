@@ -151,46 +151,17 @@
   color: var(--color-brand-teal);
 }
 
-/* Form controls and dropdown panels stay true white (not the soft canvas); wired
-   through ui-control/ui-dropdown-panel/ui-btn-outline (@archetype/shared's Button,
-   Menu). */
+/* Form controls stay true white (not the soft canvas); wired through ui-btn-outline
+   (@archetype/shared's Button "outline" variant - its only real consumer today).
+   ui-control/ui-dropdown-panel (for a future Input/Select/dropdown) are NOT ported yet
+   - add them together with that component, per the rule-of-2 (.claude/rules/general.md
+   #1), not ahead of it. */
 .bg-surface-input,
-.ui-control:not(:disabled):not([aria-disabled="true"]),
-.ui-dropdown-panel,
 .ui-btn-outline:not(:disabled) {
   background-color: #ffffff !important;
 }
 
 @layer components {
-  .ui-control {
-    border-radius: var(--radius-control);
-    border-width: 1px;
-    border-style: solid;
-    border-color: var(--color-neutral-300);
-    background-color: var(--color-surface-input);
-  }
-  .ui-control:focus,
-  .ui-control:focus-visible {
-    /* No focus change at all - the caret in the field shows where typing goes. */
-    outline: none;
-  }
-  .ui-control:disabled,
-  .ui-control[aria-disabled="true"] {
-    box-shadow: none;
-    cursor: not-allowed;
-    background-color: var(--color-neutral-50) !important;
-    opacity: 0.5;
-  }
-
-  .ui-dropdown-panel {
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-popover);
-    border-width: 1px;
-    border-style: solid;
-    border-color: var(--color-line);
-    background-color: var(--color-surface-input);
-  }
-
   .ui-btn-outline {
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.9),
@@ -214,7 +185,7 @@
 }
 
 @layer utilities {
-  /* Used by Menu/MenuItem (@archetype/shared) and the sidebar nav rows. */
+  /* Used by @archetype/shared's AppSidebar nav rows/footer. */
   .motion-colors {
     transition:
       color var(--motion-base) var(--ease-standard),

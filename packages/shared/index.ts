@@ -17,6 +17,7 @@ export type { PageHeaderProps } from "./ui/page-header";
 export { ErrorFallback } from "./ui/error-fallback";
 export type { ErrorFallbackProps } from "./ui/error-fallback";
 export { LanguageSwitcher } from "./ui/language-switcher";
+export type { LanguageSwitcherProps } from "./ui/language-switcher";
 export { cn } from "./ui/cn";
 
 // Atoms ported from the Archetype Group Design System mockup (2026-12-01) - see each
@@ -35,10 +36,12 @@ export type {
 } from "./ui/typography";
 export { Avatar } from "./ui/avatar";
 export type { AvatarOwnProps, AvatarProps, AvatarSize, AvatarShape } from "./ui/avatar";
-export { Divider } from "./ui/divider";
-export type { DividerProps } from "./ui/divider";
-export { Menu, MenuItem } from "./ui/menu";
-export type { MenuProps, MenuItemProps, MenuPlacement, MenuPoint } from "./ui/menu";
+// Divider and Menu/MenuItem were ported from the mockup alongside the atoms above but
+// had 0 real consumer anywhere in this repo - removed per the rule-of-2 (see
+// .claude/rules/general.md #1; this repo has already deleted 2 speculative
+// abstractions before, ticketSlice.statusFilter/httpClient, for the same reason). Add
+// them back WITH their first real consumer (e.g. a working multi-product switcher or
+// a real notifications dropdown), not ahead of it.
 
 // App shell skeleton (sidebar/header/footer) - see app-shell.tsx's own doc comment for
 // what is deliberately NOT included yet (tabs, breadcrumb, AI panel, command palette).

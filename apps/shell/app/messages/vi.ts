@@ -10,4 +10,11 @@ export const vi = createMessages({
   errorTitle: "Da xay ra loi khong mong muon",
   errorRetry: "Thu lai",
   notFoundTitle: "Khong tim thay trang nay",
+  brandName: "Archetype Group",
+  productName: "Cong thong tin noi bo",
+  navHome: "Trang chu",
+  navItTicket: "IT Ticket",
+  settingsLabel: "Cai dat",
+  notificationsLabel: "Thong bao",
+  languageLabel: "Ngon ngu",
 });
