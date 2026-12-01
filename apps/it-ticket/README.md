@@ -39,8 +39,9 @@ pnpm --filter @archetype/it-ticket run lint
   `useSelector`, renders through `@archetype/shared`'s `Table`), AND the
   `NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER` feature flag (see `featureFlags.ts` and
   root `feature-flags.config.ts`) hiding the filter control when off.
-- `e2e/create-ticket.spec.ts` — the one critical-path E2E test for this module (mocks
-  the API via Playwright's `page.route()`).
+- `e2e/ticket-list.spec.ts` — the one critical-path E2E test for this module: list
+  display + an accessibility scan (mocks the API via Playwright's `page.route()`). Does
+  NOT cover ticket creation - no creation UI exists yet.
 - **Not yet covered**: a cross-zone login/auth smoke test. There's no real
   shell↔it-ticket navigation or cookie-based auth wired up yet — see the root
   `CLAUDE.md`'s "Known pending item". Add that test once the real flow exists, not

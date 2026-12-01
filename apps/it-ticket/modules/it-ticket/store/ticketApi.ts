@@ -27,6 +27,13 @@ const ticketApi = baseApi.injectEndpoints({
       // doc comment.
       transformResponse: (raw) => parseApiResponse(z.array(TicketSchema), raw, "getTickets"),
     }),
+    // STATUS (2026-12-01): 0 real UI consumer and 0 dedicated test - exported (and
+    // re-exported through this module's public surface, index.ts) but no ticket-detail
+    // page/component calls it yet (TicketList.tsx only renders the list, not a single
+    // ticket), and ticketApi.test.tsx only covers getTickets. See
+    // docs/audit/07-issues-and-recommendations.md (ISSUE-03). TRIGGER to wire up a real
+    // consumer: a ticket-detail page/route is actually built. If that never happens,
+    // remove this endpoint rather than letting it sit unconsumed indefinitely.
     getTicket: builder.query<Ticket, number>({
       query: (id) => `${TICKETS_PATH}/${id}`,
       transformResponse: (raw) => parseApiResponse(TicketSchema, raw, "getTicket"),

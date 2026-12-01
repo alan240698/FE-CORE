@@ -12,6 +12,13 @@ import AxeBuilder from "@axe-core/playwright";
  * far (see CLAUDE.md "Known pending item"). Add it once that flow actually exists;
  * writing a fake test against a flow that doesn't exist would be worse than no test.
  *
+ * SCOPE: this is the module's "core READ action" test (list-display + a11y scan) - it
+ * does NOT cover ticket creation (no write action exists yet in the UI). Was previously
+ * misnamed "create-ticket.spec.ts", which implied write coverage that didn't exist (see
+ * docs/audit/07-issues-and-recommendations.md, ISSUE-05) - renamed to match what it
+ * actually tests. Add a real creation-flow E2E test once a creation UI exists, rather
+ * than relying on this file's name to imply one.
+ *
  * Mocks the backend API via page.route() (no real Laravel backend running in this
  * environment) - this is the Playwright-native equivalent of MSW used in the Vitest
  * component tests.
