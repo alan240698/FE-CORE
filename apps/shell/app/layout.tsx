@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { StoreProvider } from "@archetype/core";
+import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE_NAME, LocaleProvider } from "@archetype/i18n";
+import { LanguageSwitcher } from "@archetype/shared";
 import { env } from "../env";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -14,11 +17,25 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// Async Server Component - reads the locale cookie here (see @archetype/i18n's doc
+// comment) so <html lang> and every Server Component under this tree (page.tsx,
+// not-found.tsx) start in the right locale on the FIRST response, with no
+// flash-of-wrong-language. <LocaleProvider> mirrors this same value into a React
+// Context for Client Components (Nav, UserStatus, error.tsx) that cannot call
+// `cookies()` themselves.
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const rawLocale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
+  const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+
   return (
-    <html lang="vi" className={`h-full antialiased ${fontVariables}`}>
+    <html lang={locale} className={`h-full antialiased ${fontVariables}`}>
       <body className="min-h-full flex flex-col" data-api-base={env.NEXT_PUBLIC_API_BASE_URL}>
-        <StoreProvider>{children}</StoreProvider>
+        <LocaleProvider initialLocale={locale}>
+          <div className="flex justify-end p-2">
+            <LanguageSwitcher />
+          </div>
+          <StoreProvider>{children}</StoreProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

@@ -1,6 +1,9 @@
 "use client";
 
 import { StoreProvider } from "@archetype/core";
+import { LocaleProvider } from "@archetype/i18n";
+import type { Locale } from "@archetype/i18n";
+import { LanguageSwitcher } from "@archetype/shared";
 import { ticketReducer } from "../modules/it-ticket/store/ticketSlice";
 
 /**
@@ -11,7 +14,18 @@ import { ticketReducer } from "../modules/it-ticket/store/ticketSlice";
  * cannot be passed directly to Client Components" (a function cannot be serialized
  * across the RSC boundary). This file runs ENTIRELY on the client, so it imports and
  * uses ticketReducer within the same module - it is no longer "crossing a boundary".
+ *
+ * `locale` (a plain string, serializable) IS safe to pass down from layout.tsx (unlike
+ * ticketReducer above) - layout.tsx reads it from the request's cookie via
+ * `next/headers`, this file only mirrors it into LocaleProvider's client-side Context.
  */
-export function Providers({ children }: { children: React.ReactNode }) {
-  return <StoreProvider extraReducers={{ ticket: ticketReducer }}>{children}</StoreProvider>;
+export function Providers({ locale, children }: { locale: Locale; children: React.ReactNode }) {
+  return (
+    <LocaleProvider initialLocale={locale}>
+      <div className="flex justify-end p-2">
+        <LanguageSwitcher />
+      </div>
+      <StoreProvider extraReducers={{ ticket: ticketReducer }}>{children}</StoreProvider>
+    </LocaleProvider>
+  );
 }

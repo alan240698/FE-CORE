@@ -77,7 +77,7 @@ describe("TicketList", () => {
     renderWithProviders(<TicketList />, { ticket: ticketReducer });
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Khong tai duoc");
+      expect(screen.getByRole("alert")).toHaveTextContent("Could not load");
     });
   });
 
@@ -90,7 +90,7 @@ describe("TicketList", () => {
     renderWithProviders(<TicketList />, { ticket: ticketReducer });
 
     await waitFor(() => {
-      expect(screen.getByText("Khong co ticket nao")).toBeInTheDocument();
+      expect(screen.getByText("No tickets")).toBeInTheDocument();
     });
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });

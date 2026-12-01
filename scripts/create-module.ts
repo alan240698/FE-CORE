@@ -23,6 +23,8 @@ import {
   notFoundTemplate,
   robotsTxtTemplate,
   healthRouteTemplate,
+  messagesEnTemplate,
+  messagesViTemplate,
 } from "./create-module/templates/app-source";
 import { readmeTemplate, moduleRootReadme, moduleDirReadme } from "./create-module/templates/docs";
 
@@ -162,6 +164,8 @@ async function main() {
   await write(join(appDir, "app/not-found.tsx"), notFoundTemplate());
   await write(join(appDir, "app/globals.css"), globalsCssTemplate());
   await write(join(appDir, "app/providers.tsx"), providersTemplate());
+  await write(join(appDir, "app/messages/en.ts"), messagesEnTemplate());
+  await write(join(appDir, "app/messages/vi.ts"), messagesViTemplate());
   await write(join(appDir, "public/robots.txt"), robotsTxtTemplate());
   await write(join(appDir, "app/api/health/route.ts"), healthRouteTemplate());
 

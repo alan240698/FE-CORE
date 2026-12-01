@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE_NAME } from "@archetype/i18n";
 import { Providers } from "./providers";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -11,11 +13,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// Async Server Component - reads the locale cookie here (see apps/shell/app/layout.tsx
+// and @archetype/i18n's own doc comment for the full rationale) and passes it to
+// Providers (a Client Component - see that file's own doc comment for why this can't
+// be read there directly).
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const rawLocale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
+  const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+
   return (
-    <html lang="vi" className={`h-full antialiased ${fontVariables}`}>
+    <html lang={locale} className={`h-full antialiased ${fontVariables}`}>
       <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+        <Providers locale={locale}>{children}</Providers>
       </body>
     </html>
   );

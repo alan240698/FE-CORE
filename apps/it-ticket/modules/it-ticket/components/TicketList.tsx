@@ -1,12 +1,14 @@
 "use client";
 
 import { Table, TableHeader, TableBody, TableRow, TableCell } from "@archetype/shared";
+import { pickMessages, useLocale } from "@archetype/i18n";
 import { useGetTicketsQuery } from "../store/ticketApi";
 import { setStatusFilter } from "../store/ticketSlice";
 import type { TicketUiState } from "../store/ticketSlice";
 import { useAppSelector, useAppDispatch } from "../store/hooks";
 import { isOverdue } from "../domain/ticketRules";
 import { isTicketStatusFilterEnabled } from "../featureFlags";
+import { en } from "../messages/en";
 import { vi } from "../messages/vi";
 import { TicketStatusSchema } from "../types/ticket";
 import type { Ticket } from "../types/ticket";
@@ -32,9 +34,11 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
   const { data, isLoading, isError } = useGetTicketsQuery();
   const statusFilter = useAppSelector((state) => state.ticket.statusFilter);
   const dispatch = useAppDispatch();
+  const { locale } = useLocale();
+  const t = pickMessages(locale, { en, vi });
 
-  if (isLoading && !initialTickets) return <p role="status">{vi.loading}</p>;
-  if (isError && !initialTickets) return <p role="alert">{vi.loadError}</p>;
+  if (isLoading && !initialTickets) return <p role="status">{t.loading}</p>;
+  if (isError && !initialTickets) return <p role="alert">{t.loadError}</p>;
 
   const filterEnabled = isTicketStatusFilterEnabled();
   const tickets = (data ?? initialTickets ?? []).filter(
@@ -45,7 +49,7 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
     <div className="flex flex-col gap-3">
       {filterEnabled && (
         <label className="flex items-center gap-2 text-sm">
-          {vi.filterLabel}
+          {t.filterLabel}
           <select
             value={statusFilter}
             onChange={(e) =>
@@ -68,7 +72,7 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
           already-existing empty-state branch - see
           audit-deep-codebase-2026-11-27.md finding #4/#8. */}
       {tickets.length === 0 ? (
-        <p>{vi.emptyList}</p>
+        <p>{t.emptyList}</p>
       ) : (
         <Table>
           <TableHeader>
@@ -77,8 +81,8 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
                   variant yet (missing foundation, not needed until a 2nd table exists -
                   see audit-nextjs-core-principal-architect-2026-11-26.md, finding
                   "Component foundation"). Native <th> here, styled to match. */}
-              <th className="border-ag-grey-200 border-b px-4 py-2 text-left">{vi.columnTitle}</th>
-              <th className="border-ag-grey-200 border-b px-4 py-2 text-left">{vi.columnStatus}</th>
+              <th className="border-ag-grey-200 border-b px-4 py-2 text-left">{t.columnTitle}</th>
+              <th className="border-ag-grey-200 border-b px-4 py-2 text-left">{t.columnStatus}</th>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -86,7 +90,7 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
               <TableRow key={ticket.id} data-overdue={isOverdue(ticket)}>
                 <TableCell>
                   {ticket.title}
-                  {isOverdue(ticket) ? vi.overdueSuffix : ""}
+                  {isOverdue(ticket) ? t.overdueSuffix : ""}
                 </TableCell>
                 <TableCell>{ticket.status}</TableCell>
               </TableRow>

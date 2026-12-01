@@ -3,23 +3,44 @@
 
 /**
  * Minimal i18n MECHANISM - not a translation library. The content (the actual
- * Vietnamese text) lives per-module, in a `messages/vi.ts` file that module owns -
- * see apps/it-ticket/modules/it-ticket/messages/vi.ts for the reference pattern.
+ * message text) lives per-module, in `messages/en.ts`/`messages/vi.ts` files that
+ * module owns - see apps/it-ticket/modules/it-ticket/messages/ for the reference
+ * pattern.
  *
- * Next.js App Router (unlike the old Pages Router) has no built-in i18n routing, and
- * there is only ONE locale in this product today (Vietnamese) - no user has ever
- * needed a 2nd one. A full library (next-intl, with its locale-segment routing and
- * middleware) would require mechanisms this repo has zero use for yet. This function
- * does exactly one thing: it's an identity function with a generic signature, so a
- * module's message object keeps its literal key types (autocomplete, and a compile
- * error if a 2nd locale file is ever added with a missing/misspelled key).
+ * Next.js App Router (unlike the old Pages Router) has no built-in i18n routing, so
+ * locale selection is a cookie this package owns the name/default of (LOCALE_COOKIE_NAME,
+ * DEFAULT_LOCALE, see ./constants.ts), read server-side (via `next/headers`'s
+ * `cookies()`, directly in each app's layout.tsx/page.tsx - this package deliberately
+ * does NOT import `next/headers` itself, keeping it usable from a plain React context
+ * too, e.g. Storybook) and mirrored into a client-side React Context
+ * (`LocaleProvider`/`useLocale`, see LocaleProvider.tsx) for Client Components that
+ * can't call `cookies()`.
  *
- * When a 2nd locale is genuinely needed: add a sibling `messages/en.ts` with the SAME
- * shape (TypeScript will flag missing keys), then decide how to pick a locale at
- * runtime (query param, cookie, Accept-Language header...) - don't guess that
- * mechanism ahead of time, since the 3 options behave very differently and the Multi-
- * Zones basePath routing already in place changes which ones are even viable.
+ * `createMessages()` is an identity function with a generic signature, so a module's
+ * message object keeps its literal key types (autocomplete, and a compile error if one
+ * locale file is missing/misspells a key the other has).
  */
 export function createMessages<T extends Record<string, string>>(messages: T): T {
   return messages;
 }
+
+export type { Locale } from "./constants";
+export { DEFAULT_LOCALE, SUPPORTED_LOCALES, LOCALE_COOKIE_NAME, isLocale } from "./constants";
+
+import { DEFAULT_LOCALE, isLocale } from "./constants";
+import type { Locale } from "./constants";
+
+/**
+ * Picks the right locale's message object from a `{ en, vi }` map, given a possibly
+ * missing/invalid raw value (e.g. a cookie that was never set, or a stale/tampered
+ * one) - always falls back to DEFAULT_LOCALE rather than throwing, since a bad cookie
+ * value should never break the page.
+ */
+export function pickMessages<T extends Record<string, string>>(
+  rawLocale: string | undefined | null,
+  messages: Record<Locale, T>,
+): T {
+  return messages[isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE];
+}
+
+export { LocaleProvider, useLocale } from "./LocaleProvider";

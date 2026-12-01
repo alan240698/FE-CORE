@@ -34,7 +34,7 @@ describe("Nav", () => {
     renderWithProviders(<Nav />);
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Khong tai duoc menu");
+      expect(screen.getByRole("alert")).toHaveTextContent("Could not load the menu");
     });
   });
 });

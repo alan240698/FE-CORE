@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useGetMenuQuery } from "@archetype/core";
+import { pickMessages, useLocale } from "@archetype/i18n";
+import { en } from "../messages/en";
 import { vi } from "../messages/vi";
 
 /**
@@ -13,10 +15,12 @@ import { vi } from "../messages/vi";
  */
 export function Nav() {
   const { data: menu, isLoading, isError } = useGetMenuQuery();
+  const { locale } = useLocale();
+  const t = pickMessages(locale, { en, vi });
 
-  if (isLoading) return <p role="status">{vi.navLoading}</p>;
-  if (isError || !menu) return <p role="alert">{vi.navError}</p>;
-  if (menu.length === 0) return <p>{vi.navEmpty}</p>;
+  if (isLoading) return <p role="status">{t.navLoading}</p>;
+  if (isError || !menu) return <p role="alert">{t.navError}</p>;
+  if (menu.length === 0) return <p>{t.navEmpty}</p>;
 
   return (
     <nav aria-label="Main navigation">

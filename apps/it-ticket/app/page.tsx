@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { cookies } from "next/headers";
 import { Button, PageHeader } from "@archetype/shared";
 import { serverFetch } from "@archetype/core/server";
+import { LOCALE_COOKIE_NAME, pickMessages } from "@archetype/i18n";
 import { TicketList, TICKETS_PATH, TicketSchema } from "@/modules/it-ticket";
 import type { Ticket } from "@/modules/it-ticket";
+import { en } from "./messages/en";
 import { vi } from "./messages/vi";
 
 /**
@@ -17,14 +20,16 @@ import { vi } from "./messages/vi";
  */
 export default async function Page() {
   const initialTickets = await serverFetch<Ticket[]>(TICKETS_PATH, [], z.array(TicketSchema));
+  const locale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
+  const t = pickMessages(locale, { en, vi });
 
   return (
     <main className="flex flex-1 flex-col gap-6 p-6 sm:p-10 lg:p-16">
       <PageHeader
-        title={vi.heading}
+        title={t.heading}
         action={
           <Button variant="primary" size="md">
-            {vi.newTicketButton}
+            {t.newTicketButton}
           </Button>
         }
       />

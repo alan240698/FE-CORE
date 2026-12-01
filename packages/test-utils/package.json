@@ -11,7 +11,8 @@
     "react": "^19"
   },
   "dependencies": {
-    "@archetype/core": "workspace:*"
+    "@archetype/core": "workspace:*",
+    "@archetype/i18n": "workspace:*"
   },
   "devDependencies": {
     "@archetype/eslint-config": "workspace:*",

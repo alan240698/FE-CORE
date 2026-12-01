@@ -29,14 +29,14 @@ describe("UserStatus", () => {
   it("shows the guest fallback when there is no logged-in user", () => {
     renderWithProviders(<UserStatus />);
 
-    expect(screen.getByText(/Xin chao, Khach/)).toBeInTheDocument();
+    expect(screen.getByText(/Hello, Guest/)).toBeInTheDocument();
   });
 
   it("shows the user's name once credentials are set", async () => {
     renderWithProviders(<LoggedInProbe />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Xin chao, Nguyen Van A/)).toBeInTheDocument();
+      expect(screen.getByText(/Hello, Nguyen Van A/)).toBeInTheDocument();
     });
   });
 });

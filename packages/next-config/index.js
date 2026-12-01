@@ -16,7 +16,12 @@
  * @returns {import('next').NextConfig}
  */
 function withBaseConfig(config = {}) {
-  const baseTranspilePackages = ["@archetype/env-schema", "@archetype/core", "@archetype/shared"];
+  const baseTranspilePackages = [
+    "@archetype/env-schema",
+    "@archetype/core",
+    "@archetype/shared",
+    "@archetype/i18n",
+  ];
   // Pulled out of `config` so the later "...restConfig" spread can never put a raw,
   // unmerged "headers" function back into the returned object.
   const { headers: appHeaders, ...restConfig } = config;

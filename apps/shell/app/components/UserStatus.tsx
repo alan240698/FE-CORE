@@ -1,6 +1,8 @@
 "use client";
 
 import { useAuth } from "@archetype/core";
+import { pickMessages, useLocale } from "@archetype/i18n";
+import { en } from "../messages/en";
 import { vi } from "../messages/vi";
 
 /**
@@ -11,10 +13,12 @@ import { vi } from "../messages/vi";
  */
 export function UserStatus() {
   const { user } = useAuth();
+  const { locale } = useLocale();
+  const t = pickMessages(locale, { en, vi });
   return (
     <p className="text-ag-grey-600 text-sm">
-      {vi.userGreetingPrefix}
-      {user?.name ?? vi.userGuest}
+      {t.userGreetingPrefix}
+      {user?.name ?? t.userGuest}
     </p>
   );
 }
