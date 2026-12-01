@@ -33,7 +33,8 @@
  * after). No dark-mode variant exists yet for the brand tokens - add one deliberately
  * when actually needed, don't reintroduce a boilerplate one here. */
 body {
-  background: var(--color-ag-paper);
-  color: var(--color-ag-grey-700);
+  background: var(--color-surface-main);
+  color: var(--color-neutral-900);
   font-family: var(--font-sans);
+  font-size: var(--text-base);
 }

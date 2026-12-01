@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE_NAME } from "@archetype/i18n";
+import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE_NAME, pickMessages } from "@archetype/i18n";
 import { Providers } from "./providers";
 import { fontVariables } from "./fonts";
+import { en } from "./messages/en";
+import { vi } from "./messages/vi";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,11 +22,14 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const rawLocale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+  const t = pickMessages(locale, { en, vi });
 
   return (
     <html lang={locale} className={`h-full antialiased ${fontVariables}`}>
       <body className="min-h-full flex flex-col">
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} userName={t.userGuest}>
+          {children}
+        </Providers>
       </body>
     </html>
   );

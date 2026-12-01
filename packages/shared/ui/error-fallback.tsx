@@ -22,7 +22,7 @@ export interface ErrorFallbackProps {
 export function ErrorFallback({ reset, title, retryLabel }: ErrorFallbackProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-16">
-      <p className="text-ag-grey-700">{title}</p>
+      <p className="text-neutral-900">{title}</p>
       {reset ? <Button onClick={reset}>{retryLabel}</Button> : null}
     </div>
   );

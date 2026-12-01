@@ -27,7 +27,7 @@ export function Nav() {
       <ul className="flex flex-col gap-2">
         {menu.map((item) => (
           <li key={item.path}>
-            <Link href={item.path} className="text-ag-teal-700 underline">
+            <Link href={item.path} className="text-primary underline">
               {item.label}
             </Link>
           </li>

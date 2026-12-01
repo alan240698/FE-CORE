@@ -8,9 +8,10 @@ export function globalsCssTemplate(): string {
 @source "../../../packages/shared/**/*.{ts,tsx}";
 
 body {
-  background: var(--color-ag-paper);
-  color: var(--color-ag-grey-700);
+  background: var(--color-surface-main);
+  color: var(--color-neutral-900);
   font-family: var(--font-sans);
+  font-size: var(--text-base);
 }
 `;
 }
@@ -45,33 +46,32 @@ export function Providers({ locale, children }: { locale: Locale; children: Reac
 
 /**
  * `next/font/google` (part of `next` itself, no new dependency) - self-hosts the real
- * Roboto/Archivo brand fonts at build time. Without this, `theme.css`'s
- * `--font-sans`/`--font-heading` only ever declare the font NAME as a plain CSS
- * font-stack - every page silently falls back to Arial/system sans the whole time,
- * confirmed empirically (`document.fonts.size === 0` in a real browser) before this
- * fix existed - see audit-dependency-build-2026-11-27.md. Not centralized into
- * packages/shared - that package is deliberately kept Next.js-free for its Storybook
- * build, and the generated font files aren't actually shared across Multi-Zones apps
- * regardless of where the TS call site lives, so there is no real DRY benefit to
- * extracting it, only a Next.js-dependency leak to avoid.
+ * Questrial/Cal Sans brand fonts (the Archetype Group Design System's pairing, ported
+ * 2026-12-01 from /home/luong/new-intranet-mockup) at build time. Without this,
+ * `theme.css`'s `--font-sans`/`--font-display` only ever declare the font NAME as a
+ * plain CSS font-stack - every page silently falls back to the system sans the whole
+ * time. Not centralized into packages/shared - that package is deliberately kept
+ * Next.js-free for its Storybook build, and the generated font files aren't actually
+ * shared across Multi-Zones apps regardless of where the TS call site lives, so there
+ * is no real DRY benefit to extracting it, only a Next.js-dependency leak to avoid.
  */
 export function fontsTemplate(): string {
-  return `import { Roboto, Archivo } from "next/font/google";
+  return `import { Cal_Sans, Questrial } from "next/font/google";
 
-const roboto = Roboto({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-sans",
+const questrial = Questrial({
+  weight: "400",
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-questrial",
   display: "swap",
 });
-const archivo = Archivo({
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  variable: "--font-heading",
+const calSans = Cal_Sans({
+  weight: "400",
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-cal-sans",
   display: "swap",
 });
 
-export const fontVariables = \`\${roboto.variable} \${archivo.variable}\`;
+export const fontVariables = \`\${questrial.variable} \${calSans.variable}\`;
 `;
 }
 

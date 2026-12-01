@@ -16,7 +16,7 @@ export function UserStatus() {
   const { locale } = useLocale();
   const t = pickMessages(locale, { en, vi });
   return (
-    <p className="text-ag-grey-600 text-sm">
+    <p className="text-neutral-600 text-sm">
       {t.userGreetingPrefix}
       {user?.name ?? t.userGuest}
     </p>

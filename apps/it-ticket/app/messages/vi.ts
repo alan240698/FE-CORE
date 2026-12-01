@@ -7,4 +7,5 @@ export const vi = createMessages({
   errorRetry: "Thu lai",
   notFoundTitle: "Khong tim thay trang nay",
   pageLoading: "Dang tai...",
+  userGuest: "Khach",
 });

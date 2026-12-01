@@ -55,7 +55,7 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
             onChange={(e) =>
               dispatch(setStatusFilter(e.target.value as TicketUiState["statusFilter"]))
             }
-            className="border-ag-grey-200 rounded border px-2 py-1"
+            className="border-neutral-200 rounded border px-2 py-1"
           >
             {STATUS_OPTIONS.map((status) => (
               <option key={status} value={status}>
@@ -81,8 +81,8 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
                   variant yet (missing foundation, not needed until a 2nd table exists -
                   see audit-nextjs-core-principal-architect-2026-11-26.md, finding
                   "Component foundation"). Native <th> here, styled to match. */}
-              <th className="border-ag-grey-200 border-b px-4 py-2 text-left">{t.columnTitle}</th>
-              <th className="border-ag-grey-200 border-b px-4 py-2 text-left">{t.columnStatus}</th>
+              <th className="border-neutral-200 border-b px-4 py-2 text-left">{t.columnTitle}</th>
+              <th className="border-neutral-200 border-b px-4 py-2 text-left">{t.columnStatus}</th>
             </TableRow>
           </TableHeader>
           <TableBody>

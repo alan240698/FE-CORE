@@ -1,13 +1,17 @@
 /*
-  Shared brand color/spacing token preset for EVERY app (Tailwind v4, CSS-first config).
-  Each app imports this file in its own globals.css:
+  Shared brand color/spacing/typography token preset for EVERY app (Tailwind v4,
+  CSS-first config). Each app imports this file in its own globals.css:
 
     @import "tailwindcss";
     @import "@archetype/tailwind-config/theme.css";
     @source "../../../packages/shared/**";   <- so Tailwind can scan classes used in packages/shared/ui
 
-  Color values follow the Archetype Group Design System (brand tokens) - replace with
-  the real brand hex values before production, this is an initial placeholder.
+  Ported from the real Archetype Group Design System mockup (/home/luong/new-intranet-mockup,
+  "New Intranet Project" - layout/branding starter) 2026-12-01, replacing the
+  placeholder `--color-ag-*` tokens that existed until then (see this file's own prior
+  comment: "replace with the real brand hex values before production, this is an
+  initial placeholder" - this IS that replacement, confirmed by `--color-brand-teal`
+  below matching the placeholder's `--color-ag-teal-700` hex value exactly).
 
   IMPORTANT: uses "@theme static" (not plain "@theme") - confirmed with a real build:
   Tailwind v4 by default ONLY emits a theme variable if a utility class that actually
@@ -17,26 +21,250 @@
 */
 
 @theme static {
-  --color-ag-teal-900: #033436;
-  --color-ag-teal-700: #055e63;
-  --color-ag-teal-500: #0a8a90;
-  --color-ag-teal-300: #5fb8bd;
-  --color-ag-teal-100: #d6ecee;
+  --font-sans: var(--font-questrial), system-ui, sans-serif;
+  --font-display: var(--font-cal-sans), var(--font-questrial), system-ui, sans-serif;
 
-  --color-ag-grey-700: #2b2f33;
-  --color-ag-grey-600: #4a4f55;
-  --color-ag-grey-400: #868d94;
-  --color-ag-grey-200: #d4d8dc;
-  --color-ag-grey-100: #eceef0;
-  --color-ag-grey-050: #f7f8f9;
+  --color-primary: #0f172a;
+  --color-primary-hover: #1e293b;
+  --color-primary-active: #020617;
+  /* The website's own palette (archetype-group.com): the deep teal of its headers and the blue of its links. */
+  --color-brand-teal: #055e63;
+  --color-brand-ocean: #189ac9;
+  /* The colour of each Archetype entity's logo, used to tag its stories: Industry green, Reality blue, Archetype Y near-black. */
+  --color-brand-industry: #6bb435;
+  --color-brand-reality: #27599a;
+  --color-brand-y: #231f21;
+  --color-secondary: #0787e2;
+  --color-secondary-hover: var(--color-neutral-700);
+  --color-secondary-active: var(--color-neutral-950);
 
-  --color-ag-paper: #ffffff;
-  --color-ag-cyan: #2aa7c4;
-  --color-ag-green: #2f9e58;
-  --color-ag-sky: #4a90d9;
-  --color-ag-warn: #d98c2a;
-  --color-ag-danger: #c0392b;
+  /* Slate, a cool blue-grey: every line, table head and grey button comes from here. */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+  --color-neutral-950: #020617;
 
-  --font-sans: "Roboto", Arial, sans-serif;
-  --font-heading: "Archivo", Arial, sans-serif;
+  --color-line: var(--color-neutral-200);
+  --color-line-strong: var(--color-neutral-300);
+
+  --color-success: #03a67d;
+  --color-warning: #e84200;
+  --color-error: #97001c;
+  --color-info: #0787e2;
+  --color-progress: #001f6d;
+  /* Text and marks on a filled accent (a chip, a status pill): white, because those fills stay saturated. */
+  --color-on-accent: #ffffff;
+
+  --color-surface-main: #ffffff;
+  --color-surface-sidebar: #ffffff;
+  --color-surface-card: #ffffff;
+  --color-surface-input: #ffffff;
+  --color-surface-topbar: #f1f5f9;
+
+  --spacing-xs: 0.25rem;
+  --spacing-sm: 0.5rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+  --spacing-2xl: 3rem;
+
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
+  /* Roles: buttons/inputs/selects are pills; cards/panels/tables 12px; the floating frames of the shell 24px; menu items 6px. */
+  --radius-inner: 0.375rem;
+  --radius-control: 9999px;
+  --radius-card: 0.75rem;
+  /* The floating frames of the app shell: sidebar, top bar, content. */
+  --radius-frame: 1.5rem;
+
+  /* Light, even on every side (no vertical offset) - used by Button and every ui-control. */
+  --shadow-sm: 0 0 4px 0 rgb(0 0 0 / 0.07), 0 0 1px 0 rgb(0 0 0 / 0.05);
+  --shadow-control: 0 1px 2px 0 rgb(15 23 42 / 0.06);
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.06);
+  /* Cards, panels and tables lie flat on the page: a hairline edge only. */
+  --shadow-card: none;
+  --shadow-header: 0 2px 6px -2px rgb(15 23 42 / 0.14);
+  /* Floating panels: dropdowns, menus, popovers. */
+  --shadow-popover: 0 8px 24px -4px rgb(15 23 42 / 0.12), 0 2px 6px -2px rgb(15 23 42 / 0.06);
+  /* The floating header and breadcrumb bar: a hairline lift and a soft grey shadow under each, no colour. */
+  --shadow-float: 0 1px 2px rgb(15 23 42 / 0.04), 0 14px 32px -16px rgb(15 23 42 / 0.16);
+  /* The sidebar: a plain light grey shadow. */
+  --shadow-float-soft: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 14px -4px rgb(15 23 42 / 0.08);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+
+  /* Body text is 14px, text-sm 13px - overrides Tailwind's own default type scale. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+}
+
+/* Tokens that are not Tailwind theme values (no utility class is generated from these
+   directly - read as plain CSS variables, e.g. by the sidebar's own width/motion styles). */
+:root {
+  /* Archetype Group's brand colours, read off the logo: lime green into sky blue. */
+  --color-brand-green: #72b51f;
+  --color-brand-blue: #4ab4d6;
+  --color-brand-sky: #82cce1;
+
+  --motion-instant: 80ms;
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-panel: 220ms;
+  --motion-context: 280ms;
+  --motion-expressive: 340ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-sharp: cubic-bezier(0.4, 0, 0.6, 1);
+
+  --sidebar-width-expanded: 16rem;
+  --sidebar-width-collapsed: 4rem;
+}
+
+/* The brand colours are plain variables (not in @theme, so no bg-neutral-*-style scale is implied) - the classes that use them are made here. */
+@utility bg-brand-green {
+  background-color: var(--color-brand-green);
+}
+@utility bg-brand-blue {
+  background-color: var(--color-brand-blue);
+}
+@utility text-brand-teal {
+  color: var(--color-brand-teal);
+}
+
+/* Form controls and dropdown panels stay true white (not the soft canvas); wired
+   through ui-control/ui-dropdown-panel/ui-btn-outline (@archetype/shared's Button,
+   Menu). */
+.bg-surface-input,
+.ui-control:not(:disabled):not([aria-disabled="true"]),
+.ui-dropdown-panel,
+.ui-btn-outline:not(:disabled) {
+  background-color: #ffffff !important;
+}
+
+@layer components {
+  .ui-control {
+    border-radius: var(--radius-control);
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--color-neutral-300);
+    background-color: var(--color-surface-input);
+  }
+  .ui-control:focus,
+  .ui-control:focus-visible {
+    /* No focus change at all - the caret in the field shows where typing goes. */
+    outline: none;
+  }
+  .ui-control:disabled,
+  .ui-control[aria-disabled="true"] {
+    box-shadow: none;
+    cursor: not-allowed;
+    background-color: var(--color-neutral-50) !important;
+    opacity: 0.5;
+  }
+
+  .ui-dropdown-panel {
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-popover);
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--color-line);
+    background-color: var(--color-surface-input);
+  }
+
+  .ui-btn-outline {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 1px 2px rgb(0 0 0 / 0.08);
+    border-radius: var(--radius-control);
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--color-neutral-300);
+    background-color: var(--color-surface-input);
+    color: var(--color-neutral-900);
+    transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .ui-btn-outline:hover:not(:disabled) {
+    background-color: var(--color-neutral-50) !important;
+    border-color: var(--color-neutral-400);
+  }
+  .ui-btn-outline:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.12);
+  }
+}
+
+@layer utilities {
+  /* Used by Menu/MenuItem (@archetype/shared) and the sidebar nav rows. */
+  .motion-colors {
+    transition:
+      color var(--motion-base) var(--ease-standard),
+      background-color var(--motion-base) var(--ease-standard),
+      border-color var(--motion-base) var(--ease-standard);
+  }
+}
+
+@layer base {
+  /* Tailwind 4 leaves buttons with the default arrow; anything that can be pressed shows the hand. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="combobox"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  /* Questrial and Cal Sans each ship one weight (400) - without this the browser fakes
+     a bold on top of Cal Sans, which is already heavy. */
+  body {
+    font-synthesis-weight: none;
+  }
+
+  /* Icons are thin and small, matching the reference screens (lucide-react's default stroke is 2). */
+  .lucide {
+    stroke-width: 1.5;
+  }
+
+  /* Global scrollbar chrome only - thumb length stays content-driven (list size). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(163 163 163 / 0.45) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 3px;
+  }
+  *::-webkit-scrollbar:horizontal {
+    height: 3px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: rgb(163 163 163 / 0.4);
+    border-radius: 0;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(115 115 115 / 0.55);
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }

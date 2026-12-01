@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { House, Ticket } from "lucide-react";
 import { StoreProvider } from "@archetype/core";
-import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE_NAME, LocaleProvider } from "@archetype/i18n";
-import { LanguageSwitcher } from "@archetype/shared";
+import {
+  DEFAULT_LOCALE,
+  isLocale,
+  LOCALE_COOKIE_NAME,
+  LocaleProvider,
+  pickMessages,
+} from "@archetype/i18n";
+import { AppShell, LanguageSwitcher } from "@archetype/shared";
 import { env } from "../env";
 import { fontVariables } from "./fonts";
+import { en } from "./messages/en";
+import { vi } from "./messages/vi";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,15 +35,26 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const rawLocale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+  const t = pickMessages(locale, { en, vi });
 
   return (
     <html lang={locale} className={`h-full antialiased ${fontVariables}`}>
       <body className="min-h-full flex flex-col" data-api-base={env.NEXT_PUBLIC_API_BASE_URL}>
         <LocaleProvider initialLocale={locale}>
-          <div className="flex justify-end p-2">
-            <LanguageSwitcher />
-          </div>
-          <StoreProvider>{children}</StoreProvider>
+          <StoreProvider>
+            <AppShell
+              brandName="Archetype Group"
+              productName="Intranet portal"
+              navItems={[
+                { label: t.heading, href: "/", icon: <House />, active: true },
+                { label: "IT Ticket", href: "/it-ticket", icon: <Ticket /> },
+              ]}
+              userName={t.userGuest}
+              headerContent={<LanguageSwitcher />}
+            >
+              {children}
+            </AppShell>
+          </StoreProvider>
         </LocaleProvider>
       </body>
     </html>

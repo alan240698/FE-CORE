@@ -25,7 +25,7 @@ export function PageHeader({ title, action, className }: PageHeaderProps) {
         className,
       )}
     >
-      <h1 className="font-heading text-ag-teal-700 text-3xl font-semibold">{title}</h1>
+      <h1 className="font-display text-neutral-900 text-3xl font-semibold">{title}</h1>
       {action}
     </div>
   );
