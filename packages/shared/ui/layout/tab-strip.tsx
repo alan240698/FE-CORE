@@ -109,6 +109,8 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu, closeTabLabel }:
   const tone = TAB_TONE[active ? "active" : "inactive"];
   return (
     <Box
+      role="tab"
+      aria-selected={active}
       data-tab-id={tab.id}
       className={cn(
         "group flex h-8 w-[180px] min-w-[44px] shrink items-center self-center rounded-full border",
@@ -120,8 +122,6 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu, closeTabLabel }:
     >
       <Button
         variant="ghost"
-        role="tab"
-        aria-selected={active}
         title={tab.label}
         className={cn(
           "h-8 min-w-0 flex-1 justify-start gap-1.5 px-2 font-normal no-underline hover:bg-transparent",

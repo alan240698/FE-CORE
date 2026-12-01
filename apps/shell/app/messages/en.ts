@@ -29,7 +29,6 @@ export const en = createMessages({
   newTabLabel: "Open new tab",
   openNavigationLabel: "Open navigation",
   productsMenuLabel: "Products",
-  productAriaLabelPrefix: "Product",
   quickSearchLabel: "Quick search",
   quickSearchPlaceholder: "Quick search…",
   searchFieldLabel: "Search",

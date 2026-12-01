@@ -27,8 +27,6 @@ export interface ProductSwitcherProps {
   onChange: (id: string) => void;
   /** Accessible name of the dropdown menu, e.g. "Products". */
   menuLabel: string;
-  /** Accessible label of the switcher button, given the current product's name. */
-  switcherAriaLabel: (productName: string) => string;
 }
 
 /** The header of the sidebar: the product in use, and a list to switch to another one. */
@@ -39,7 +37,6 @@ export function ProductSwitcher({
   currentId,
   onChange,
   menuLabel,
-  switcherAriaLabel,
 }: ProductSwitcherProps) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -51,10 +48,14 @@ export function ProductSwitcher({
         variant="ghost"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={switcherAriaLabel(product?.name ?? brand)}
         onClick={() => setOpen((value) => !value)}
         className="h-full w-full justify-between gap-2 rounded-none px-3 font-normal hover:bg-neutral-50"
       >
+        {/* No aria-label override - the visible product name + brand text below is
+            already a complete, correct accessible name (axe's
+            label-content-name-mismatch rule: an aria-label must be a superset of the
+            visible text, and "Product: X" wasn't - it dropped the brand text
+            entirely, a real violation caught by the it-ticket e2e a11y scan). */}
         <Box as="span" className="flex min-w-0 items-center gap-2">
           {logoSrc ? (
             // A generic shared atom, not tied to any one app's next/image loader

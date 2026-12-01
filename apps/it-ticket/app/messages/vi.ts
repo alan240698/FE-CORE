@@ -17,7 +17,6 @@ export const vi = createMessages({
   newTabLabel: "Mo tab moi",
   openNavigationLabel: "Mo menu dieu huong",
   productsMenuLabel: "San pham",
-  productAriaLabelPrefix: "San pham",
   quickSearchLabel: "Tim kiem nhanh",
   quickSearchPlaceholder: "Tim kiem nhanh…",
   searchFieldLabel: "Tim kiem",

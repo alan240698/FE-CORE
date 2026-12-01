@@ -244,7 +244,12 @@ export function CommandPaletteTrigger({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={labels.triggerLabel}
+      // Only collapsed (icon-only, no visible text) needs an aria-label override -
+      // expanded already shows the placeholder (and the shortcut hint) as real
+      // content, which axe's label-content-name-mismatch rule requires an aria-label
+      // to fully include; omitting it there lets the accessible name come from that
+      // visible content directly, so it can never drift out of sync with it.
+      aria-label={collapsed ? labels.triggerLabel : undefined}
       title={collapsed ? labels.triggerLabel : undefined}
       className={cn(
         "flex items-center text-neutral-500 motion-colors hover:text-neutral-700",

@@ -65,7 +65,6 @@ export interface ShellMessages {
   newTabLabel: string;
   openNavigationLabel: string;
   productsMenuLabel: string;
-  productAriaLabelPrefix: string;
   quickSearchLabel: string;
   quickSearchPlaceholder: string;
   searchFieldLabel: string;
@@ -270,7 +269,6 @@ export function Providers({
                     if (page) navigateTo(page);
                   }}
                   menuLabel={t.productsMenuLabel}
-                  switcherAriaLabel={(name) => `${t.productAriaLabelPrefix}: ${name}`}
                 />
               }
               search={

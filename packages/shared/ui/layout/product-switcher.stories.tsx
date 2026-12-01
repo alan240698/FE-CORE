@@ -31,7 +31,6 @@ export const Default: Story = {
         currentId={currentId}
         onChange={setCurrentId}
         menuLabel="Products"
-        switcherAriaLabel={(name) => `Product: ${name}`}
       />
     );
   },
