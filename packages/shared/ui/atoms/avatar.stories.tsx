@@ -3,6 +3,9 @@ import { Avatar, AVATAR_SIZES, AVATAR_SHAPES, AVATAR_STATUSES } from "./avatar";
 
 const AVATAR_FALLBACK = "J";
 
+// -----------------------------------------------------------------------------
+// Meta
+// -----------------------------------------------------------------------------
 const meta = {
   title: "shared/ui/Avatar",
   component: Avatar,
@@ -31,6 +34,9 @@ const meta = {
 
 export default meta;
 
+// -----------------------------------------------------------------------------
+// Story
+// -----------------------------------------------------------------------------
 type Story = StoryObj<typeof meta>;
 
 export const Fallback: Story = {

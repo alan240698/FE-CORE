@@ -114,7 +114,15 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, active
       }
     };
 
+    // Guards against infinite recursion when 2+ traps are active at once (e.g. opening
+    // CommandPalette from inside AppFrame's mobile drawer): `.focus()` dispatches
+    // `focusin` synchronously, so without this, each trap's redirect re-triggers the
+    // other's, forever, and the stack overflows (a real crash this fixed).
+    let isRedirecting = false;
+
     const onFocusIn = (event: FocusEvent) => {
+      if (isRedirecting) return;
+
       const target = event.target;
 
       if (!(target instanceof Node)) return;
@@ -122,9 +130,11 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, active
 
       const focusable = getFocusableElements(container);
 
+      isRedirecting = true;
       (focusable[0] ?? container).focus({
         preventScroll: true,
       });
+      isRedirecting = false;
     };
 
     container.addEventListener("keydown", onKeyDown);
