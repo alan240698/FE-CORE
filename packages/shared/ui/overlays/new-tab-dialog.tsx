@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { Badge } from "../atoms/badge";
 import { Box } from "../atoms/box";
@@ -11,6 +11,7 @@ import { cn } from "../utils/cn";
 import { PanelSearchField } from "./panel-search-field";
 import { Typography } from "../atoms/typography";
 import { DESKTOP_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01). Every visible
 // string is a required prop under `labels`, no English default
@@ -62,6 +63,10 @@ export interface NewTabDialogLabels {
   pagesAriaLabel: string;
   noMatchesMessage: (query: string) => string;
   noPagesInAreaMessage: string;
+  /** Shown instead of the whole 3-column/sheet layout when `areas` has nothing to
+   * list yet (e.g. catalog data still loading) - explicit feedback rather than a
+   * silently blank dialog. */
+  noAreasMessage: string;
   pagesHeading: (count: number) => string;
   actionsHeading: (count: number) => string;
   plannedBadgeLabel: string;
@@ -575,6 +580,8 @@ function NewTabSheet({
   const back = () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current));
   const trimmedQuery = query.trim();
   const searching = trimmedQuery.length > 0;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true);
 
   const area = layer.kind === "pages" ? areas.find((item) => item.id === layer.areaId) : undefined;
   const entry = layer.kind === "page" ? findPage(layer.pageId) : undefined;
@@ -601,6 +608,7 @@ function NewTabSheet({
         onClick={onClose}
       />
       <Box
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -768,7 +776,7 @@ function DesktopPagesColumn({
               <Button
                 key={page.id}
                 variant="ghost"
-                aria-pressed={pageKey(page.id) === chosenKey}
+                aria-current={pageKey(page.id) === chosenKey}
                 className="h-auto flex-col items-stretch gap-0.5 px-2 py-1.5 text-left font-normal no-underline"
                 onClick={() => onSelectKey(pageKey(page.id))}
                 onDoubleClick={() => onOpenPage(page.id)}
@@ -801,7 +809,7 @@ function DesktopPagesColumn({
                 <Button
                   key={key}
                   variant="ghost"
-                  aria-pressed={key === chosenKey}
+                  aria-current={key === chosenKey}
                   className="h-auto flex-col items-stretch gap-0.5 px-2 py-1.5 text-left font-normal no-underline"
                   onClick={() => onSelectKey(key)}
                   onDoubleClick={() => onOpenPage(page.id)}
@@ -871,7 +879,7 @@ function DesktopPagesColumn({
                     <Button
                       key={page.id}
                       variant="ghost"
-                      aria-pressed={selected}
+                      aria-current={selected}
                       title={page.description}
                       className={cn(
                         "h-8 justify-between gap-2 pr-2 pl-5 no-underline",
@@ -914,8 +922,17 @@ export function NewTabDialog({
   onClose,
   showPlanned = false,
 }: NewTabDialogProps) {
-  const isListed = (page: NewTabPage) => showPlanned || isAvailable(page);
-  const listedAreas = areas.filter((area) => area.pages.some(isListed));
+  // Stable across renders (not just on `showPlanned` change) so `searchPages` below
+  // can be memoized on it - an inline arrow function here would be a brand new
+  // reference every render, defeating that memo entirely.
+  const isListed = useCallback(
+    (page: NewTabPage) => showPlanned || isAvailable(page),
+    [showPlanned],
+  );
+  const listedAreas = useMemo(
+    () => areas.filter((area) => area.pages.some(isListed)),
+    [areas, isListed],
+  );
   const findPage = (pageId: string) => {
     for (const area of areas) {
       const page = area.pages.find((item) => item.id === pageId);
@@ -931,7 +948,9 @@ export function NewTabDialog({
   const [query, setQuery] = useState("");
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const input = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const desktop = useMediaQuery(DESKTOP_QUERY);
+  useFocusTrap(dialogRef, desktop);
 
   useEffect(() => {
     if (desktop) input.current?.focus();
@@ -940,7 +959,15 @@ export function NewTabDialog({
   const current = listedAreas.find((area) => area.id === areaId) ?? listedAreas[0];
   const trimmedQuery = query.trim();
   const searching = trimmedQuery.length > 0;
-  const { pages: pageResults, actions: actionResults } = searchPages(listedAreas, query, isListed);
+  // Was an unmemoized call in the render body - re-ranked/sorted every area/page/
+  // action on every render (every arrow-key press while browsing, every group
+  // toggle), not just on a real query change. Harmless at today's 2-page catalog, but
+  // this is exactly the place this file's own top comment says a 3rd+ page needs "no
+  // further change" to keep working efficiently.
+  const { pages: pageResults, actions: actionResults } = useMemo(
+    () => searchPages(listedAreas, query, isListed),
+    [listedAreas, query, isListed],
+  );
 
   const browsedPages = current ? current.pages.filter(isListed) : [];
   const sections = groupPages(browsedPages);
@@ -996,6 +1023,35 @@ export function NewTabDialog({
       return next;
     });
 
+  if (listedAreas.length === 0) {
+    return (
+      <Box
+        className="fixed inset-0 z-[300] flex items-center justify-center px-4"
+        onKeyDown={(e: KeyboardEvent) => e.key === "Escape" && onClose()}
+      >
+        <Box
+          className="motion-drawer-backdrop absolute inset-0 bg-neutral-900/20"
+          aria-hidden
+          onClick={onClose}
+        />
+        <Box
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={labels.dialogAriaLabel}
+          className="motion-switcher-pop relative flex w-full max-w-sm flex-col items-center gap-3 rounded-xl border border-neutral-200 bg-surface-card p-6 shadow-xl"
+        >
+          <Typography size="sm" tone="muted" className="text-center">
+            {labels.noAreasMessage}
+          </Typography>
+          <Button variant="ghost" onClick={onClose}>
+            {labels.closeLabel}
+          </Button>
+        </Box>
+      </Box>
+    );
+  }
+
   if (!desktop) {
     return (
       <NewTabSheet
@@ -1024,6 +1080,7 @@ export function NewTabDialog({
         onClick={onClose}
       />
       <Box
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={labels.dialogAriaLabel}
@@ -1052,7 +1109,7 @@ export function NewTabDialog({
                 <Button
                   key={area.id}
                   variant="ghost"
-                  aria-pressed={selected}
+                  aria-current={selected}
                   title={area.description}
                   className={cn(
                     "h-8 justify-start gap-2 px-2 font-normal no-underline",

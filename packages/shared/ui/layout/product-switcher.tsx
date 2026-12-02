@@ -41,14 +41,19 @@ export function ProductSwitcher({
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement>(null);
   const product = products.find((item) => item.id === currentId) ?? products[0];
+  // Explicit behaviour for an empty `products` array (e.g. catalog data still
+  // loading): show the brand/product text (still useful on its own), but the
+  // dropdown itself has nothing to switch to - don't offer to open it rather than
+  // popping an empty floating panel.
+  const canSwitch = products.length > 0;
 
   return (
     <Box ref={anchorRef} className="h-12 shrink-0 border-b border-line">
       <Button
         variant="ghost"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        aria-haspopup={canSwitch ? "menu" : undefined}
+        aria-expanded={canSwitch ? open : undefined}
+        onClick={canSwitch ? () => setOpen((value) => !value) : undefined}
         className="h-full w-full justify-between gap-2 rounded-none px-3 font-normal hover:bg-neutral-50"
       >
         {/* No aria-label override - the visible product name + brand text below is
@@ -77,10 +82,12 @@ export function ProductSwitcher({
             </Typography>
           </Box>
         </Box>
-        <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-neutral-500" />
+        {canSwitch ? (
+          <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-neutral-500" />
+        ) : null}
       </Button>
       <Menu
-        open={open}
+        open={canSwitch && open}
         onClose={() => setOpen(false)}
         anchorRef={anchorRef}
         placement="bottom-start"

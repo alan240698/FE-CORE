@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { cn } from "../utils/cn";
 import { Typography } from "../atoms/typography";
 import { uiDropdownPanel } from "../utils/ui-surface";
+import { FOCUSABLE_SELECTOR } from "../../hooks/useFocusTrap";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01). Re-added after an
 // earlier pass deleted it for having 0 real consumer (rule-of-2, see
@@ -134,7 +135,7 @@ export function Menu({
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       onCloseRef.current();
-      anchorRef?.current?.querySelector<HTMLElement>("button")?.focus();
+      anchorRef?.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
     };
     const closeOnScroll = () => onCloseRef.current();
 

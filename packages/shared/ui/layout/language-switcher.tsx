@@ -1,9 +1,13 @@
 "use client";
 
 import { useLocale, SUPPORTED_LOCALES } from "@archetype/i18n";
+import type { Locale } from "@archetype/i18n";
 import { cn } from "../utils/cn";
 
-const LOCALE_LABEL: Record<string, string> = {
+// Record<Locale, string> (not Record<string, string>) so TypeScript itself catches a
+// 3rd SUPPORTED_LOCALES entry with no matching label here, at compile time, instead of
+// silently falling back to `candidate.toUpperCase()` at runtime.
+const LOCALE_LABEL: Record<Locale, string> = {
   en: "EN",
   vi: "VI",
 };
@@ -36,7 +40,7 @@ export function LanguageSwitcher({ ariaLabel }: LanguageSwitcherProps) {
               : "text-neutral-600 hover:bg-neutral-100",
           )}
         >
-          {LOCALE_LABEL[candidate] ?? candidate.toUpperCase()}
+          {LOCALE_LABEL[candidate]}
         </button>
       ))}
     </div>

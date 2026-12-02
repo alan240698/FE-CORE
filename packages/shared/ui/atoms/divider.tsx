@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, Ref } from "react";
 import { cn } from "../utils/cn";
 import { Typography } from "./typography";
 
@@ -24,20 +24,25 @@ const dividerVariants: Record<DividerVariant, string> = {
   dotted: "border-dotted",
 };
 
-export const Divider = forwardRef<HTMLHRElement, DividerProps>(
+// The labeled variant is a composite (hr + label + hr) with no single <hr> that can
+// honestly represent "the divider" - `ref`/`{...props}` (a caller's `data-testid`,
+// `onClick`, `id`, etc.) now always land on whichever element IS the real outermost
+// root (the wrapping <div> when labeled, the lone <hr> otherwise), rather than
+// silently reaching only one of the two line segments and never the label itself (a
+// real caller-visible gap found during a component-quality review, even though no
+// current consumer happened to pass a ref/extra prop to trigger it).
+export const Divider = forwardRef<HTMLHRElement | HTMLDivElement, DividerProps>(
   ({ orientation = "horizontal", variant = "solid", label, className, ...props }, ref) => {
     if (label && orientation === "horizontal") {
       return (
         <div
+          ref={ref as Ref<HTMLDivElement>}
           className={cn("flex items-center gap-md", className)}
           role="separator"
           aria-label={label}
+          {...props}
         >
-          <hr
-            ref={ref}
-            className={cn("flex-1 border-neutral-200", dividerVariants[variant], "border-t")}
-            {...props}
-          />
+          <hr className={cn("flex-1 border-neutral-200", dividerVariants[variant], "border-t")} />
           <Typography variant="small" tone="muted">
             {label}
           </Typography>
@@ -48,7 +53,7 @@ export const Divider = forwardRef<HTMLHRElement, DividerProps>(
 
     return (
       <hr
-        ref={ref}
+        ref={ref as Ref<HTMLHRElement>}
         role="separator"
         aria-orientation={orientation}
         className={cn(

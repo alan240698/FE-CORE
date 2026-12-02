@@ -9,6 +9,10 @@ import { Typography } from "../atoms/typography";
 // string is a required prop, no English default (.claude/rules/general.md #3).
 
 export interface BreadcrumbItem {
+  /** A stable identity for this crumb, used as its React key instead of the
+   * (possibly non-unique) `label` - falls back to `label` only when the caller has
+   * no better id (.claude/rules/components-and-hooks.md #8). */
+  id?: string;
   label: string;
   /** A crumb with a handler is a link; the last crumb is the current place and usually has none. */
   onSelect?: () => void;
@@ -65,7 +69,11 @@ export function Breadcrumb({
         {items.map((item, i) => {
           const last = i === items.length - 1;
           return (
-            <Box key={`${item.label}-${i}`} as="span" className="flex min-w-0 items-center gap-1">
+            <Box
+              key={item.id ?? `${item.label}-${i}`}
+              as="span"
+              className="flex min-w-0 items-center gap-1"
+            >
               {i > 0 ? (
                 <Typography as="span" size="sm" tone="muted">
                   /

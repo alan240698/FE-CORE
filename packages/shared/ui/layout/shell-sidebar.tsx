@@ -22,6 +22,10 @@ import { useStoredFlag } from "../../hooks/useStoredFlag";
 // router.push, is the caller's job - see apps/*/app/providers.tsx).
 
 export interface ShellSidebarItem {
+  /** A stable identity for this row, used as its React key instead of the (possibly
+   * non-unique, e.g. 2 recent pages that happen to share a label) `label` - falls
+   * back to `label` only when the caller genuinely has no better id. */
+  id?: string;
   label: string;
   /** No route: the row is a button and calls this instead of navigating. */
   onSelect?: () => void;
@@ -86,6 +90,13 @@ function rowIconState(item: Pick<ShellSidebarItem, "disabled" | "active">): RowI
   if (item.disabled) return "disabled";
   if (item.active) return "active";
   return "default";
+}
+
+/** A stable React key for a row (.claude/rules/components-and-hooks.md #8: a real id
+ * from the data, never the array index) - `item.id` when the caller supplied one,
+ * `item.label` otherwise (acceptable fallback only for callers with no better id). */
+function rowKey(item: Pick<ShellSidebarItem, "id" | "label">): string {
+  return item.id ?? item.label;
 }
 
 /** Turns a bare `LucideIcon` into the `ReactNode` a `ShellSidebarItem.icon` wants.
@@ -174,12 +185,12 @@ function SidebarSection({
         {collapsed
           ? section.items
               .flatMap((item) => (item.children?.length ? item.children : [item]))
-              .map((item) => <SidebarRow key={item.label} item={item} collapsed />)
+              .map((item) => <SidebarRow key={rowKey(item)} item={item} collapsed />)
           : section.items.map((item) =>
               item.children?.length ? (
-                <SidebarGroup key={item.label} item={item} />
+                <SidebarGroup key={rowKey(item)} item={item} />
               ) : (
-                <SidebarRow key={item.label} item={item} />
+                <SidebarRow key={rowKey(item)} item={item} />
               ),
             )}
       </ul>
@@ -316,7 +327,7 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
                 <defs>
                   {children.map((child, k) => (
                     <linearGradient
-                      key={child.label}
+                      key={rowKey(child)}
                       id={`${traceGradientId}-${k}`}
                       gradientUnits="userSpaceOnUse"
                       x1={trunk}
@@ -337,14 +348,14 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
               />
               {children.map((child, k) => (
                 <path
-                  key={child.label}
+                  key={rowKey(child)}
                   className="fill-none stroke-neutral-200 stroke-[1.5] [stroke-linecap:round] [stroke-linejoin:round]"
                   d={branchPath(k)}
                 />
               ))}
               {children.map((child, k) => (
                 <path
-                  key={`reach-${child.label}`}
+                  key={`reach-${rowKey(child)}`}
                   className={cn(
                     "fill-none [stroke-linecap:round] [stroke-linejoin:round] transition-[stroke-dashoffset] duration-350 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
                     item.brandTrace ? "stroke-[2.5]" : "stroke-[1.5] stroke-neutral-900",
@@ -368,7 +379,11 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
               inert={!open}
             >
               {children.map((child) => (
-                <SidebarRow key={`${item.label}-${child.label}`} item={child} indentPx={indent} />
+                <SidebarRow
+                  key={`${rowKey(item)}-${rowKey(child)}`}
+                  item={child}
+                  indentPx={indent}
+                />
               ))}
             </ul>
           </div>
@@ -437,12 +452,14 @@ function SidebarRow({
 
   return (
     <li style={indentPx ? { paddingLeft: `${indentPx}px` } : undefined}>
-      {item.onSelect && !item.disabled ? (
+      {item.onSelect ? (
         <button
           type="button"
           title={collapsed ? item.label : undefined}
           aria-current={item.active ? "page" : undefined}
-          onClick={item.onSelect}
+          aria-disabled={item.disabled ?? false}
+          disabled={item.disabled}
+          onClick={item.disabled ? undefined : item.onSelect}
           className={cn(rowClass, !collapsed && "w-full", "text-left")}
         >
           {content}

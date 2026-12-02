@@ -1,3 +1,4 @@
+import type React from "react";
 import { cn } from "../utils/cn";
 
 // Extracted because apps/shell/app/page.tsx and apps/it-ticket/app/page.tsx both had the

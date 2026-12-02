@@ -67,6 +67,7 @@ function toSidebarItems(items: SidebarPinnedItem[]): ShellSidebarItem[] {
   const groups = new Map<string, ShellSidebarItem>();
   for (const item of items) {
     const row: ShellSidebarItem = {
+      id: item.id,
       label: item.label,
       icon: renderShellSidebarIcon(item.icon),
       active: item.active,
@@ -82,6 +83,7 @@ function toSidebarItems(items: SidebarPinnedItem[]): ShellSidebarItem[] {
       continue;
     }
     const group: ShellSidebarItem = {
+      id: item.group.id,
       label: item.group.label,
       icon: renderShellSidebarIcon(item.group.icon),
       defaultOpen: true,

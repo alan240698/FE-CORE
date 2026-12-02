@@ -1,5 +1,6 @@
 import type React from "react";
 import { cn } from "../utils/cn";
+import { CONTROL_SIZE } from "../utils/control-size";
 import { forwardPolymorphicRef } from "../utils/polymorphic";
 import type { PolymorphicComponentPropWithRef, PolymorphicRef } from "../utils/polymorphic";
 
@@ -35,33 +36,6 @@ export type ButtonProps<C extends React.ElementType = "button"> = PolymorphicCom
   ButtonOwnProps
 >;
 
-// The one height of every control (Button, and later Input/Select/...): 36px whatever
-// size is asked for, so controls in one row line up. `icon` sizes the svg a caller
-// passes in; `square` sizes an iconOnly button.
-const CONTROL_SIZE = {
-  sm: {
-    height: "h-9",
-    square: "h-9 w-9 p-0",
-    text: "text-sm",
-    paddingX: "px-3",
-    icon: "[&>svg]:h-3.5 [&>svg]:w-3.5",
-  },
-  md: {
-    height: "h-9",
-    square: "h-9 w-9 p-0",
-    text: "text-sm",
-    paddingX: "px-3",
-    icon: "[&>svg]:h-4 [&>svg]:w-4",
-  },
-  lg: {
-    height: "h-9",
-    square: "h-9 w-9 p-0",
-    text: "text-sm",
-    paddingX: "px-3",
-    icon: "[&>svg]:h-5 [&>svg]:w-5",
-  },
-} as const;
-
 const buttonVariants: Record<ButtonVariant, string> = {
   // Raised, in plain ink: a light line on top, a small drop shadow; it sinks a pixel when pressed.
   primary:
@@ -74,6 +48,11 @@ const buttonVariants: Record<ButtonVariant, string> = {
   "neutral-flat": "bg-neutral-100 font-normal text-neutral-900 shadow-none hover:bg-neutral-200",
 };
 
+// `sm` and `md` are pixel-identical for a button with no `icon`/`iconRight` - both
+// read CONTROL_SIZE's own "every control is 36px tall" height. Deliberate (so a row
+// of mixed controls always lines up), not a bug - the only visible difference between
+// the two sizes is icon-only: `CONTROL_SIZE[size].icon` sizes `icon`/`iconRight`'s SVG,
+// and `iconOnlySizes` sizes the button itself when `iconOnly`.
 const buttonSizes: Record<ButtonSize, string> = {
   sm: `${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.sm.paddingX} py-xs ${CONTROL_SIZE.sm.text}`,
   md: `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.paddingX} py-xs ${CONTROL_SIZE.md.text}`,

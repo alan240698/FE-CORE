@@ -9,6 +9,7 @@ import { cn } from "../utils/cn";
 import { CONTROL_SIZE } from "../utils/control-size";
 import { PanelSearchField } from "./panel-search-field";
 import { Typography } from "../atoms/typography";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01). First real
 // consumer: SidebarSearch (the sidebar's quick-search trigger). Every visible string
@@ -78,7 +79,12 @@ function CommandPalettePanel({
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const listId = useId();
+
+  // aria-modal="true" below is a promise that everything outside is inert - this is
+  // what actually keeps Tab from reaching the page behind the backdrop.
+  useFocusTrap(dialogRef, true);
 
   const visible = useMemo(
     () => items.filter((item) => matches(item, query.trim())),
@@ -93,10 +99,19 @@ function CommandPalettePanel({
 
   useEffect(() => {
     inputRef.current?.focus();
-    const previous = document.body.style.overflow;
+    // Compensate for the scrollbar's own width disappearing when overflow is hidden
+    // below - without this, a page with a visible vertical scrollbar visibly shifts
+    // its content right by that width for as long as the palette is open.
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    const previousOverflow = document.body.style.overflow;
+    const previousPaddingRight = document.body.style.paddingRight;
     document.body.style.overflow = "hidden";
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
     return () => {
-      document.body.style.overflow = previous;
+      document.body.style.overflow = previousOverflow;
+      document.body.style.paddingRight = previousPaddingRight;
     };
   }, []);
 
@@ -135,6 +150,7 @@ function CommandPalettePanel({
         onClick={onClose}
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={labels.dialogLabel}

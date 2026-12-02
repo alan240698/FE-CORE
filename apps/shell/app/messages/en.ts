@@ -61,6 +61,7 @@ export const en = createMessages({
   pagesAriaLabel: "Pages",
   noMatchesPrefix: "No pages match",
   noPagesInAreaMessage: "No pages in this area.",
+  noAreasMessage: "Nothing to show yet.",
   pagesHeadingPrefix: "Pages",
   actionsHeadingPrefix: "Actions",
   plannedLabel: "Planned",

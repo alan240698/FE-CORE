@@ -97,6 +97,7 @@ export interface ShellMessages {
   pagesAriaLabel: string;
   noMatchesPrefix: string;
   noPagesInAreaMessage: string;
+  noAreasMessage: string;
   pagesHeadingPrefix: string;
   actionsHeadingPrefix: string;
   plannedLabel: string;
@@ -402,6 +403,7 @@ export function Providers({
                     pagesAriaLabel: t.pagesAriaLabel,
                     noMatchesMessage: (query) => `${t.noMatchesPrefix} "${query}".`,
                     noPagesInAreaMessage: t.noPagesInAreaMessage,
+                    noAreasMessage: t.noAreasMessage,
                     pagesHeading: (count) => `${t.pagesHeadingPrefix} · ${count}`,
                     actionsHeading: (count) => `${t.actionsHeadingPrefix} · ${count}`,
                     plannedBadgeLabel: t.plannedLabel,

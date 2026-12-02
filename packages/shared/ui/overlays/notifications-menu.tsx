@@ -2,7 +2,7 @@
 
 import { Bell } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { cn } from "../utils/cn";
@@ -36,7 +36,15 @@ export interface NotificationsMenuProps {
   labels: NotificationsMenuLabels;
   /** Called when a notification is pressed; it is marked as read and the list closes. */
   onSelect?: (item: NotificationItem) => void;
-  /** Called with the ids read in this menu, so the app can save them. */
+  /** Called with the ids read in this menu, so the app can save them. `items` itself
+   * is NOT expected to flip its own `unread` flags in response - this component keeps
+   * its own local `read` list (which persists for as long as this component itself
+   * stays mounted, in practice the whole session) and layers it on top of
+   * `item.unread`, so the caller does not need to re-render with updated `items` just
+   * to make the dot disappear. If the caller refreshes `items` from the server
+   * independently, an item already in the local `read` list still reads as read even
+   * if the fresh data says `unread: true` again - `onRead` is the caller's one chance
+   * to persist that server-side and avoid the two getting out of sync. */
   onRead?: (ids: string[]) => void;
 }
 
@@ -51,7 +59,24 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
   const [open, setOpen] = useState(false);
   const [read, setRead] = useState<string[]>([]);
   const anchorRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
+
+  // A global (document-level) listener, not one scoped to the panel's own onKeyDown -
+  // matches menu.tsx's own Escape handling. The panel-scoped version only fired when
+  // focus was already somewhere inside the panel; clicking the bell doesn't always
+  // move focus there (e.g. Safari/Firefox-mac don't focus a <button> on click by
+  // default), so Escape could silently do nothing - a real, reproducible regression
+  // found during a manual keyboard-testing audit.
+  useEffect(() => {
+    if (!open) return;
+    panelRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -122,15 +147,16 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
         <>
           <Box className="fixed inset-0 z-40" aria-hidden onClick={() => setOpen(false)} />
           <Box
+            ref={panelRef}
             role="dialog"
             aria-label={labels.dialogLabel}
+            tabIndex={-1}
             style={{
               top: position?.top ?? 0,
               right: position?.right ?? VIEWPORT_MARGIN,
               visibility: position ? "visible" : "hidden",
             }}
-            className="fixed z-50 flex max-h-[70vh] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface-card shadow-xl"
-            onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+            className="fixed z-50 flex max-h-[70vh] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface-card shadow-xl focus:outline-none"
           >
             <Box className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-4 py-2">
               <Typography as="span" size="sm" weight="semibold">

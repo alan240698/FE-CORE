@@ -52,6 +52,7 @@ export const vi = createMessages({
   pagesAriaLabel: "Trang",
   noMatchesPrefix: "Khong co trang nao khop voi",
   noPagesInAreaMessage: "Khong co trang nao trong linh vuc nay.",
+  noAreasMessage: "Chua co gi de hien thi.",
   pagesHeadingPrefix: "Trang",
   actionsHeadingPrefix: "Hanh dong",
   plannedLabel: "Du kien",

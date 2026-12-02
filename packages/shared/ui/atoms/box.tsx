@@ -113,7 +113,7 @@ export const Box = forwardPolymorphicRef<"div", BoxOwnProps>(
   <C extends React.ElementType = "div">(
     {
       as,
-      display = "block",
+      display,
       padding,
       paddingX,
       paddingY,
@@ -134,7 +134,7 @@ export const Box = forwardPolymorphicRef<"div", BoxOwnProps>(
       <Component
         ref={ref}
         className={cn(
-          displayStyles[display],
+          display && displayStyles[display],
           padding && paddingStyles[padding],
           paddingX && paddingXStyles[paddingX],
           paddingY && paddingYStyles[paddingY],

@@ -36,6 +36,7 @@ const LABELS = {
   pagesAriaLabel: "Pages",
   noMatchesMessage: (query: string) => `No pages match "${query}".`,
   noPagesInAreaMessage: "No pages in this area.",
+  noAreasMessage: "Nothing to show yet.",
   pagesHeading: (count: number) => `Pages · ${count}`,
   actionsHeading: (count: number) => `Actions · ${count}`,
   plannedBadgeLabel: "Planned",
@@ -78,5 +79,16 @@ export const WithTrigger: Story = {
         ) : null}
       </div>
     );
+  },
+};
+
+/** `areas` has nothing to list yet (e.g. catalog data still loading) - explicit
+ * feedback instead of a silently blank dialog. */
+export const NoAreas: Story = {
+  args: {
+    areas: [],
+    labels: LABELS,
+    onOpen: () => {},
+    onClose: () => {},
   },
 };

@@ -12,6 +12,8 @@ import type { PolymorphicComponentPropWithRef, PolymorphicRef } from "../utils/p
 export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 export type AvatarShape = "circle" | "square";
 
+export type AvatarStatus = "online" | "offline" | "away" | "busy";
+
 export interface AvatarOwnProps {
   size?: AvatarSize;
   shape?: AvatarShape;
@@ -19,7 +21,11 @@ export interface AvatarOwnProps {
   alt?: string;
   /** Initials shown when there is no `src` (or it fails to load). */
   fallback?: string;
-  status?: "online" | "offline" | "away" | "busy";
+  status?: AvatarStatus;
+  /** Accessible label for the status dot, given its value - omitted (no aria-label on
+   * the dot) when `status` is set but this isn't provided, rather than hardcoding an
+   * English fallback (.claude/rules/general.md #3: no hardcoded UI text). */
+  statusLabel?: (status: AvatarStatus) => string;
 }
 
 export type AvatarProps<C extends React.ElementType = "div"> = PolymorphicComponentPropWithRef<
@@ -64,9 +70,10 @@ export const Avatar = forwardPolymorphicRef<"div", AvatarOwnProps>(
       size = "md",
       shape = "circle",
       src,
-      alt = "",
+      alt,
       fallback,
       status,
+      statusLabel,
       className,
       ...props
     }: AvatarProps<C>,
@@ -90,12 +97,19 @@ export const Avatar = forwardPolymorphicRef<"div", AvatarOwnProps>(
             // config - plain <img> is correct here, not a lint gap.
             <img
               src={src}
-              alt={alt}
+              alt={alt ?? ""}
               className="h-full w-full object-cover"
               onError={() => setImageError(true)}
             />
           ) : fallback ? (
-            <span aria-label={alt || fallback}>{fallback}</span>
+            // `alt` explicitly `""` (the standard <img alt=""> "decorative, hide from
+            // AT" convention) is a real, distinct signal from "no alt was passed at
+            // all" - `alt || fallback` used to conflate the two (an explicit `alt=""`
+            // still got overridden with the fallback initial as the name). Checking
+            // `undefined` specifically respects that distinction; `alt` plain `""`
+            // deliberately renders no aria-label on this span (the caller asked for
+            // decorative), same as it would on a real `<img>`.
+            <span aria-label={alt === undefined ? fallback : alt || undefined}>{fallback}</span>
           ) : (
             <svg
               className="h-full w-full text-neutral-400"
@@ -110,12 +124,13 @@ export const Avatar = forwardPolymorphicRef<"div", AvatarOwnProps>(
 
         {status ? (
           <span
+            role="img"
             className={cn(
               "absolute bottom-0 right-0 rounded-full border-2 border-white",
               statusColors[status],
               statusSizes[size],
             )}
-            aria-label={`Status: ${status}`}
+            aria-label={statusLabel?.(status)}
           />
         ) : null}
       </Component>

@@ -56,9 +56,15 @@ function useScrollEdges(strip: RefObject<HTMLDivElement | null>, tabCount: numbe
       const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
       setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
     };
+    measure();
+    el.addEventListener("scroll", measure);
+    // jsdom (unit tests) has no ResizeObserver - guard it the same way
+    // shell-sidebar.tsx's SidebarGroup already does for the identical API.
+    if (typeof ResizeObserver === "undefined") {
+      return () => el.removeEventListener("scroll", measure);
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    el.addEventListener("scroll", measure);
     return () => {
       observer.disconnect();
       el.removeEventListener("scroll", measure);
