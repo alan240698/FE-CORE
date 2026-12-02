@@ -258,6 +258,7 @@ export function Providers({
     <LocaleProvider initialLocale={locale}>
       <StoreProvider extraReducers={{ ticket: ticketReducer }}>
         <AppFrame
+          sidebarDialogLabel={t.sidebarAriaLabel}
           sidebar={
             <AppSidebar
               ariaLabel={t.sidebarAriaLabel}

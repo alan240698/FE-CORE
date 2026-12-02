@@ -256,6 +256,7 @@ export function Providers({
     <LocaleProvider initialLocale={locale}>
       <StoreProvider>
         <AppFrame
+          sidebarDialogLabel={t.sidebarAriaLabel}
           sidebar={
             <AppSidebar
               ariaLabel={t.sidebarAriaLabel}

@@ -19,6 +19,7 @@ type Story = StoryObj<typeof AppFrame>;
 
 export const Default: Story = {
   args: {
+    sidebarDialogLabel: "Primary navigation",
     sidebar: (
       <AppSidebar ariaLabel="Primary navigation" account={<SidebarAccount name="Guest" />}>
         <ShellSidebar
