@@ -130,6 +130,13 @@ RUN pnpm exec turbo run build --filter=${pkgName}
 # explicitly below.
 FROM node:\${NODE_VERSION}-alpine AS runner
 WORKDIR /app
+# Pulls the latest patch-level packages from this image's own Alpine release branch
+# (3.24.x here) - the base tag above is pinned to an exact Node patch for reproducible
+# builds, but that freezes whatever OS packages (openssl, etc.) happened to be in it at
+# bake time too. A real Trivy scan (2026-12-02) found HIGH CVEs in libcrypto3/libssl3
+# fixed by Alpine upstream after this base image was built; \`apk upgrade\` re-resolves
+# against the branch's repo at build time instead of waiting on a NODE_VERSION bump.
+RUN apk upgrade --no-cache
 RUN apk add --no-cache libc6-compat
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
