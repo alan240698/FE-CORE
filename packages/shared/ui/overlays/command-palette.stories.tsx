@@ -146,6 +146,12 @@ export const CollapsedTrigger: Story = {
 };
 
 export const GroupedResults: Story = {
+  // CommandPalette portals to document.body with `position: fixed`, so a story that
+  // renders it already open bleeds across the WHOLE page when Storybook's autodocs
+  // view stacks every story together - 3 such stories overlapping blanked out the
+  // entire CommandPalette docs page. `!autodocs` keeps this viewable on its own story
+  // canvas (sidebar) without joining that combined page.
+  tags: ["!autodocs"],
   render: function GroupedResultsStory() {
     const [open, setOpen] = useState(true);
 
@@ -162,6 +168,8 @@ export const GroupedResults: Story = {
 };
 
 export const EmptyResults: Story = {
+  // See GroupedResults' own comment above.
+  tags: ["!autodocs"],
   render: function EmptyResultsStory() {
     const [open, setOpen] = useState(true);
 
@@ -178,6 +186,8 @@ export const EmptyResults: Story = {
 };
 
 export const ManyResults: Story = {
+  // See GroupedResults' own comment above.
+  tags: ["!autodocs"],
   render: function ManyResultsStory() {
     const [open, setOpen] = useState(true);
 
