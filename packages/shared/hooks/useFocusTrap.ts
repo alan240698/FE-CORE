@@ -3,48 +3,136 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
 
-// New (2026-12-02, component-quality review). First real consumers: CommandPalette
-// and NewTabDialog's desktop panel + mobile sheet - all 3 are `aria-modal="true"`
-// dialogs with no focus trap, a real WAI-ARIA Dialog (Modal) pattern violation found
-// during a manual audit (axe-core does not reliably catch a missing focus trap, so it
-// wasn't caught by this repo's existing e2e a11y gate).
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
 
-// Exported so a caller needing "the first focusable thing in here" for a different
-// reason (menu.tsx's Escape handling re-focuses the anchor's own first focusable
-// element) can reuse the same definition instead of a second, driftable copy.
-export const FOCUSABLE_SELECTOR =
-  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+export const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "area[href]",
+  "button:not(:disabled)",
+  'input:not(:disabled):not([type="hidden"])',
+  "select:not(:disabled)",
+  "textarea:not(:disabled)",
+  "iframe",
+  "object",
+  "embed",
+  "audio[controls]",
+  "video[controls]",
+  '[contenteditable="true"]',
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+function isFocusable(element: HTMLElement): boolean {
+  if (element.tabIndex < 0) return false;
+
+  if (element.closest("[inert], [hidden]")) return false;
+
+  if (element.getAttribute("aria-hidden") === "true") {
+    return false;
+  }
+
+  const style = window.getComputedStyle(element);
+
+  if (
+    style.display === "none" ||
+    style.visibility === "hidden" ||
+    style.visibility === "collapse"
+  ) {
+    return false;
+  }
+
+  return element.getClientRects().length > 0;
+}
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    isFocusable,
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Hook
+// -----------------------------------------------------------------------------
 
 /**
- * Keeps Tab/Shift+Tab cycling within `containerRef` while `active` - the standard
- * modal-dialog focus trap (wraps from the last focusable element back to the first,
- * and vice versa for Shift+Tab), so a keyboard user can never Tab out to the page
- * behind an open, `aria-modal="true"` overlay.
+ * Keeps keyboard focus inside an active dialog.
+ *
+ * Initial focus and focus restoration remain the responsibility of the dialog
+ * component, allowing each dialog to choose an appropriate focus target.
  */
 export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, active: boolean) {
   useEffect(() => {
     if (!active) return;
+
     const container = containerRef.current;
     if (!container) return;
 
+    const focusContainer = () => {
+      container.focus({ preventScroll: true });
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
-      const focusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-      if (focusable.length === 0) return;
+
+      const focusable = getFocusableElements(container);
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        focusContainer();
+        return;
+      }
+
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+
       if (!first || !last) return;
 
-      if (event.shiftKey && document.activeElement === first) {
+      const activeElement = document.activeElement;
+
+      const focusIsInside = container.contains(activeElement);
+
+      if (!focusIsInside) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+
+      if (event.shiftKey && activeElement === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+        return;
+      }
+
+      if (!event.shiftKey && activeElement === last) {
         event.preventDefault();
         first.focus();
       }
     };
 
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+
+      if (!(target instanceof Node)) return;
+      if (container.contains(target)) return;
+
+      const focusable = getFocusableElements(container);
+
+      (focusable[0] ?? container).focus({
+        preventScroll: true,
+      });
+    };
+
     container.addEventListener("keydown", onKeyDown);
-    return () => container.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
+
+    return () => {
+      container.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
+    };
   }, [containerRef, active]);
 }

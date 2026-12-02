@@ -10,6 +10,14 @@
       "outputs": ["storybook-static/**"]
     },
     "dev": {
+      // Gates `turbo run dev` on a clean type-check + lint first - Turbopack's dev
+      // server only compiles/type-checks whatever route is actually requested, so a
+      // real error in an untouched file (e.g. a shared atom nothing on the open page
+      // imports yet) previously never surfaced until CI. Turborepo runs these
+      // dependency tasks to completion first, then starts the persistent one - this
+      // is the documented pattern for gating a dev server on a check
+      // (https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-dependson-with-persistent-tasks).
+      "dependsOn": ["type-check", "lint"],
       "cache": false,
       "persistent": true
     },

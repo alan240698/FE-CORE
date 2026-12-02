@@ -1,13 +1,70 @@
-import { House, Ticket } from "lucide-react";
+import { House, LayoutGrid, Settings, Ticket, Users } from "lucide-react";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { CommandPalette, CommandPaletteTrigger } from "./command-palette";
 import type { CommandPaletteItem } from "./command-palette";
 
+// -----------------------------------------------------------------------------
+// Fixtures
+// -----------------------------------------------------------------------------
+
 const ITEMS: CommandPaletteItem[] = [
-  { id: "home", label: "Home", icon: <House />, group: "Pages" },
-  { id: "it-ticket", label: "IT Ticket", icon: <Ticket />, group: "Pages" },
+  {
+    id: "home",
+    label: "Home",
+    icon: <House />,
+    group: "Pages",
+    keywords: "dashboard overview",
+  },
+  {
+    id: "it-ticket",
+    label: "IT Ticket",
+    caption: "ITSM / Service Desk",
+    icon: <Ticket />,
+    group: "Pages",
+    keywords: "support issue request",
+  },
 ];
+
+const GROUPED_ITEMS: CommandPaletteItem[] = [
+  ...ITEMS,
+  {
+    id: "users",
+    label: "Users",
+    caption: "User management",
+    icon: <Users />,
+    group: "Administration",
+    keywords: "accounts members",
+  },
+  {
+    id: "settings",
+    label: "Settings",
+    caption: "Application preferences",
+    icon: <Settings />,
+    group: "Administration",
+    keywords: "configuration options",
+  },
+  {
+    id: "modules",
+    label: "Modules",
+    caption: "Manage application modules",
+    icon: <LayoutGrid />,
+    group: "Administration",
+    keywords: "features applications",
+  },
+];
+
+const MANY_ITEMS: CommandPaletteItem[] = Array.from({ length: 30 }, (_, index) => ({
+  id: `page-${index + 1}`,
+  label: `Page ${index + 1}`,
+  caption: `Example destination ${index + 1}`,
+  group: index % 2 === 0 ? "Pages" : "Administration",
+  keywords: `page destination example ${index + 1}`,
+}));
+
+// -----------------------------------------------------------------------------
+// Labels
+// -----------------------------------------------------------------------------
 
 const LABELS = {
   dialogLabel: "Quick search",
@@ -18,28 +75,44 @@ const LABELS = {
   escapeHint: "Esc",
 };
 
-const TRIGGER_LABELS = { triggerLabel: "Quick search", placeholder: "Quick search…" };
+const TRIGGER_LABELS = {
+  triggerLabel: "Quick search",
+  placeholder: "Quick search…",
+};
 
-const meta: Meta<typeof CommandPalette> = {
+// -----------------------------------------------------------------------------
+// Meta
+// -----------------------------------------------------------------------------
+
+const meta = {
   title: "shared/ui/CommandPalette",
   component: CommandPalette,
   tags: ["autodocs"],
-  parameters: { layout: "fullscreen" },
-};
+  parameters: {
+    layout: "fullscreen",
+  },
+} satisfies Meta<typeof CommandPalette>;
 
 export default meta;
+
 type Story = StoryObj<typeof CommandPalette>;
+
+// -----------------------------------------------------------------------------
+// Stories
+// -----------------------------------------------------------------------------
 
 export const WithTrigger: Story = {
   render: function WithTriggerStory() {
     const [open, setOpen] = useState(false);
+
     return (
-      <div style={{ width: "256px", padding: "16px" }}>
+      <div className="w-64 p-4">
         <CommandPaletteTrigger
           onOpen={() => setOpen(true)}
           labels={TRIGGER_LABELS}
           shortcut="Ctrl K"
         />
+
         <CommandPalette
           open={open}
           onClose={() => setOpen(false)}
@@ -55,9 +128,11 @@ export const WithTrigger: Story = {
 export const CollapsedTrigger: Story = {
   render: function CollapsedTriggerStory() {
     const [open, setOpen] = useState(false);
+
     return (
-      <div style={{ width: "56px", padding: "16px" }}>
+      <div className="w-14 p-4">
         <CommandPaletteTrigger onOpen={() => setOpen(true)} labels={TRIGGER_LABELS} collapsed />
+
         <CommandPalette
           open={open}
           onClose={() => setOpen(false)}
@@ -66,6 +141,54 @@ export const CollapsedTrigger: Story = {
           labels={LABELS}
         />
       </div>
+    );
+  },
+};
+
+export const GroupedResults: Story = {
+  render: function GroupedResultsStory() {
+    const [open, setOpen] = useState(true);
+
+    return (
+      <CommandPalette
+        open={open}
+        onClose={() => setOpen(false)}
+        items={GROUPED_ITEMS}
+        onSelect={() => setOpen(false)}
+        labels={LABELS}
+      />
+    );
+  },
+};
+
+export const EmptyResults: Story = {
+  render: function EmptyResultsStory() {
+    const [open, setOpen] = useState(true);
+
+    return (
+      <CommandPalette
+        open={open}
+        onClose={() => setOpen(false)}
+        items={[]}
+        onSelect={() => setOpen(false)}
+        labels={LABELS}
+      />
+    );
+  },
+};
+
+export const ManyResults: Story = {
+  render: function ManyResultsStory() {
+    const [open, setOpen] = useState(true);
+
+    return (
+      <CommandPalette
+        open={open}
+        onClose={() => setOpen(false)}
+        items={MANY_ITEMS}
+        onSelect={() => setOpen(false)}
+        labels={LABELS}
+      />
     );
   },
 };

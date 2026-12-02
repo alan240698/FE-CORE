@@ -3,22 +3,36 @@ import { cn } from "../utils/cn";
 import { forwardPolymorphicRef } from "../utils/polymorphic";
 import type { PolymorphicComponentPropWithRef, PolymorphicRef } from "../utils/polymorphic";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01) - first real
-// consumer: NewTabDialog's "Planned" badge and ShellSidebar's count badge.
+// -----------------------------------------------------------------------------
+// Constants & Types
+// -----------------------------------------------------------------------------
 
-export type BadgeVariant = "solid" | "outline" | "soft";
-export type BadgeTone =
-  | "default"
-  | "primary"
-  | "secondary"
-  | "success"
-  | "warning"
-  | "error"
-  | "info"
-  | "progress"
-  | "neutral";
-export type BadgeShape = "square" | "rounded" | "pill";
-export type BadgeSize = "sm" | "md" | "lg";
+export const BADGE_VARIANTS = ["solid", "outline", "soft"] as const;
+
+export const BADGE_TONES = [
+  "default",
+  "primary",
+  "secondary",
+  "success",
+  "warning",
+  "error",
+  "info",
+  "progress",
+  "neutral",
+] as const;
+
+export const BADGE_SHAPES = ["square", "rounded", "pill"] as const;
+
+export const BADGE_SIZES = ["sm", "md", "lg"] as const;
+
+export type BadgeVariant = (typeof BADGE_VARIANTS)[number];
+export type BadgeTone = (typeof BADGE_TONES)[number];
+export type BadgeShape = (typeof BADGE_SHAPES)[number];
+export type BadgeSize = (typeof BADGE_SIZES)[number];
+
+// -----------------------------------------------------------------------------
+// Props
+// -----------------------------------------------------------------------------
 
 export interface BadgeOwnProps {
   variant?: BadgeVariant;
@@ -34,7 +48,11 @@ export type BadgeProps<C extends React.ElementType = "span"> = PolymorphicCompon
   BadgeOwnProps
 >;
 
-const badgeVariants: Record<BadgeVariant, Record<BadgeTone, string>> = {
+// -----------------------------------------------------------------------------
+// Styles
+// -----------------------------------------------------------------------------
+
+const badgeVariants = {
   solid: {
     default: "bg-neutral-900 text-white",
     primary: "bg-primary text-white",
@@ -68,25 +86,53 @@ const badgeVariants: Record<BadgeVariant, Record<BadgeTone, string>> = {
     progress: "bg-progress/10 text-progress",
     neutral: "bg-neutral-100 text-neutral-600",
   },
-};
+} satisfies Record<BadgeVariant, Record<BadgeTone, string>>;
 
-const badgeShapes: Record<BadgeShape, string> = {
+const badgeShapes = {
   square: "",
   rounded: "rounded-md",
   pill: "rounded-full",
-};
+} satisfies Record<BadgeShape, string>;
 
-const badgeSizes: Record<BadgeSize, string> = {
+const badgeSizes = {
   sm: "px-sm py-xs text-xs",
   md: "px-sm py-xs text-sm",
   lg: "px-md py-sm text-base",
-};
+} satisfies Record<BadgeSize, string>;
 
-const dotSizes: Record<BadgeSize, string> = {
+const dotSizes = {
   sm: "h-1.5 w-1.5",
   md: "h-2 w-2",
   lg: "h-2.5 w-2.5",
-};
+} satisfies Record<BadgeSize, string>;
+
+// -----------------------------------------------------------------------------
+// Internal Components
+// -----------------------------------------------------------------------------
+
+interface BadgeDotProps {
+  size: BadgeSize;
+  variant: BadgeVariant;
+}
+
+function BadgeDot({ size, variant }: BadgeDotProps) {
+  const dotColors = {
+    solid: "bg-white",
+    outline: "bg-current",
+    soft: "bg-current",
+  } satisfies Record<BadgeVariant, string>;
+
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("inline-block shrink-0 rounded-full", dotSizes[size], dotColors[variant])}
+    />
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Component
+// -----------------------------------------------------------------------------
 
 export const Badge = forwardPolymorphicRef<"span", BadgeOwnProps>(
   <C extends React.ElementType = "span">(
@@ -119,16 +165,7 @@ export const Badge = forwardPolymorphicRef<"span", BadgeOwnProps>(
         )}
         {...props}
       >
-        {dot ? (
-          <span
-            aria-hidden="true"
-            className={cn(
-              "inline-block shrink-0 rounded-full",
-              dotSizes[size],
-              variant === "solid" ? "bg-white" : "bg-current",
-            )}
-          />
-        ) : null}
+        {dot && <BadgeDot size={size} variant={variant} />}
         {children}
       </Component>
     );

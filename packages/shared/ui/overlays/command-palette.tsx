@@ -2,20 +2,17 @@
 
 import { Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type React from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
 import { CONTROL_SIZE } from "../utils/control-size";
 import { PanelSearchField } from "./panel-search-field";
-import { Typography } from "../atoms/typography";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01). First real
-// consumer: SidebarSearch (the sidebar's quick-search trigger). Every visible string
-// (including aria-labels - screen-reader users see them too) is a required prop with
-// no English default, matching AppHeaderProps/ShellSidebarProps's own convention -
-// see .claude/rules/general.md #3.
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
 
 export interface CommandPaletteItem {
   id: string;
@@ -46,10 +43,17 @@ interface CommandPaletteProps {
   labels: CommandPaletteLabels;
 }
 
+// -----------------------------------------------------------------------------
+// Search
+// -----------------------------------------------------------------------------
+
 function matches(item: CommandPaletteItem, query: string): boolean {
   if (!query) return true;
-  const text =
-    `${item.label} ${item.caption ?? ""} ${item.group} ${item.keywords ?? ""}`.toLowerCase();
+
+  const text = [item.label, item.caption ?? "", item.group, item.keywords ?? ""]
+    .join(" ")
+    .toLowerCase();
+
   return query
     .toLowerCase()
     .split(/\s+/)
@@ -57,19 +61,26 @@ function matches(item: CommandPaletteItem, query: string): boolean {
     .every((word) => text.includes(word));
 }
 
-/**
- * A search box over a list of destinations, opened above the page. Typing filters;
- * arrow keys move; Enter opens the highlighted entry; Escape or a press outside closes.
- */
+// -----------------------------------------------------------------------------
+// CommandPalette
+// -----------------------------------------------------------------------------
+
 export function CommandPalette({ open, onClose, items, onSelect, labels }: CommandPaletteProps) {
-  if (!open) return null;
+  if (!open || typeof document === "undefined") {
+    return null;
+  }
+
   return createPortal(
     <CommandPalettePanel onClose={onClose} items={items} onSelect={onSelect} labels={labels} />,
     document.body,
   );
 }
 
-/** Mounted only while open, so the query and the highlight start fresh every time. */
+// -----------------------------------------------------------------------------
+// CommandPalettePanel
+// -----------------------------------------------------------------------------
+
+/** Mounted only while open, so query and highlight start fresh each time. */
 function CommandPalettePanel({
   onClose,
   items,
@@ -78,82 +89,172 @@ function CommandPalettePanel({
 }: Omit<CommandPaletteProps, "open">) {
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
+
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   const listId = useId();
 
-  // aria-modal="true" below is a promise that everything outside is inert - this is
-  // what actually keeps Tab from reaching the page behind the backdrop.
+  // ---------------------------------------------------------------------------
+  // Focus management
+  // ---------------------------------------------------------------------------
+
   useFocusTrap(dialogRef, true);
+
+  useEffect(() => {
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    inputRef.current?.focus();
+
+    return () => {
+      const previousFocus = previousFocusRef.current;
+      previousFocusRef.current = null;
+
+      if (previousFocus?.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, []);
+
+  // ---------------------------------------------------------------------------
+  // Scroll lock
+  // ---------------------------------------------------------------------------
+
+  useEffect(() => {
+    const body = document.body;
+
+    const previousOverflow = body.style.overflow;
+    const previousPaddingRight = body.style.paddingRight;
+
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+
+    const currentPaddingRight = Number.parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+
+    body.style.overflow = "hidden";
+
+    if (scrollbarWidth > 0) {
+      body.style.paddingRight = `${currentPaddingRight + scrollbarWidth}px`;
+    }
+
+    return () => {
+      body.style.overflow = previousOverflow;
+      body.style.paddingRight = previousPaddingRight;
+    };
+  }, []);
+
+  // ---------------------------------------------------------------------------
+  // Search results
+  // ---------------------------------------------------------------------------
 
   const visible = useMemo(
     () => items.filter((item) => matches(item, query.trim())),
     [items, query],
   );
+
   const groups = useMemo(() => {
     const byGroup = new Map<string, CommandPaletteItem[]>();
-    for (const item of visible) byGroup.set(item.group, [...(byGroup.get(item.group) ?? []), item]);
+
+    for (const item of visible) {
+      const groupItems = byGroup.get(item.group);
+
+      if (groupItems) {
+        groupItems.push(item);
+      } else {
+        byGroup.set(item.group, [item]);
+      }
+    }
+
     return [...byGroup.entries()];
   }, [visible]);
+
   const active = Math.min(highlight, Math.max(visible.length - 1, 0));
 
+  // Keep the active index valid when the items change.
   useEffect(() => {
-    inputRef.current?.focus();
-    // Compensate for the scrollbar's own width disappearing when overflow is hidden
-    // below - without this, a page with a visible vertical scrollbar visibly shifts
-    // its content right by that width for as long as the palette is open.
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-    const previousOverflow = document.body.style.overflow;
-    const previousPaddingRight = document.body.style.paddingRight;
-    document.body.style.overflow = "hidden";
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.body.style.paddingRight = previousPaddingRight;
-    };
-  }, []);
+    setHighlight((current) => Math.min(current, Math.max(visible.length - 1, 0)));
+  }, [visible.length]);
+
+  // ---------------------------------------------------------------------------
+  // Actions
+  // ---------------------------------------------------------------------------
 
   const choose = (item: CommandPaletteItem | undefined) => {
     if (!item) return;
+
     onSelect(item);
     onClose();
   };
 
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setHighlight((active + 1) % Math.max(visible.length, 1));
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setHighlight((active - 1 + visible.length) % Math.max(visible.length, 1));
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      choose(visible[active]);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    switch (event.key) {
+      case "Escape":
+        event.preventDefault();
+        onClose();
+        break;
+
+      case "ArrowDown":
+        event.preventDefault();
+
+        setHighlight((current) => (current + 1) % Math.max(visible.length, 1));
+        break;
+
+      case "ArrowUp":
+        event.preventDefault();
+
+        setHighlight(
+          (current) => (current - 1 + Math.max(visible.length, 1)) % Math.max(visible.length, 1),
+        );
+        break;
+
+      case "Enter":
+        event.preventDefault();
+        choose(visible[active]);
+        break;
+
+      default:
+        break;
     }
   };
 
-  let position = -1;
+  // ---------------------------------------------------------------------------
+  // Render data
+  // ---------------------------------------------------------------------------
+
+  const groupedItems = useMemo(() => {
+    let index = 0;
+
+    return groups.map(([group, groupItems]) => ({
+      group,
+      items: groupItems.map((item) => ({
+        item,
+        index: index++,
+      })),
+    }));
+  }, [groups]);
+
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
 
   return (
     <div
       className="fixed inset-0 z-[300] flex items-start justify-center px-md pt-[12vh]"
-      onKeyDown={onKeyDown}
+      onKeyDown={handleKeyDown}
     >
       <div
         className="motion-drawer-backdrop absolute inset-0 bg-neutral-900/20"
-        aria-hidden
+        aria-hidden="true"
         onClick={onClose}
       />
+
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={labels.dialogLabel}
+        tabIndex={-1}
         className="motion-switcher-pop relative flex max-h-[min(32rem,70vh)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-neutral-200 bg-surface-card shadow-xl"
       >
         <PanelSearchField
@@ -166,12 +267,13 @@ function CommandPalettePanel({
           placeholder={labels.placeholder}
           aria-label={labels.searchLabel}
           role="combobox"
-          aria-expanded
+          aria-expanded={true}
           aria-controls={listId}
           aria-activedescendant={visible[active] ? `${listId}-${visible[active].id}` : undefined}
           shortcut={[labels.escapeHint]}
           className="border-neutral-200 px-4 py-3"
         />
+
         <div
           id={listId}
           role="listbox"
@@ -183,15 +285,15 @@ function CommandPalettePanel({
               {labels.emptyMessage}
             </Typography>
           ) : (
-            groups.map(([group, groupItems]) => (
+            groupedItems.map(({ group, items: groupItems }) => (
               <div key={group} role="group" aria-label={group} className="pb-1">
                 <Typography as="span" size="xs" tone="muted" className="block px-3 pb-1 pt-2">
                   {group}
                 </Typography>
-                {groupItems.map((item) => {
-                  position += 1;
-                  const index = position;
+
+                {groupItems.map(({ item, index }) => {
                   const selected = index === active;
+
                   return (
                     <div
                       key={item.id}
@@ -208,15 +310,17 @@ function CommandPalettePanel({
                       {item.icon ? (
                         <span
                           className="shrink-0 text-neutral-600 [&_svg]:size-3.5 [&_svg]:stroke-[1.75]"
-                          aria-hidden
+                          aria-hidden="true"
                         >
                           {item.icon}
                         </span>
                       ) : null}
+
                       <span className="flex min-w-0 flex-1 flex-col">
                         <Typography as="span" variant="small" weight="medium" truncate>
                           {item.label}
                         </Typography>
+
                         {item.caption ? (
                           <Typography as="span" size="xs" tone="muted" truncate>
                             {item.caption}
@@ -234,6 +338,10 @@ function CommandPalettePanel({
     </div>
   );
 }
+
+// -----------------------------------------------------------------------------
+// CommandPaletteTrigger
+// -----------------------------------------------------------------------------
 
 export interface CommandPaletteTriggerLabels {
   triggerLabel: string;
@@ -260,11 +368,6 @@ export function CommandPaletteTrigger({
     <button
       type="button"
       onClick={onOpen}
-      // Only collapsed (icon-only, no visible text) needs an aria-label override -
-      // expanded already shows the placeholder (and the shortcut hint) as real
-      // content, which axe's label-content-name-mismatch rule requires an aria-label
-      // to fully include; omitting it there lets the accessible name come from that
-      // visible content directly, so it can never drift out of sync with it.
       aria-label={collapsed ? labels.triggerLabel : undefined}
       title={collapsed ? labels.triggerLabel : undefined}
       className={cn(
@@ -281,13 +384,15 @@ export function CommandPaletteTrigger({
       <Search
         size={collapsed ? 15 : 14}
         className={cn("shrink-0 stroke-[1.5]", collapsed ? "text-neutral-400" : "text-neutral-500")}
-        aria-hidden
+        aria-hidden="true"
       />
+
       {collapsed ? null : (
         <>
           <Typography as="span" variant="small" tone="muted" truncate className="min-w-0 flex-1">
             {labels.placeholder}
           </Typography>
+
           {shortcut ? (
             <Typography as="span" size="xs" tone="muted" className="shrink-0">
               {shortcut}

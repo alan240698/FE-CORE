@@ -3,13 +3,20 @@ import type { HTMLAttributes, Ref } from "react";
 import { cn } from "../utils/cn";
 import { Typography } from "./typography";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01) - re-added after an
-// earlier pass deleted it for having 0 real consumer (rule-of-2, see
-// packages/shared/index.ts's own comment on that). First real consumer: ShellSidebar's
-// line between sections.
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
 
-export type DividerOrientation = "horizontal" | "vertical";
-export type DividerVariant = "solid" | "dashed" | "dotted";
+export const DIVIDER_ORIENTATIONS = ["horizontal", "vertical"] as const;
+
+export const DIVIDER_VARIANTS = ["solid", "dashed", "dotted"] as const;
+
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
+
+export type DividerOrientation = (typeof DIVIDER_ORIENTATIONS)[number];
+export type DividerVariant = (typeof DIVIDER_VARIANTS)[number];
 
 export interface DividerProps extends HTMLAttributes<HTMLHRElement> {
   orientation?: DividerOrientation;
@@ -18,35 +25,47 @@ export interface DividerProps extends HTMLAttributes<HTMLHRElement> {
   label?: string;
 }
 
-const dividerVariants: Record<DividerVariant, string> = {
+// -----------------------------------------------------------------------------
+// Styles
+// -----------------------------------------------------------------------------
+
+const dividerVariants = {
   solid: "border-solid",
   dashed: "border-dashed",
   dotted: "border-dotted",
-};
+} satisfies Record<DividerVariant, string>;
 
-// The labeled variant is a composite (hr + label + hr) with no single <hr> that can
-// honestly represent "the divider" - `ref`/`{...props}` (a caller's `data-testid`,
-// `onClick`, `id`, etc.) now always land on whichever element IS the real outermost
-// root (the wrapping <div> when labeled, the lone <hr> otherwise), rather than
-// silently reaching only one of the two line segments and never the label itself (a
-// real caller-visible gap found during a component-quality review, even though no
-// current consumer happened to pass a ref/extra prop to trigger it).
+// -----------------------------------------------------------------------------
+// Component
+// -----------------------------------------------------------------------------
+
 export const Divider = forwardRef<HTMLHRElement | HTMLDivElement, DividerProps>(
-  ({ orientation = "horizontal", variant = "solid", label, className, ...props }, ref) => {
-    if (label && orientation === "horizontal") {
+  ({ orientation = "horizontal", variant = "solid", label, className, role, ...props }, ref) => {
+    const hasLabel = Boolean(label && orientation === "horizontal");
+
+    if (hasLabel) {
       return (
         <div
           ref={ref as Ref<HTMLDivElement>}
           className={cn("flex items-center gap-md", className)}
-          role="separator"
+          role={role ?? "separator"}
           aria-label={label}
+          aria-orientation="horizontal"
           {...props}
         >
-          <hr className={cn("flex-1 border-neutral-200", dividerVariants[variant], "border-t")} />
+          <hr
+            aria-hidden="true"
+            className={cn("flex-1 border-neutral-200 border-t", dividerVariants[variant])}
+          />
+
           <Typography variant="small" tone="muted">
             {label}
           </Typography>
-          <hr className={cn("flex-1 border-neutral-200", dividerVariants[variant], "border-t")} />
+
+          <hr
+            aria-hidden="true"
+            className={cn("flex-1 border-neutral-200 border-t", dividerVariants[variant])}
+          />
         </div>
       );
     }
@@ -54,7 +73,7 @@ export const Divider = forwardRef<HTMLHRElement | HTMLDivElement, DividerProps>(
     return (
       <hr
         ref={ref as Ref<HTMLHRElement>}
-        role="separator"
+        role={role ?? "separator"}
         aria-orientation={orientation}
         className={cn(
           "border-neutral-200",

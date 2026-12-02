@@ -4,22 +4,18 @@ import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { DESKTOP_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { Badge } from "../atoms/badge";
 import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
+import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
 import { PanelSearchField } from "./panel-search-field";
-import { Typography } from "../atoms/typography";
-import { DESKTOP_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
-import { useFocusTrap } from "../../hooks/useFocusTrap";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01). Every visible
-// string is a required prop under `labels`, no English default
-// (.claude/rules/general.md #3). The catalog data itself (`areas`) is supplied by the
-// caller - archetype-frontend's own real catalog today is 1 area with 2 pages (Home,
-// IT Ticket), not the many-area example the template ships with; the component's full
-// 3-column/search/capability machinery is kept so adding a 3rd real page later needs
-// no further change here.
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
 
 export interface NewTabCapability {
   id: string;
@@ -32,17 +28,14 @@ export interface NewTabPage {
   label: string;
   description: string;
   icon?: LucideIcon;
-  /** Pages of an area that share a group are listed under its heading. */
-  group?: { id: string; label: string };
-  /** Other words the page is found by. */
+  group?: {
+    id: string;
+    label: string;
+  };
   keywords?: string[];
-  /** Everything that can be done on the page; each one is also a search result. */
   actions?: string[];
-  /** The main things the page is for; when there are none, the first actions stand for them. */
   capabilities?: NewTabCapability[];
-  /** False for a page that is only planned: it is shown with a Planned badge and cannot be opened. Defaults to true. */
   available?: boolean;
-  /** A short note next to the title, such as "New in this system". */
   note?: string;
 }
 
@@ -63,9 +56,6 @@ export interface NewTabDialogLabels {
   pagesAriaLabel: string;
   noMatchesMessage: (query: string) => string;
   noPagesInAreaMessage: string;
-  /** Shown instead of the whole 3-column/sheet layout when `areas` has nothing to
-   * list yet (e.g. catalog data still loading) - explicit feedback rather than a
-   * silently blank dialog. */
   noAreasMessage: string;
   pagesHeading: (count: number) => string;
   actionsHeading: (count: number) => string;
@@ -86,18 +76,22 @@ export interface NewTabDialogLabels {
 export interface NewTabDialogProps {
   areas: NewTabArea[];
   labels: NewTabDialogLabels;
-  /** The page chosen first, usually the one open in the current tab; its area is the one shown. */
   initialPageId?: string;
   onOpen: (pageId: string) => void;
   onClose: () => void;
-  /** Lists pages that are only planned, with their badge. */
   showPlanned?: boolean;
 }
 
-/** How many capabilities the preview shows before it says how many more there are. */
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
 const CAPABILITIES_SHOWN = 4;
-/** The most action results shown, so a broad query cannot flood the panel with loosely matching commands. */
 const ACTIONS_SHOWN = 12;
+
+// -----------------------------------------------------------------------------
+// Internal types
+// -----------------------------------------------------------------------------
 
 interface PageResult {
   page: NewTabPage;
@@ -112,60 +106,183 @@ interface ActionResult {
   tier: 0 | 1 | 2;
 }
 
+interface Section {
+  group?: NewTabPage["group"];
+  pages: NewTabPage[];
+}
+
+type SheetLayer =
+  { kind: "areas" } | { kind: "pages"; areaId: string } | { kind: "page"; pageId: string };
+
+interface NewTabSheetProps {
+  areas: NewTabArea[];
+  labels: NewTabDialogLabels;
+  isListed: (page: NewTabPage) => boolean;
+  findPage: (pageId: string) => { page: NewTabPage; area: NewTabArea } | undefined;
+  query: string;
+  onQuery: (query: string) => void;
+  pageResults: PageResult[];
+  actionResults: ActionResult[];
+  onOpen: (pageId: string) => void;
+  onClose: () => void;
+}
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
 const isAvailable = (page: NewTabPage) => page.available !== false;
 
-/** Ranks a page against a query by where the match lands: exact title, partial title, keyword, then description. */
+const pageKey = (pageId: string) => `page:${pageId}`;
+
+const actionKey = (pageId: string, actionName: string) => `action:${pageId}:${actionName}`;
+
+const pageIdOfKey = (key: string) => {
+  if (key.startsWith("page:")) {
+    return key.slice("page:".length);
+  }
+
+  if (key.startsWith("action:")) {
+    const actionSeparator = key.indexOf(":", "action:".length);
+
+    return actionSeparator === -1
+      ? key.slice("action:".length)
+      : key.slice("action:".length, actionSeparator);
+  }
+
+  return "";
+};
+
+/** Ranks a page by title, keywords and description. */
 function rankPage(page: NewTabPage, query: string, words: string[]): PageResult["tier"] | null {
   const title = page.label.toLowerCase();
   const keywordText = (page.keywords ?? []).join(" ").toLowerCase();
   const descText = page.description.toLowerCase();
-  if (!words.every((word) => `${title} ${keywordText} ${descText}`.includes(word))) return null;
+
+  const searchableText = `${title} ${keywordText} ${descText}`;
+
+  if (!words.every((word) => searchableText.includes(word))) {
+    return null;
+  }
+
   if (title === query) return 0;
   if (title.includes(query)) return 1;
   if (words.every((word) => keywordText.includes(word))) return 2;
+
   return 3;
 }
 
-/** Ranks a single action name against a query, independent of the page it belongs to. */
+/** Ranks an action independently from its owning page. */
 function rankAction(
   actionName: string,
   query: string,
   words: string[],
 ): ActionResult["tier"] | null {
   const text = actionName.toLowerCase();
-  if (!words.every((word) => text.includes(word))) return null;
+
+  if (!words.every((word) => text.includes(word))) {
+    return null;
+  }
+
   if (text === query) return 0;
   if (text.includes(query)) return 1;
+
   return 2;
 }
 
+/** Searches pages and actions across all listed areas. */
 function searchPages(areas: NewTabArea[], query: string, isListed: (page: NewTabPage) => boolean) {
   const normalized = query.trim().toLowerCase();
   const words = normalized.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return { pages: [] as PageResult[], actions: [] as ActionResult[] };
+
+  if (words.length === 0) {
+    return {
+      pages: [] as PageResult[],
+      actions: [] as ActionResult[],
+    };
+  }
 
   const pages: PageResult[] = [];
   const actions: ActionResult[] = [];
+
   for (const area of areas) {
     for (const page of area.pages) {
       if (!isListed(page)) continue;
+
       const pageTier = rankPage(page, normalized, words);
-      if (pageTier !== null) pages.push({ page, area, tier: pageTier });
+
+      if (pageTier !== null) {
+        pages.push({
+          page,
+          area,
+          tier: pageTier,
+        });
+      }
+
       for (const actionName of page.actions ?? []) {
         const actionTier = rankAction(actionName, normalized, words);
-        if (actionTier !== null) actions.push({ page, area, actionName, tier: actionTier });
+
+        if (actionTier !== null) {
+          actions.push({
+            page,
+            area,
+            actionName,
+            tier: actionTier,
+          });
+        }
       }
     }
   }
+
   pages.sort((a, b) => a.tier - b.tier || a.page.label.localeCompare(b.page.label));
+
   actions.sort((a, b) => a.tier - b.tier || a.actionName.localeCompare(b.actionName));
-  return { pages, actions: actions.slice(0, ACTIONS_SHOWN) };
+
+  return {
+    pages,
+    actions: actions.slice(0, ACTIONS_SHOWN),
+  };
 }
 
-/** The label with the part matching `query` picked out; plain text when there is nothing to highlight. */
+/** Groups pages while preserving their original order. */
+function groupPages(pages: NewTabPage[]): Section[] {
+  const sections: Section[] = [];
+  const byGroupId = new Map<string, Section>();
+
+  for (const page of pages) {
+    const existing = page.group ? byGroupId.get(page.group.id) : undefined;
+
+    if (existing) {
+      existing.pages.push(page);
+      continue;
+    }
+
+    const section: Section = {
+      group: page.group,
+      pages: [page],
+    };
+
+    sections.push(section);
+
+    if (page.group) {
+      byGroupId.set(page.group.id, section);
+    }
+  }
+
+  return sections;
+}
+
+// -----------------------------------------------------------------------------
+// Shared internal components
+// -----------------------------------------------------------------------------
+
 function Highlighted({ text, query }: { text: string; query: string }) {
   const index = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
-  if (index === -1) return <>{text}</>;
+
+  if (index === -1) {
+    return <>{text}</>;
+  }
+
   return (
     <>
       {text.slice(0, index)}
@@ -182,15 +299,15 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   );
 }
 
-/** Where a result sits in the system, shown as a trail of one to three segments. */
 function Crumbs({ segments }: { segments: string[] }) {
   return (
     <Box className="flex min-w-0 items-center gap-1">
-      {segments.map((segment, i) => (
-        <Box key={segment} className="flex min-w-0 items-center gap-1">
-          {i > 0 ? (
+      {segments.map((segment, index) => (
+        <Box key={`${index}-${segment}`} className="flex min-w-0 items-center gap-1">
+          {index > 0 ? (
             <ChevronRight size={12} aria-hidden className="shrink-0 text-neutral-400" />
           ) : null}
+
           <Typography size="xs" tone="muted" truncate>
             {segment}
           </Typography>
@@ -200,34 +317,6 @@ function Crumbs({ segments }: { segments: string[] }) {
   );
 }
 
-function groupPages(pages: NewTabPage[]): Section[] {
-  const sections: Section[] = [];
-  const byGroupId = new Map<string, Section>();
-  for (const page of pages) {
-    const existing = page.group ? byGroupId.get(page.group.id) : undefined;
-    if (existing) {
-      existing.pages.push(page);
-      continue;
-    }
-    const section: Section = { group: page.group, pages: [page] };
-    sections.push(section);
-    if (page.group) byGroupId.set(page.group.id, section);
-  }
-  return sections;
-}
-
-interface Section {
-  group?: NewTabPage["group"];
-  pages: NewTabPage[];
-}
-
-const pageKey = (pageId: string) => `page:${pageId}`;
-const actionKey = (pageId: string, actionName: string) => `action:${pageId}:${actionName}`;
-const pageIdOfKey = (key: string) => key.split(":")[1] ?? "";
-
-/** The one "Planned" pill, shared by every place a planned page shows one (the title
- * row, a sheet row, a desktop list row) - a single stable component instead of 4
- * copies of the same markup. */
 function PlannedBadge({ label }: { label: string }) {
   return (
     <Badge variant="soft" tone="neutral" size="sm" className="shrink-0">
@@ -236,7 +325,6 @@ function PlannedBadge({ label }: { label: string }) {
   );
 }
 
-/** The title row of a page: its icon, name, and the Planned badge or its note. */
 function PageTitle({
   page,
   labels,
@@ -247,6 +335,7 @@ function PageTitle({
   as?: "h2" | "h3";
 }) {
   const Icon = page.icon ?? FileText;
+
   return (
     <Box className="flex min-w-0 items-start gap-3">
       <Box
@@ -256,11 +345,14 @@ function PageTitle({
       >
         <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-neutral-500" />
       </Box>
+
       <Box className="flex min-w-0 flex-wrap items-center gap-2">
         <Typography as={as} size="md" weight="semibold" truncate>
           {page.label}
         </Typography>
+
         {!isAvailable(page) ? <PlannedBadge label={labels.plannedBadgeLabel} /> : null}
+
         {page.note ? (
           <Typography
             as="span"
@@ -276,15 +368,17 @@ function PageTitle({
   );
 }
 
-/** What a page is for and what can be done on it: the description, its main capabilities and the full action list. */
 function PageDetails({ page, labels }: { page: NewTabPage; labels: NewTabDialogLabels }) {
   const available = isAvailable(page);
   const [expanded, setExpanded] = useState(false);
+
   const actions = page.actions ?? [];
   const capabilities = page.capabilities ?? [];
 
   const shownCapabilities = capabilities.slice(0, CAPABILITIES_SHOWN);
+
   const moreCapabilities = capabilities.length - shownCapabilities.length;
+
   const sampleActions = capabilities.length > 0 ? [] : actions.slice(0, CAPABILITIES_SHOWN);
 
   return (
@@ -296,18 +390,21 @@ function PageDetails({ page, labels }: { page: NewTabPage; labels: NewTabDialogL
           <Typography as="h3" size="xs" tone="muted" className="mb-2">
             {labels.keyCapabilitiesHeading}
           </Typography>
+
           <Box as="ul" className="flex flex-col gap-2.5">
             {shownCapabilities.map((capability) => (
               <Box as="li" key={capability.id} className="flex flex-col">
                 <Typography as="span" size="sm" weight="medium">
                   {capability.label}
                 </Typography>
+
                 <Typography as="span" size="xs" tone="muted">
                   {capability.description}
                 </Typography>
               </Box>
             ))}
           </Box>
+
           {moreCapabilities > 0 ? (
             <Typography size="xs" tone="muted" className="mt-2">
               {labels.moreCapabilitiesLabel(moreCapabilities)}
@@ -323,6 +420,7 @@ function PageDetails({ page, labels }: { page: NewTabPage; labels: NewTabDialogL
           <Typography as="h3" size="xs" tone="muted" className="mb-2">
             {available ? labels.keyCapabilitiesHeading : labels.plannedCapabilitiesHeading}
           </Typography>
+
           <Box as="ul" className="flex flex-col gap-1">
             {sampleActions.map((name) => (
               <Typography as="li" key={name} size="sm">
@@ -340,10 +438,11 @@ function PageDetails({ page, labels }: { page: NewTabPage; labels: NewTabDialogL
             size="sm"
             className="h-auto px-0 font-normal text-primary hover:bg-transparent hover:underline"
             aria-expanded={expanded}
-            onClick={() => setExpanded((v) => !v)}
+            onClick={() => setExpanded((value) => !value)}
           >
             {expanded ? labels.hideActionsLabel : labels.viewAllActionsLabel(actions.length)}
           </Button>
+
           {expanded ? (
             <Box as="ul" className="mt-2 flex flex-col gap-1 border-t border-neutral-100 pt-3">
               {actions.map((name) => (
@@ -359,7 +458,24 @@ function PageDetails({ page, labels }: { page: NewTabPage; labels: NewTabDialogL
   );
 }
 
-/** The right column of the desktop dialog: where the page sits, its title with the button that opens it, then its details. */
+function SheetHeading({ children }: { children: string }) {
+  return (
+    <Typography
+      as="h3"
+      size="xs"
+      weight="semibold"
+      tone="muted"
+      className="px-3 pb-1 pt-4 first:pt-1"
+    >
+      {children}
+    </Typography>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Desktop preview
+// -----------------------------------------------------------------------------
+
 function Preview({
   page,
   area,
@@ -372,14 +488,17 @@ function Preview({
   onOpen: () => void;
 }) {
   const available = isAvailable(page);
+
   return (
     <Box className="flex min-h-0 min-w-0 flex-1 flex-col">
       <Box className="shrink-0 border-b border-neutral-200 px-5 py-4">
         <Box className="mb-2">
           <Crumbs segments={page.group ? [area.label, page.group.label] : [area.label]} />
         </Box>
+
         <Box className="flex items-start justify-between gap-4">
           <PageTitle page={page} labels={labels} />
+
           <Button variant="primary" disabled={!available} className="shrink-0" onClick={onOpen}>
             {available ? labels.openInNewTabLabel : labels.plannedLabel}
           </Button>
@@ -393,7 +512,10 @@ function Preview({
   );
 }
 
-/** One row of the phone sheet that leads one layer deeper: an icon, a title, a muted second line and a chevron. */
+// -----------------------------------------------------------------------------
+// Mobile sheet components
+// -----------------------------------------------------------------------------
+
 function SheetRow({
   icon: Icon,
   label,
@@ -424,23 +546,24 @@ function SheetRow({
       >
         <Icon size={18} strokeWidth={1.75} className="text-neutral-500" />
       </Box>
+
       <Box as="span" className="flex min-w-0 flex-1 flex-col">
         <Typography as="span" size="sm" weight="medium" tone="inherit" truncate>
           <Highlighted text={label} query={query} />
         </Typography>
+
         <Typography as="span" size="xs" tone="muted" truncate>
           {trail}
         </Typography>
       </Box>
+
       {planned ? <PlannedBadge label={plannedLabel} /> : null}
+
       <ChevronRight size={16} aria-hidden className="shrink-0 text-neutral-400" />
     </Button>
   );
 }
 
-/** The root layer's content: the search results while typing, the list of areas
- * otherwise. Early-return per state instead of a nested ternary
- * (.claude/rules/components-and-hooks.md #2). */
 function SheetAreasResults({
   searching,
   trimmedQuery,
@@ -466,16 +589,18 @@ function SheetAreasResults({
     return (
       <>
         <SheetHeading>{labels.businessAreasHeading}</SheetHeading>
-        {areas.map((item) => {
-          const count = item.pages.filter(isListed).length;
+
+        {areas.map((area) => {
+          const count = area.pages.filter(isListed).length;
+
           return (
             <SheetRow
-              key={item.id}
-              icon={item.icon}
-              label={item.label}
-              trail={item.description ?? labels.pagesHeading(count)}
+              key={area.id}
+              icon={area.icon}
+              label={area.label}
+              trail={area.description ?? labels.pagesHeading(count)}
               plannedLabel={labels.plannedBadgeLabel}
-              onSelect={() => onPushArea(item.id)}
+              onSelect={() => onPushArea(area.id)}
             />
           );
         })}
@@ -496,28 +621,32 @@ function SheetAreasResults({
       {pageResults.length > 0 ? (
         <SheetHeading>{labels.pagesHeading(pageResults.length)}</SheetHeading>
       ) : null}
-      {pageResults.map(({ page, area: owner }) => (
+
+      {pageResults.map(({ page, area }) => (
         <SheetRow
           key={page.id}
           icon={page.icon ?? FileText}
           label={page.label}
-          trail={page.group ? `${owner.label} › ${page.group.label}` : owner.label}
+          trail={page.group ? `${area.label} › ${page.group.label}` : area.label}
           query={trimmedQuery}
           planned={!isAvailable(page)}
           plannedLabel={labels.plannedBadgeLabel}
           onSelect={() => onPushPage(page.id)}
         />
       ))}
+
       {actionResults.length > 0 ? (
         <SheetHeading>{labels.actionsHeading(actionResults.length)}</SheetHeading>
       ) : null}
-      {actionResults.map(({ page, area: owner, actionName }) => (
+
+      {actionResults.map(({ page, area, actionName }) => (
         <SheetRow
           key={actionKey(page.id, actionName)}
           icon={page.icon ?? FileText}
           label={actionName}
-          trail={`${owner.label} › ${page.label}`}
+          trail={`${area.label} › ${page.label}`}
           query={trimmedQuery}
+          planned={!isAvailable(page)}
           plannedLabel={labels.plannedBadgeLabel}
           onSelect={() => onPushPage(page.id)}
         />
@@ -526,42 +655,10 @@ function SheetAreasResults({
   );
 }
 
-function SheetHeading({ children }: { children: string }) {
-  return (
-    <Typography
-      as="h3"
-      size="xs"
-      weight="semibold"
-      tone="muted"
-      className="px-3 pb-1 pt-4 first:pt-1"
-    >
-      {children}
-    </Typography>
-  );
-}
+// -----------------------------------------------------------------------------
+// Mobile sheet
+// -----------------------------------------------------------------------------
 
-/** Where the sheet is: the list of areas, the pages of one area, or one page. */
-type SheetLayer =
-  { kind: "areas" } | { kind: "pages"; areaId: string } | { kind: "page"; pageId: string };
-
-interface NewTabSheetProps {
-  areas: NewTabArea[];
-  labels: NewTabDialogLabels;
-  isListed: (page: NewTabPage) => boolean;
-  findPage: (pageId: string) => { page: NewTabPage; area: NewTabArea } | undefined;
-  query: string;
-  onQuery: (query: string) => void;
-  pageResults: PageResult[];
-  actionResults: ActionResult[];
-  onOpen: (pageId: string) => void;
-  onClose: () => void;
-}
-
-/**
- * The "+" dialog on a phone: a bottom sheet that goes one layer deeper at a time, as a
- * phone app does. The first layer lists the areas (or the search results), the second
- * the pages of the chosen area, the third one page with the button that opens it.
- */
 function NewTabSheet({
   areas,
   labels,
@@ -575,29 +672,48 @@ function NewTabSheet({
   onClose,
 }: NewTabSheetProps) {
   const [stack, setStack] = useState<SheetLayer[]>([{ kind: "areas" }]);
-  const layer = stack[stack.length - 1] ?? { kind: "areas" as const };
-  const push = (next: SheetLayer) => setStack((current) => [...current, next]);
-  const back = () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current));
+
+  const layer = stack[stack.length - 1] ?? {
+    kind: "areas" as const,
+  };
+
+  const push = (next: SheetLayer) => {
+    setStack((current) => [...current, next]);
+  };
+
+  const back = () => {
+    setStack((current) => (current.length > 1 ? current.slice(0, -1) : current));
+  };
+
   const trimmedQuery = query.trim();
   const searching = trimmedQuery.length > 0;
+
   const dialogRef = useRef<HTMLDivElement>(null);
+
   useFocusTrap(dialogRef, true);
 
   const area = layer.kind === "pages" ? areas.find((item) => item.id === layer.areaId) : undefined;
+
   const entry = layer.kind === "page" ? findPage(layer.pageId) : undefined;
-  // A clean lookup keyed by the layer's own discriminant, instead of an if/else-if
-  // chain re-testing `layer.kind` (.claude/rules/components-and-hooks.md #11).
+
   const titleByLayer: Record<SheetLayer["kind"], string> = {
     areas: labels.openAPageTitle,
     pages: area?.label ?? "",
     page: entry?.page.label ?? "",
   };
+
   const title = titleByLayer[layer.kind];
 
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Escape") return;
-    if (stack.length > 1) back();
-    else onClose();
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+
+    event.stopPropagation();
+
+    if (stack.length > 1) {
+      back();
+    } else {
+      onClose();
+    }
   };
 
   return (
@@ -607,6 +723,7 @@ function NewTabSheet({
         aria-hidden
         onClick={onClose}
       />
+
       <Box
         ref={dialogRef}
         role="dialog"
@@ -615,6 +732,7 @@ function NewTabSheet({
         className="motion-sheet-up relative flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-neutral-200 bg-surface-card pb-[env(safe-area-inset-bottom)] shadow-xl"
       >
         <Box aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-neutral-300" />
+
         <Box className="flex h-12 shrink-0 items-center gap-1 px-2">
           {stack.length > 1 ? (
             <Button
@@ -628,9 +746,11 @@ function NewTabSheet({
           ) : (
             <Box aria-hidden className="w-2 shrink-0" />
           )}
+
           <Typography as="h2" size="md" weight="semibold" truncate className="min-w-0 flex-1">
             {title}
           </Typography>
+
           <Button
             variant="ghost"
             iconOnly
@@ -651,9 +771,10 @@ function NewTabSheet({
                 aria-label={labels.searchAriaLabel}
                 placeholder={labels.searchPlaceholder}
                 value={query}
-                onChange={(e) => onQuery(e.target.value)}
+                onChange={(event) => onQuery(event.target.value)}
                 className="px-4 py-3"
               />
+
               <Box className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 pt-2">
                 <SheetAreasResults
                   searching={searching}
@@ -672,22 +793,34 @@ function NewTabSheet({
 
           {layer.kind === "pages" && area ? (
             <Box className="min-h-0 flex-1 overflow-y-auto border-t border-neutral-100 px-2 pb-4 pt-2">
-              {groupPages(area.pages.filter(isListed)).map((section, i) => (
-                <Box key={section.group?.id ?? `ungrouped-${i}`} className="flex flex-col">
-                  {section.group ? <SheetHeading>{section.group.label}</SheetHeading> : null}
-                  {section.pages.map((page) => (
-                    <SheetRow
-                      key={page.id}
-                      icon={page.icon ?? FileText}
-                      label={page.label}
-                      trail={page.description}
-                      planned={!isAvailable(page)}
-                      plannedLabel={labels.plannedBadgeLabel}
-                      onSelect={() => push({ kind: "page", pageId: page.id })}
-                    />
-                  ))}
-                </Box>
-              ))}
+              {area.pages.filter(isListed).length === 0 ? (
+                <Typography size="sm" tone="muted" className="px-3 py-8 text-center">
+                  {labels.noPagesInAreaMessage}
+                </Typography>
+              ) : (
+                groupPages(area.pages.filter(isListed)).map((section, index) => (
+                  <Box key={section.group?.id ?? `ungrouped-${index}`} className="flex flex-col">
+                    {section.group ? <SheetHeading>{section.group.label}</SheetHeading> : null}
+
+                    {section.pages.map((page) => (
+                      <SheetRow
+                        key={page.id}
+                        icon={page.icon ?? FileText}
+                        label={page.label}
+                        trail={page.description}
+                        planned={!isAvailable(page)}
+                        plannedLabel={labels.plannedBadgeLabel}
+                        onSelect={() =>
+                          push({
+                            kind: "page",
+                            pageId: page.id,
+                          })
+                        }
+                      />
+                    ))}
+                  </Box>
+                ))
+              )}
             </Box>
           ) : null}
 
@@ -703,11 +836,14 @@ function NewTabSheet({
                     }
                   />
                 </Box>
+
                 <Box className="mb-4">
                   <PageTitle page={entry.page} labels={labels} as="h3" />
                 </Box>
+
                 <PageDetails page={entry.page} labels={labels} />
               </Box>
+
               <Box className="shrink-0 border-t border-neutral-200 px-4 py-3">
                 <Button
                   variant="primary"
@@ -726,10 +862,10 @@ function NewTabSheet({
   );
 }
 
-/** The desktop middle column's content: the search results while typing, the chosen
- * area's pages (grouped, collapsible) otherwise. Early-return per state instead of a
- * nested ternary (.claude/rules/components-and-hooks.md #2) - the phone equivalent of
- * this is `SheetAreasResults` above, same reasoning. */
+// -----------------------------------------------------------------------------
+// Desktop pages column
+// -----------------------------------------------------------------------------
+
 function DesktopPagesColumn({
   searching,
   trimmedQuery,
@@ -765,6 +901,7 @@ function DesktopPagesColumn({
         </Typography>
       );
     }
+
     return (
       <>
         {pageResults.length > 0 ? (
@@ -772,44 +909,56 @@ function DesktopPagesColumn({
             <Typography as="h3" size="xs" weight="medium" tone="muted" className="px-2 py-1">
               {labels.pagesHeading(pageResults.length)}
             </Typography>
-            {pageResults.map(({ page, area }) => (
-              <Button
-                key={page.id}
-                variant="ghost"
-                aria-current={pageKey(page.id) === chosenKey}
-                className="h-auto flex-col items-stretch gap-0.5 px-2 py-1.5 text-left font-normal no-underline"
-                onClick={() => onSelectKey(pageKey(page.id))}
-                onDoubleClick={() => onOpenPage(page.id)}
-              >
-                <Box className="flex items-center justify-between gap-2">
-                  <Typography
-                    as="span"
-                    size="sm"
-                    tone="inherit"
-                    weight={pageKey(page.id) === chosenKey ? "medium" : "normal"}
-                    truncate
-                  >
-                    <Highlighted text={page.label} query={trimmedQuery} />
-                  </Typography>
-                  {isAvailable(page) ? null : <PlannedBadge label={labels.plannedBadgeLabel} />}
-                </Box>
-                <Crumbs segments={page.group ? [area.label, page.group.label] : [area.label]} />
-              </Button>
-            ))}
+
+            {pageResults.map(({ page, area }) => {
+              const key = pageKey(page.id);
+              const selected = key === chosenKey;
+
+              return (
+                <Button
+                  key={page.id}
+                  variant="ghost"
+                  aria-current={selected ? "page" : undefined}
+                  className="h-auto flex-col items-stretch gap-0.5 px-2 py-1.5 text-left font-normal no-underline"
+                  onClick={() => onSelectKey(key)}
+                  onDoubleClick={() => onOpenPage(page.id)}
+                >
+                  <Box className="flex items-center justify-between gap-2">
+                    <Typography
+                      as="span"
+                      size="sm"
+                      tone="inherit"
+                      weight={selected ? "medium" : "normal"}
+                      truncate
+                    >
+                      <Highlighted text={page.label} query={trimmedQuery} />
+                    </Typography>
+
+                    {!isAvailable(page) ? <PlannedBadge label={labels.plannedBadgeLabel} /> : null}
+                  </Box>
+
+                  <Crumbs segments={page.group ? [area.label, page.group.label] : [area.label]} />
+                </Button>
+              );
+            })}
           </Box>
         ) : null}
+
         {actionResults.length > 0 ? (
           <Box className={cn("flex flex-col gap-0.5", pageResults.length > 0 && "mt-3")}>
             <Typography as="h3" size="xs" weight="medium" tone="muted" className="px-2 py-1">
               {labels.actionsHeading(actionResults.length)}
             </Typography>
+
             {actionResults.map(({ page, area, actionName }) => {
               const key = actionKey(page.id, actionName);
+              const selected = key === chosenKey;
+
               return (
                 <Button
                   key={key}
                   variant="ghost"
-                  aria-current={key === chosenKey}
+                  aria-current={selected ? "page" : undefined}
                   className="h-auto flex-col items-stretch gap-0.5 px-2 py-1.5 text-left font-normal no-underline"
                   onClick={() => onSelectKey(key)}
                   onDoubleClick={() => onOpenPage(page.id)}
@@ -818,11 +967,12 @@ function DesktopPagesColumn({
                     as="span"
                     size="sm"
                     tone="inherit"
-                    weight={key === chosenKey ? "medium" : "normal"}
+                    weight={selected ? "medium" : "normal"}
                     truncate
                   >
                     <Highlighted text={actionName} query={trimmedQuery} />
                   </Typography>
+
                   <Crumbs
                     segments={
                       page.group
@@ -849,11 +999,12 @@ function DesktopPagesColumn({
 
   return (
     <>
-      {sections.map((section, i) => {
+      {sections.map((section, index) => {
         const collapsed = isCollapsed(section);
         const group = section.group;
+
         return (
-          <Box key={group?.id ?? `ungrouped-${i}`} className="flex flex-col">
+          <Box key={group?.id ?? `ungrouped-${index}`} className="flex flex-col">
             {group ? (
               <Button
                 variant="ghost"
@@ -866,26 +1017,30 @@ function DesktopPagesColumn({
                   aria-hidden
                   className={cn("shrink-0 transition-transform", !collapsed && "rotate-90")}
                 />
+
                 <Typography as="span" size="sm" weight="semibold" tone="inherit">
                   {group.label}
                 </Typography>
               </Button>
             ) : null}
+
             {collapsed
               ? null
               : section.pages.map((page) => {
-                  const selected = pageKey(page.id) === chosenKey;
+                  const key = pageKey(page.id);
+                  const selected = key === chosenKey;
+
                   return (
                     <Button
                       key={page.id}
                       variant="ghost"
-                      aria-current={selected}
+                      aria-current={selected ? "page" : undefined}
                       title={page.description}
                       className={cn(
                         "h-8 justify-between gap-2 pr-2 pl-5 no-underline",
                         selected && "bg-neutral-100",
                       )}
-                      onClick={() => onSelectKey(pageKey(page.id))}
+                      onClick={() => onSelectKey(key)}
                       onDoubleClick={() => onOpenPage(page.id)}
                     >
                       <Typography
@@ -897,7 +1052,10 @@ function DesktopPagesColumn({
                       >
                         {page.label}
                       </Typography>
-                      {isAvailable(page) ? null : <PlannedBadge label={labels.plannedBadgeLabel} />}
+
+                      {!isAvailable(page) ? (
+                        <PlannedBadge label={labels.plannedBadgeLabel} />
+                      ) : null}
                     </Button>
                   );
                 })}
@@ -908,12 +1066,10 @@ function DesktopPagesColumn({
   );
 }
 
-/**
- * The "+" dialog, in three columns: the areas on the left, the chosen area's pages in
- * the middle grouped by what they are for, and an overview of the chosen page on the
- * right with the button that opens it in a new tab. Typing splits the results into
- * matching pages and matching actions. Arrow keys move, Enter opens, Escape closes.
- */
+// -----------------------------------------------------------------------------
+// Main component
+// -----------------------------------------------------------------------------
+
 export function NewTabDialog({
   areas,
   labels,
@@ -922,57 +1078,70 @@ export function NewTabDialog({
   onClose,
   showPlanned = false,
 }: NewTabDialogProps) {
-  // Stable across renders (not just on `showPlanned` change) so `searchPages` below
-  // can be memoized on it - an inline arrow function here would be a brand new
-  // reference every render, defeating that memo entirely.
   const isListed = useCallback(
     (page: NewTabPage) => showPlanned || isAvailable(page),
     [showPlanned],
   );
+
   const listedAreas = useMemo(
     () => areas.filter((area) => area.pages.some(isListed)),
     [areas, isListed],
   );
-  const findPage = (pageId: string) => {
-    for (const area of areas) {
-      const page = area.pages.find((item) => item.id === pageId);
-      if (page) return { page, area };
-    }
-    return undefined;
-  };
+
+  const findPage = useCallback(
+    (pageId: string) => {
+      for (const area of areas) {
+        const page = area.pages.find((item) => item.id === pageId);
+
+        if (page) {
+          return { page, area };
+        }
+      }
+
+      return undefined;
+    },
+    [areas],
+  );
 
   const [areaId, setAreaId] = useState(
     () => (initialPageId ? findPage(initialPageId)?.area.id : undefined) ?? listedAreas[0]?.id,
   );
+
   const [selectedKey, setSelectedKey] = useState(() => pageKey(initialPageId ?? ""));
+
   const [query, setQuery] = useState("");
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+
   const input = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+
   const desktop = useMediaQuery(DESKTOP_QUERY);
-  useFocusTrap(dialogRef, desktop);
+
+  useFocusTrap(dialogRef, desktop || listedAreas.length === 0);
 
   useEffect(() => {
-    if (desktop) input.current?.focus();
+    if (desktop) {
+      input.current?.focus();
+    }
   }, [desktop]);
 
   const current = listedAreas.find((area) => area.id === areaId) ?? listedAreas[0];
+
   const trimmedQuery = query.trim();
   const searching = trimmedQuery.length > 0;
-  // Was an unmemoized call in the render body - re-ranked/sorted every area/page/
-  // action on every render (every arrow-key press while browsing, every group
-  // toggle), not just on a real query change. Harmless at today's 2-page catalog, but
-  // this is exactly the place this file's own top comment says a 3rd+ page needs "no
-  // further change" to keep working efficiently.
+
   const { pages: pageResults, actions: actionResults } = useMemo(
     () => searchPages(listedAreas, query, isListed),
     [listedAreas, query, isListed],
   );
 
   const browsedPages = current ? current.pages.filter(isListed) : [];
+
   const sections = groupPages(browsedPages);
+
   const chosenGroupId = browsedPages.find((page) => page.id === pageIdOfKey(selectedKey))?.group
     ?.id;
+
   const isCollapsed = (section: Section) =>
     Boolean(
       section.group && collapsedGroups.has(section.group.id) && section.group.id !== chosenGroupId,
@@ -980,60 +1149,100 @@ export function NewTabDialog({
 
   const selectableKeys = searching
     ? [
-        ...pageResults.map((r) => pageKey(r.page.id)),
-        ...actionResults.map((r) => actionKey(r.page.id, r.actionName)),
+        ...pageResults.map((result) => pageKey(result.page.id)),
+        ...actionResults.map((result) => actionKey(result.page.id, result.actionName)),
       ]
     : sections.flatMap((section) =>
         isCollapsed(section) ? [] : section.pages.map((page) => pageKey(page.id)),
       );
+
   const chosenKey = selectableKeys.includes(selectedKey) ? selectedKey : selectableKeys[0];
+
   const chosen = chosenKey ? findPage(pageIdOfKey(chosenKey)) : undefined;
 
   const openPage = (pageId: string) => {
     const entry = findPage(pageId);
-    if (entry && isAvailable(entry.page)) onOpen(pageId);
+
+    if (entry && isAvailable(entry.page)) {
+      onOpen(pageId);
+    }
   };
 
   const moveSelection = (delta: 1 | -1) => {
-    if (selectableKeys.length === 0) return;
-    const index = selectableKeys.indexOf(chosenKey ?? "");
-    const nextKey = selectableKeys[(index + delta + selectableKeys.length) % selectableKeys.length];
-    if (nextKey) setSelectedKey(nextKey);
+    if (selectableKeys.length === 0) {
+      return;
+    }
+
+    // Use the effective selection, not a stale selectedKey.
+    const currentIndex = selectableKeys.indexOf(chosenKey ?? "");
+
+    const nextIndex = (currentIndex + delta + selectableKeys.length) % selectableKeys.length;
+
+    const nextKey = selectableKeys[nextIndex];
+
+    if (nextKey) {
+      setSelectedKey(nextKey);
+    }
   };
 
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape") onClose();
-    else if (e.key === "ArrowDown") {
-      e.preventDefault();
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      onClose();
+      return;
+    }
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
       moveSelection(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
       moveSelection(-1);
-    } else if (e.key === "Enter" && chosen) {
-      e.preventDefault();
+      return;
+    }
+
+    if (event.key === "Enter" && chosen) {
+      event.preventDefault();
       openPage(chosen.page.id);
     }
   };
 
-  const toggleGroup = (groupId: string) =>
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(groupId)) next.delete(groupId);
-      else next.add(groupId);
+  const toggleGroup = (groupId: string) => {
+    setCollapsedGroups((previous) => {
+      const next = new Set(previous);
+
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+
       return next;
     });
+  };
+
+  // ---------------------------------------------------------------------------
+  // Empty catalog
+  // ---------------------------------------------------------------------------
 
   if (listedAreas.length === 0) {
     return (
       <Box
         className="fixed inset-0 z-[300] flex items-center justify-center px-4"
-        onKeyDown={(e: KeyboardEvent) => e.key === "Escape" && onClose()}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === "Escape") {
+            onClose();
+          }
+        }}
       >
         <Box
           className="motion-drawer-backdrop absolute inset-0 bg-neutral-900/20"
           aria-hidden
           onClick={onClose}
         />
+
         <Box
           ref={dialogRef}
           role="dialog"
@@ -1044,6 +1253,7 @@ export function NewTabDialog({
           <Typography size="sm" tone="muted" className="text-center">
             {labels.noAreasMessage}
           </Typography>
+
           <Button variant="ghost" onClick={onClose}>
             {labels.closeLabel}
           </Button>
@@ -1051,6 +1261,10 @@ export function NewTabDialog({
       </Box>
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Mobile layout
+  // ---------------------------------------------------------------------------
 
   if (!desktop) {
     return (
@@ -1069,6 +1283,10 @@ export function NewTabDialog({
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Desktop layout
+  // ---------------------------------------------------------------------------
+
   return (
     <Box
       className="fixed inset-0 z-[300] flex items-start justify-center px-4 pt-[8vh]"
@@ -1079,6 +1297,7 @@ export function NewTabDialog({
         aria-hidden
         onClick={onClose}
       />
+
       <Box
         ref={dialogRef}
         role="dialog"
@@ -1092,7 +1311,7 @@ export function NewTabDialog({
           placeholder={labels.searchPlaceholder}
           shortcut={[labels.escapeHint]}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
           className="px-4 py-3"
         />
 
@@ -1105,23 +1324,27 @@ export function NewTabDialog({
             {listedAreas.map((area) => {
               const Icon = area.icon;
               const selected = area.id === current?.id && !searching;
+
               return (
                 <Button
                   key={area.id}
                   variant="ghost"
-                  aria-current={selected}
+                  aria-current={selected ? "location" : undefined}
                   title={area.description}
                   className={cn(
                     "h-8 justify-start gap-2 px-2 font-normal no-underline",
                     selected && "bg-neutral-100 font-medium",
                   )}
                   onClick={() => {
+                    const firstPage = area.pages.find(isListed);
+
                     setQuery("");
                     setAreaId(area.id);
-                    setSelectedKey(pageKey(area.pages.find(isListed)?.id ?? ""));
+                    setSelectedKey(firstPage ? pageKey(firstPage.id) : "");
                   }}
                 >
                   <Icon size={15} strokeWidth={1.7} aria-hidden className="shrink-0" />
+
                   <Typography as="span" size="sm" tone="inherit" truncate>
                     {area.label}
                   </Typography>

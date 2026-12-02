@@ -1,10 +1,13 @@
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01). The one height of
-// every control (Button, CommandPaletteTrigger, and later Input/Select/...): 36px
-// whatever size is asked for, so controls in one row line up. Change a height here,
-// nowhere else - this used to also be privately redefined inside button.tsx with a
-// slightly different shape (`icon` as a ready-made className string vs `iconSize` as a
-// raw number for a caller sizing its own lucide icon directly); merged into this one
-// canonical export (2026-12-02 component-quality review) so the two never drift.
+/**
+ * Shared control sizing tokens.
+ *
+ * All controls use a consistent height of 36px regardless of size,
+ * ensuring visual alignment when multiple controls appear in one row.
+ *
+ * Update control dimensions here instead of redefining them
+ * inside individual components.
+ */
+
 export const CONTROL_SIZE = {
   sm: {
     height: "h-9",

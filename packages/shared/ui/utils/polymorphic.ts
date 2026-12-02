@@ -1,38 +1,54 @@
 import { forwardRef } from "react";
 import type React from "react";
 
-// Ported from the Archetype Group Design System mockup (/home/luong/new-intranet-mockup,
-// 2026-12-01) - the one utility that gives Box/Typography/Avatar/Button their `as` prop
-// (render a different HTML element/component while keeping the atom's own props typed
-// and autocompleted).
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
 
+/** Adds the polymorphic `as` prop to a component. */
 export type AsProp<C extends React.ElementType> = {
   as?: C;
 };
 
+/** Removes props owned by the component from the underlying element props. */
 export type PropsToOmit<C extends React.ElementType, P> = keyof (AsProp<C> & P);
 
+/**
+ * Combines component-owned props with the props of the selected element.
+ *
+ * The component's own props take precedence over conflicting element props.
+ */
 export type PolymorphicComponentProp<
   C extends React.ElementType,
   Props = object,
 > = React.PropsWithChildren<Props & AsProp<C>> &
   Omit<React.ComponentPropsWithoutRef<C>, PropsToOmit<C, Props>>;
 
+/** Ref type corresponding to the selected element. */
 export type PolymorphicRef<C extends React.ElementType> = React.ComponentPropsWithRef<C>["ref"];
 
+/** Polymorphic component props including the corresponding ref. */
 export type PolymorphicComponentPropWithRef<
   C extends React.ElementType,
   Props = object,
-> = PolymorphicComponentProp<C, Props> & { ref?: PolymorphicRef<C> };
+> = PolymorphicComponentProp<C, Props> & {
+  ref?: PolymorphicRef<C>;
+};
 
-/** The public type of a polymorphic atom: own props stay checked and the element props follow `as`. */
+/**
+ * Public generic signature of a polymorphic component.
+ *
+ * Preserves own props and element-specific props when using `as`.
+ */
 export type PolymorphicComponent<DefaultElement extends React.ElementType, OwnProps> = {
   <C extends React.ElementType = DefaultElement>(
     props: PolymorphicComponentPropWithRef<C, OwnProps>,
   ): React.ReactElement | null;
+
   displayName?: string;
 };
 
+/** Render function signature used by forwardPolymorphicRef. */
 export type PolymorphicRender<DefaultElement extends React.ElementType, OwnProps> = <
   C extends React.ElementType = DefaultElement,
 >(
@@ -40,19 +56,21 @@ export type PolymorphicRender<DefaultElement extends React.ElementType, OwnProps
   ref: PolymorphicRef<C>,
 ) => React.ReactElement | null;
 
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
 /**
- * The one place that gives a polymorphic atom its public type. `React.forwardRef`
- * erases the generic `as` parameter and with it the own props, so the result is cast
- * to the call signature that keeps them.
+ * Wraps React.forwardRef while preserving the generic `as` prop.
+ *
+ * React.forwardRef normally erases the generic element parameter.
+ * This helper restores the public polymorphic component signature.
  */
 export function forwardPolymorphicRef<
   DefaultElement extends React.ElementType,
   OwnProps,
   Component = PolymorphicComponent<DefaultElement, OwnProps>,
 >(render: PolymorphicRender<DefaultElement, OwnProps>): Component {
-  // Safe: the cast only widens the type of the same function forwardRef wraps; the
-  // render function receives exactly the props and ref that the call signature
-  // promises.
   return forwardRef(
     render as unknown as React.ForwardRefRenderFunction<unknown, object>,
   ) as unknown as Component;

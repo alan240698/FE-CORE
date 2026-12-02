@@ -1,8 +1,18 @@
-// Shared surface class names - the actual CSS lives in
-// packages/tailwind-config/theme.css, next to `.ui-btn-outline`. Use these constants
-// instead of repeating the class name so the handful of real consumers (Menu,
-// CommandPaletteTrigger) stay in sync if the class is ever renamed.
+/**
+ * Shared surface class tokens.
+ *
+ * The actual CSS definitions live in:
+ * packages/tailwind-config/theme.css
+ *
+ * Use these constants instead of repeating class names
+ * across components to keep shared styles consistent.
+ */
+
+/** Base surface style for interactive controls. */
 export const uiControl = "ui-control";
-/** Adds the light shadow to a `uiControl`. */
+
+/** Adds a light shadow to a uiControl. */
 export const uiControlShadow = "ui-control-shadow";
+
+/** Shared dropdown panel surface style. */
 export const uiDropdownPanel = "ui-dropdown-panel";

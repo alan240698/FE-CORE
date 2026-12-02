@@ -2,30 +2,43 @@ import { Ticket } from "lucide-react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { NotificationsMenu } from "./notifications-menu";
 
-const LABELS = {
+// -----------------------------------------------------------------------------
+// Fixtures
+// -----------------------------------------------------------------------------
+
+const labels = {
   dialogLabel: "Notifications",
   bellLabel: "Notifications",
   unreadAriaLabel: (count: number) => `Notifications, ${count} unread`,
   markAllReadLabel: "Mark all as read",
   unreadDotLabel: "Unread",
+  emptyLabel: "You have no notifications.",
 };
 
-const meta: Meta<typeof NotificationsMenu> = {
+const meta = {
   title: "shared/ui/NotificationsMenu",
   component: NotificationsMenu,
   tags: ["autodocs"],
-};
+} satisfies Meta<typeof NotificationsMenu>;
 
 export default meta;
-type Story = StoryObj<typeof NotificationsMenu>;
+
+type Story = StoryObj<typeof meta>;
+
+// -----------------------------------------------------------------------------
+// Stories
+// -----------------------------------------------------------------------------
 
 export const Empty: Story = {
-  args: { items: [], labels: LABELS },
+  args: {
+    items: [],
+    labels,
+  },
 };
 
 export const WithUnread: Story = {
   args: {
-    labels: LABELS,
+    labels,
     items: [
       {
         id: "1",
