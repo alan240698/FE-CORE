@@ -26,7 +26,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang={locale} className={`h-full antialiased ${fontVariables}`}>
-      <body className="min-h-full flex flex-col">
+      <body
+        className="min-h-full flex flex-col"
+        // Browser extensions (e.g. ColorZilla) inject attributes into <body> before
+        // hydration - not a real bug, just silences that false-positive warning.
+        suppressHydrationWarning
+      >
         <Providers locale={locale} messages={t}>
           {children}
         </Providers>
