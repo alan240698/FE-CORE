@@ -87,10 +87,27 @@ export function useWorkspaceTabs(currentPageId: string) {
 
   useEffect(() => {
     const stored = readState(currentPageId);
+    // `stored.activeTabId` is whatever page was active LAST, possibly in the OTHER
+    // zone (localStorage is shared cross-zone, see this hook's own doc comment) - it
+    // must never be adopted as-is here. Doing so used to open a 1-render window where
+    // this hook reported a foreign `activeTabId` before the reconciliation effect
+    // below corrected it back; the caller's own "redirect when activeTabId !==
+    // currentPageId" effect (providers.tsx) could act on that transient wrong value
+    // first and hard-navigate away (`window.location.href`) - a real, reproduced
+    // infinite shell<->it-ticket redirect loop. Normalizing it to `currentPageId`
+    // immediately, in this same first update, closes that window entirely.
+    const tabIds = stored.tabIds.includes(currentPageId)
+      ? stored.tabIds
+      : [...stored.tabIds, currentPageId];
     // The page showing right now is, by definition, the most recently visited one -
     // recorded here too (not just by the reconciliation effect below), so the very
     // first page of a fresh session is never missing from `recentIds`.
-    setState({ ...stored, recentIds: recordRecent(stored.recentIds, currentPageId) });
+    setState({
+      ...stored,
+      tabIds,
+      activeTabId: currentPageId,
+      recentIds: recordRecent(stored.recentIds, currentPageId),
+    });
     setHydrated(true);
     // Only on mount - `currentPageId` changes afterwards are reconciled by the effect below instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
