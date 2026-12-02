@@ -18,6 +18,11 @@ import { vi } from "./messages/vi";
  * correct trade-off for a per-user ticket list, not a regression; see
  * packages/core/api-client/serverFetch.ts's doc comment.
  */
+// Declared up front so `next build` doesn't attempt a static render first and log a
+// "couldn't be rendered statically" error for every build - it was always going to be
+// dynamic anyway (see above), this just skips the failed attempt.
+export const dynamic = "force-dynamic";
+
 export default async function Page() {
   const initialTickets = await serverFetch<Ticket[]>(TICKETS_PATH, [], z.array(TicketSchema));
   const locale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
