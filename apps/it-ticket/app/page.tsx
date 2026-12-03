@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { cookies } from "next/headers";
 import { Button, PageHeader } from "@archetype/shared";
-import { serverFetch } from "@archetype/core/server";
-import { LOCALE_COOKIE_NAME, pickMessages } from "@archetype/i18n";
+import { getRequestLocale, serverFetch } from "@archetype/core/server";
+import { pickMessages } from "@archetype/i18n";
 import { TicketList, TICKETS_PATH, TicketSchema } from "@/modules/it-ticket";
 import type { Ticket } from "@/modules/it-ticket";
 import { en } from "./messages/en";
@@ -24,8 +23,14 @@ import { vi } from "./messages/vi";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const initialTickets = await serverFetch<Ticket[]>(TICKETS_PATH, [], z.array(TicketSchema));
-  const locale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
+  // Parallel, not sequential - fetching the ticket list and reading the locale cookie
+  // are completely independent, so there's no reason for one to wait on the other
+  // (a real waterfall found by a performance audit: the ticket fetch alone measured
+  // ~4.4s in that audit, and it was blocking the locale read too).
+  const [initialTickets, locale] = await Promise.all([
+    serverFetch<Ticket[]>(TICKETS_PATH, [], z.array(TicketSchema)),
+    getRequestLocale(),
+  ]);
   const t = pickMessages(locale, { en, vi });
 
   return (

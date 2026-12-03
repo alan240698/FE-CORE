@@ -16,3 +16,4 @@
 // @archetype/*/*" ESLint boundary (see packages/eslint-config/boundaries.js) - it is
 // itself a named public surface, not an internal implementation file.
 export { serverFetch } from "./api-client/serverFetch";
+export { getRequestLocale } from "./locale/getRequestLocale";

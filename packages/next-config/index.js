@@ -136,6 +136,20 @@ function withBaseConfig(config = {}) {
     ...restConfig,
     headers: mergeHeaders,
     transpilePackages: [...baseTranspilePackages, ...(config.transpilePackages ?? [])],
+    experimental: {
+      ...config.experimental,
+      // Transforms `import { X } from "lucide-react"` into a direct per-icon import at
+      // build time - without this, every one of the 13+ files across apps/ and
+      // packages/shared importing from lucide-react pays its full barrel-file cost
+      // (hundreds of re-exports, ~200-800ms per cold start/dev boot - see
+      // vercel-react-best-practices skill's bundle-barrel-imports rule). Merged with
+      // (not overwriting) whatever an app's own config already lists here, same
+      // append-not-replace convention as transpilePackages above.
+      optimizePackageImports: [
+        "lucide-react",
+        ...(config.experimental?.optimizePackageImports ?? []),
+      ],
+    },
   };
 }
 
