@@ -169,12 +169,13 @@ function CommandPalettePanel({
     return [...byGroup.entries()];
   }, [visible]);
 
+  // Clamped during render, not in an effect - `highlight` itself is free to point past
+  // the end for a tick (e.g. right after a keystroke narrows `visible`); `active` is
+  // the one value anything ever reads (render output, Enter-to-select below), so
+  // there's nothing left for an effect to correct a render behind. Re-deriving it here
+  // instead of chasing it with `setHighlight` in an effect skips a whole extra
+  // re-render on every keystroke that shrinks the result list.
   const active = Math.min(highlight, Math.max(visible.length - 1, 0));
-
-  // Keep the active index valid when the items change.
-  useEffect(() => {
-    setHighlight((current) => Math.min(current, Math.max(visible.length - 1, 0)));
-  }, [visible.length]);
 
   // ---------------------------------------------------------------------------
   // Actions
