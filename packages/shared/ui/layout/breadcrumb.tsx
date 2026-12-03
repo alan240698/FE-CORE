@@ -1,20 +1,36 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01). No "use client" -
-// purely presentational (onBack/onForward/onSelect are callback props, not state of
-// its own) - see .claude/rules/components-and-hooks.md #1. Every visible
-// string is a required prop, no English default (.claude/rules/general.md #3).
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const BREADCRUMB_STYLES = {
+  container:
+    "flex h-10 shrink-0 items-center gap-1 rounded-frame border border-line bg-surface-main pl-1.5 pr-3 shadow-float",
+  navigation: "ml-2 flex min-w-0 items-center gap-1",
+  item: "flex min-w-0 items-center gap-1",
+  separator: "/",
+  navigationButton: "h-7 w-7 text-neutral-500",
+  linkButton: "h-6 px-1 font-normal text-neutral-500",
+} as const;
+
+const BREADCRUMB_BUTTON_VARIANT = "ghost" as const;
+
+const BREADCRUMB_SIZE = "sm" as const;
+
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
 
 export interface BreadcrumbItem {
-  /** A stable identity for this crumb, used as its React key instead of the
-   * (possibly non-unique) `label` - falls back to `label` only when the caller has
-   * no better id (.claude/rules/components-and-hooks.md #8). */
+  /** A stable identity for this crumb, used as its React key. */
   id?: string;
   label: string;
-  /** A crumb with a handler is a link; the last crumb is the current place and usually has none. */
+  /** A crumb with a handler is a link; the last crumb is usually the current place. */
   onSelect?: () => void;
 }
 
@@ -23,14 +39,104 @@ export interface BreadcrumbProps {
   ariaLabel: string;
   backLabel: string;
   forwardLabel: string;
-  /** Back and forward buttons are shown when their handler is given. */
   onBack?: () => void;
   onForward?: () => void;
   canGoBack?: boolean;
   canGoForward?: boolean;
 }
 
-/** Back/forward, then the path to the current place. */
+interface NavigationButtonConfig {
+  onClick?: () => void;
+  label: string;
+  icon: ReactNode;
+  disabled: boolean;
+}
+
+interface BreadcrumbItemConfig {
+  item: BreadcrumbItem;
+  index: number;
+  isLast: boolean;
+}
+
+// -----------------------------------------------------------------------------
+// Render helpers
+// -----------------------------------------------------------------------------
+
+function renderNavigationButton({ onClick, label, icon, disabled }: NavigationButtonConfig) {
+  if (!onClick) return null;
+
+  return (
+    <Button
+      variant={BREADCRUMB_BUTTON_VARIANT}
+      iconOnly
+      icon={icon}
+      aria-label={label}
+      disabled={disabled}
+      className={BREADCRUMB_STYLES.navigationButton}
+      onClick={onClick}
+    />
+  );
+}
+
+function renderSeparator() {
+  return (
+    <Typography as="span" size={BREADCRUMB_SIZE} tone="muted">
+      {BREADCRUMB_STYLES.separator}
+    </Typography>
+  );
+}
+
+function renderBreadcrumbLabel({ item, isLast }: Pick<BreadcrumbItemConfig, "item" | "isLast">) {
+  if (item.onSelect) {
+    return (
+      <Button
+        variant={BREADCRUMB_BUTTON_VARIANT}
+        className={BREADCRUMB_STYLES.linkButton}
+        onClick={item.onSelect}
+      >
+        {item.label}
+      </Button>
+    );
+  }
+
+  return (
+    <Typography
+      as="span"
+      size={BREADCRUMB_SIZE}
+      tone={isLast ? "default" : "muted"}
+      weight={isLast ? "medium" : "normal"}
+      truncate
+      aria-current={isLast ? "page" : undefined}
+    >
+      {item.label}
+    </Typography>
+  );
+}
+
+function renderBreadcrumbItem({ item, index, isLast }: BreadcrumbItemConfig) {
+  return (
+    <Box key={item.id ?? `${item.label}-${index}`} as="span" className={BREADCRUMB_STYLES.item}>
+      {index > 0 && renderSeparator()}
+      {renderBreadcrumbLabel({ item, isLast })}
+    </Box>
+  );
+}
+
+function renderBreadcrumbItems(items: BreadcrumbItem[]) {
+  return items.map((item, index) =>
+    renderBreadcrumbItem({
+      item,
+      index,
+      isLast: index === items.length - 1,
+    }),
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Component
+// -----------------------------------------------------------------------------
+
+/** Back/forward navigation, followed by the path to the current place. */
 export function Breadcrumb({
   items,
   ariaLabel,
@@ -41,67 +147,29 @@ export function Breadcrumb({
   canGoBack = true,
   canGoForward = true,
 }: BreadcrumbProps) {
+  const navigationButtons: NavigationButtonConfig[] = [
+    {
+      onClick: onBack,
+      label: backLabel,
+      icon: <ChevronLeft />,
+      disabled: !canGoBack,
+    },
+    {
+      onClick: onForward,
+      label: forwardLabel,
+      icon: <ChevronRight />,
+      disabled: !canGoForward,
+    },
+  ];
+
   return (
-    <Box className="flex h-10 shrink-0 items-center gap-1 rounded-frame border border-line bg-surface-main pl-1.5 pr-3 shadow-float">
-      {onBack ? (
-        <Button
-          variant="ghost"
-          iconOnly
-          icon={<ChevronLeft />}
-          aria-label={backLabel}
-          disabled={!canGoBack}
-          className="h-7 w-7 text-neutral-500"
-          onClick={onBack}
-        />
-      ) : null}
-      {onForward ? (
-        <Button
-          variant="ghost"
-          iconOnly
-          icon={<ChevronRight />}
-          aria-label={forwardLabel}
-          disabled={!canGoForward}
-          className="h-7 w-7 text-neutral-500"
-          onClick={onForward}
-        />
-      ) : null}
-      <Box as="nav" aria-label={ariaLabel} className="ml-2 flex min-w-0 items-center gap-1">
-        {items.map((item, i) => {
-          const last = i === items.length - 1;
-          return (
-            <Box
-              key={item.id ?? `${item.label}-${i}`}
-              as="span"
-              className="flex min-w-0 items-center gap-1"
-            >
-              {i > 0 ? (
-                <Typography as="span" size="sm" tone="muted">
-                  /
-                </Typography>
-              ) : null}
-              {item.onSelect ? (
-                <Button
-                  variant="ghost"
-                  className="h-6 px-1 font-normal text-neutral-500"
-                  onClick={item.onSelect}
-                >
-                  {item.label}
-                </Button>
-              ) : (
-                <Typography
-                  as="span"
-                  size="sm"
-                  tone={last ? "default" : "muted"}
-                  weight={last ? "medium" : "normal"}
-                  truncate
-                  aria-current={last ? "page" : undefined}
-                >
-                  {item.label}
-                </Typography>
-              )}
-            </Box>
-          );
-        })}
+    <Box className={BREADCRUMB_STYLES.container}>
+      {navigationButtons.map((button, index) => (
+        <Box key={index}>{renderNavigationButton(button)}</Box>
+      ))}
+
+      <Box as="nav" aria-label={ariaLabel} className={BREADCRUMB_STYLES.navigation}>
+        {renderBreadcrumbItems(items)}
       </Box>
     </Box>
   );

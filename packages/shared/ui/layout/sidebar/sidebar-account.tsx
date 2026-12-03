@@ -3,8 +3,20 @@ import { Avatar } from "../../atoms/avatar";
 import { Box } from "../../atoms/box";
 import { Typography } from "../../atoms/typography";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01). Purely data-
-// driven (name/subtitle are real user data, not UI chrome text), no i18n needed here.
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const ACCOUNT_STYLES = {
+  container: "flex shrink-0 items-center gap-1 border-t border-neutral-200 p-2",
+  information: "flex min-w-0 flex-1 flex-col pl-1",
+} as const;
+
+const ACCOUNT_AVATAR_SIZE = "sm" as const;
+
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
 
 export interface SidebarAccountProps {
   name: string;
@@ -15,21 +27,31 @@ export interface SidebarAccountProps {
   actions?: ReactNode;
 }
 
+// -----------------------------------------------------------------------------
+// Component
+// -----------------------------------------------------------------------------
+
 /** The signed-in person at the bottom of the sidebar. */
 export function SidebarAccount({ name, subtitle, avatarSrc, actions }: SidebarAccountProps) {
+  const hasSubtitle = Boolean(subtitle);
+  const avatarFallback = name.charAt(0);
+
   return (
-    <Box className="flex shrink-0 items-center gap-1 border-t border-neutral-200 p-2">
-      <Avatar src={avatarSrc} fallback={name.charAt(0)} size="sm" />
-      <Box as="span" className="flex min-w-0 flex-1 flex-col pl-1">
+    <Box className={ACCOUNT_STYLES.container}>
+      <Avatar src={avatarSrc} fallback={avatarFallback} size={ACCOUNT_AVATAR_SIZE} />
+
+      <Box as="span" className={ACCOUNT_STYLES.information}>
         <Typography as="span" size="sm" weight="medium" truncate>
           {name}
         </Typography>
-        {subtitle ? (
+
+        {hasSubtitle && (
           <Typography as="span" size="xs" tone="muted" truncate>
             {subtitle}
           </Typography>
-        ) : null}
+        )}
       </Box>
+
       {actions}
     </Box>
   );

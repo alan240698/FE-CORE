@@ -5,15 +5,45 @@ import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
+import { Typography } from "../../atoms/typography";
 import { renderShellSidebarIcon, ShellSidebar } from "./shell-sidebar";
 import type { ShellSidebarItem } from "./shell-sidebar";
-import { Typography } from "../../atoms/typography";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01). Every visible
-// string is a required prop, no English default (.claude/rules/general.md #3) - the
-// template's own defaults baked the English word "pages" into several template
-// literals (e.g. `${label} pages`), so those became fully caller-composed strings
-// here instead of a label + a hardcoded suffix.
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const PINNED_STYLES = {
+  sectionHeader: "mb-1 flex items-center gap-1 px-2",
+  editButton: "h-5 w-5 rounded-md text-neutral-400 hover:text-neutral-700",
+  emptyMessage: "px-2 py-1",
+  editList: "flex flex-col gap-0.5",
+  editRow: "flex items-center gap-1 rounded-md px-2 py-1",
+  editRowIcon: "shrink-0 text-neutral-500",
+  editRowContent: "flex min-w-0 flex-1 flex-col pl-1.5",
+  actionButton: "h-6 w-6 rounded-md text-neutral-500",
+} as const;
+
+const EDIT_ICON_SIZE = 15;
+const EDIT_ICON_STROKE_WIDTH = 1.75;
+
+const MOVE_UP = -1 as const;
+const MOVE_DOWN = 1 as const;
+
+const EDIT_ACTIONS = {
+  edit: {
+    icon: Pencil,
+    variant: "edit",
+  },
+  done: {
+    icon: Check,
+    variant: "done",
+  },
+} as const;
+
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
 
 export interface SidebarPinGroup {
   id: string;
@@ -52,19 +82,28 @@ export interface SidebarPinnedProps {
   labels: SidebarPinnedLabels;
 }
 
-/** The edit-mode row below renders its icon directly (not through `ShellSidebar`, so
- * none of its `ICON_CLASS` CSS applies) - this one genuinely needs its own sizing,
- * unlike `renderShellSidebarIcon`'s callers. */
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
 function renderEditRowIcon(Icon: LucideIcon | undefined) {
-  return Icon ? (
-    <Icon size={15} strokeWidth={1.75} aria-hidden className="shrink-0 text-neutral-500" />
-  ) : undefined;
+  if (!Icon) return null;
+
+  return (
+    <Icon
+      size={EDIT_ICON_SIZE}
+      strokeWidth={EDIT_ICON_STROKE_WIDTH}
+      aria-hidden
+      className={PINNED_STYLES.editRowIcon}
+    />
+  );
 }
 
-/** Groups the pins in their order: a pin with a group joins the first row of that group. */
+/** Groups pins while preserving their original order. */
 function toSidebarItems(items: SidebarPinnedItem[]): ShellSidebarItem[] {
   const rows: ShellSidebarItem[] = [];
   const groups = new Map<string, ShellSidebarItem>();
+
   for (const item of items) {
     const row: ShellSidebarItem = {
       id: item.id,
@@ -73,113 +112,151 @@ function toSidebarItems(items: SidebarPinnedItem[]): ShellSidebarItem[] {
       active: item.active,
       onSelect: item.onSelect,
     };
+
     if (!item.group) {
       rows.push(row);
       continue;
     }
-    const existing = groups.get(item.group.id);
-    if (existing) {
-      existing.children = [...(existing.children ?? []), row];
+
+    const existingGroup = groups.get(item.group.id);
+
+    if (existingGroup) {
+      existingGroup.children = [...(existingGroup.children ?? []), row];
       continue;
     }
-    const group: ShellSidebarItem = {
+
+    const groupRow: ShellSidebarItem = {
       id: item.group.id,
       label: item.group.label,
       icon: renderShellSidebarIcon(item.group.icon),
       defaultOpen: true,
       children: [row],
     };
-    groups.set(item.group.id, group);
-    rows.push(group);
+
+    groups.set(item.group.id, groupRow);
+    rows.push(groupRow);
   }
+
   return rows;
 }
+
+// -----------------------------------------------------------------------------
+// Component
+// -----------------------------------------------------------------------------
 
 /** The pinned pages with their own heading; the Edit button lets a pin be moved or removed. */
 export function SidebarPinned({ items, onMove, onUnpin, labels }: SidebarPinnedProps) {
   const [editing, setEditing] = useState(false);
-  const editable = Boolean(onMove ?? onUnpin) && items.length > 0;
+
+  // State
+  const hasItems = items.length > 0;
+  const editable = hasItems && Boolean(onMove ?? onUnpin);
   const inEditMode = editing && editable;
+
+  // Derived data
+  const editAction = inEditMode ? EDIT_ACTIONS.done : EDIT_ACTIONS.edit;
+  const EditIcon = editAction.icon;
+
+  const sidebarItems = toSidebarItems(items);
+  const sections = [{ label: "", items: sidebarItems }];
+
+  const toggleEditing = () => setEditing((current) => !current);
+
+  const handleMoveUp = (id: string) => onMove?.(id, MOVE_UP);
+  const handleMoveDown = (id: string) => onMove?.(id, MOVE_DOWN);
+  const handleUnpin = (id: string) => onUnpin?.(id);
 
   return (
     <Box as="section" aria-label={labels.sectionAriaLabel}>
-      <Box className="mb-1 flex items-center gap-1 px-2">
+      <Box className={PINNED_STYLES.sectionHeader}>
         <Typography as="h2" size="xs" tone="muted">
           {labels.heading}
         </Typography>
-        {editable ? (
+
+        {editable && (
           <Button
             variant="ghost"
             iconOnly
-            icon={inEditMode ? <Check /> : <Pencil />}
+            icon={<EditIcon />}
             aria-label={inEditMode ? labels.doneEditingLabel : labels.editLabel}
             title={inEditMode ? labels.doneEditingLabel : labels.editLabel}
             aria-pressed={inEditMode}
-            className="h-5 w-5 rounded-md text-neutral-400 hover:text-neutral-700"
-            onClick={() => setEditing((v) => !v)}
+            className={PINNED_STYLES.editButton}
+            onClick={toggleEditing}
           />
-        ) : null}
+        )}
       </Box>
-      {items.length === 0 ? (
-        <Typography size="xs" tone="muted" className="px-2 py-1">
+
+      {!hasItems && (
+        <Typography size="xs" tone="muted" className={PINNED_STYLES.emptyMessage}>
           {labels.emptyMessage}
         </Typography>
-      ) : inEditMode ? (
-        <Box as="ul" className="flex flex-col gap-0.5">
-          {items.map((item, index) => (
-            <Box as="li" key={item.id} className="flex items-center gap-1 rounded-md px-2 py-1">
-              {renderEditRowIcon(item.icon)}
-              <Box as="span" className="flex min-w-0 flex-1 flex-col pl-1.5">
-                <Typography as="span" size="sm" truncate>
-                  {item.label}
-                </Typography>
-                {(item.caption ?? item.group?.label) ? (
-                  <Typography as="span" size="xs" tone="muted" truncate>
-                    {item.caption ?? item.group?.label}
-                  </Typography>
-                ) : null}
-              </Box>
-              {onMove ? (
-                <>
-                  <Button
-                    variant="ghost"
-                    iconOnly
-                    icon={<ChevronUp />}
-                    aria-label={labels.moveUpLabel(item.label)}
-                    disabled={index === 0}
-                    className="h-6 w-6 rounded-md text-neutral-500"
-                    onClick={() => onMove(item.id, -1)}
-                  />
-                  <Button
-                    variant="ghost"
-                    iconOnly
-                    icon={<ChevronDown />}
-                    aria-label={labels.moveDownLabel(item.label)}
-                    disabled={index === items.length - 1}
-                    className="h-6 w-6 rounded-md text-neutral-500"
-                    onClick={() => onMove(item.id, 1)}
-                  />
-                </>
-              ) : null}
-              {onUnpin ? (
-                <Button
-                  variant="ghost"
-                  iconOnly
-                  icon={<X />}
-                  aria-label={labels.unpinLabel(item.label)}
-                  className="h-6 w-6 rounded-md text-neutral-500"
-                  onClick={() => onUnpin(item.id)}
-                />
-              ) : null}
-            </Box>
-          ))}
-        </Box>
-      ) : (
-        <ShellSidebar
-          ariaLabel={labels.heading}
-          sections={[{ label: "", items: toSidebarItems(items) }]}
-        />
       )}
+
+      {hasItems && inEditMode && (
+        <Box as="ul" className={PINNED_STYLES.editList}>
+          {items.map((item, index) => {
+            const isFirst = index === 0;
+            const isLast = index === items.length - 1;
+            const caption = item.caption ?? item.group?.label;
+
+            return (
+              <Box as="li" key={item.id} className={PINNED_STYLES.editRow}>
+                {renderEditRowIcon(item.icon)}
+
+                <Box as="span" className={PINNED_STYLES.editRowContent}>
+                  <Typography as="span" size="sm" truncate>
+                    {item.label}
+                  </Typography>
+
+                  {caption && (
+                    <Typography as="span" size="xs" tone="muted" truncate>
+                      {caption}
+                    </Typography>
+                  )}
+                </Box>
+
+                {onMove && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      iconOnly
+                      icon={<ChevronUp />}
+                      aria-label={labels.moveUpLabel(item.label)}
+                      disabled={isFirst}
+                      className={PINNED_STYLES.actionButton}
+                      onClick={() => handleMoveUp(item.id)}
+                    />
+
+                    <Button
+                      variant="ghost"
+                      iconOnly
+                      icon={<ChevronDown />}
+                      aria-label={labels.moveDownLabel(item.label)}
+                      disabled={isLast}
+                      className={PINNED_STYLES.actionButton}
+                      onClick={() => handleMoveDown(item.id)}
+                    />
+                  </>
+                )}
+
+                {onUnpin && (
+                  <Button
+                    variant="ghost"
+                    iconOnly
+                    icon={<X />}
+                    aria-label={labels.unpinLabel(item.label)}
+                    className={PINNED_STYLES.actionButton}
+                    onClick={() => handleUnpin(item.id)}
+                  />
+                )}
+              </Box>
+            );
+          })}
+        </Box>
+      )}
+
+      {hasItems && !inEditMode && <ShellSidebar ariaLabel={labels.heading} sections={sections} />}
     </Box>
   );
 }

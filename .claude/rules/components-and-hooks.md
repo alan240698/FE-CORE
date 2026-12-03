@@ -95,6 +95,34 @@ Full rationale: `docs/HANDBOOK.md` §2-3, `docs/HOWTO.md` §1-2.
     verified by testing it directly, does NOT reliably catch this exact map-indirection
     shape — this one still needs code review, not just the lint rule.
 
+13. **Internal file layout for a non-trivial `packages/shared/ui/` component**
+    (established 2026-12-03, applied first to `tab-strip.tsx`/`product-switcher.tsx`/
+    `sidebar-pinned.tsx`/`sidebar-recents.tsx` and meant to keep spreading to the rest
+    of `ui/` over time) — order the file in these sections, each under its own
+    `// --- Section ---` comment divider, in this order: `Constants` (named
+    `UPPER_SNAKE_CASE` numbers/strings instead of magic values, plus any
+    `const X_STYLES = { ... } as const` object replacing repeated inline className
+    strings), `Types`, `Helpers` (plain functions, e.g. `getTabTone()`), `Sub-components`
+    (real components used as JSX tags, e.g. `<Tab/>`), `Component` (the exported one).
+    Verified with the `vercel-react-best-practices` skill before endorsing this as a
+    pattern to keep using, not just by eye:
+    - A `renderX(args)` **helper that returns JSX, called as a plain function**
+      (`{renderNavigationButton(frame, label)}`) — never instantiated as a JSX tag
+      (`<RenderNavigationButton/>`) — carries no component "type" for React to diff, so
+      it cannot trigger the remount-every-render bug `rerender-no-inline-components`
+      warns about; that rule only fires for a function _used as_ `<Foo/>` and defined
+      inside another component's body. A plain function call is exactly equivalent to
+      writing that JSX inline.
+    - The one real way to break this pattern: declaring a `renderX`/`getX` helper or a
+      `*_STYLES` constant **inside** the exported component's own function body instead
+      of at module scope — that recreates it on every render for no reason (same
+      reasoning as rule 12 above). Keep every one of them at module scope, outside the
+      exported component.
+    - `cond && <JSX/>` inside one of these helpers (or directly in the component) still
+      needs `cond` to be a real boolean (`Boolean(x)`, `x.length > 0`, a reference-type
+      check) — never a raw possibly-`0`/possibly-`""` value - same as rule 2's ternary
+      preference, just inside a helper now instead of inline.
+
 ## Hooks
 
 1. Write a custom hook only for a real, ≥2-place need, or logic complex enough to

@@ -6,15 +6,53 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, RefObject } from "react";
 import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
-import { cn } from "../utils/cn";
 import { Typography } from "../atoms/typography";
+import { cn } from "../utils/cn";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01). Every visible
-// string is a required prop, no English default (.claude/rules/general.md #3). One
-// tab, the divider between two tabs, and the right-click menu are each their own
-// module-scope component (stable references, not recreated every render) instead of
-// one large closure built inline on every `TabStrip` render
-// (.claude/rules/components-and-hooks.md #12).
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const SCROLL_STEP = 200;
+const SCROLL_THRESHOLD = 1;
+
+const TAB_STYLES = {
+  container:
+    "group flex h-8 w-[180px] min-w-[44px] shrink cursor-pointer items-center self-center rounded-full border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+  content: "flex h-8 min-w-0 flex-1 items-center gap-1.5 px-2",
+  icon: "shrink-0",
+  closeButton:
+    "mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full [&>svg]:size-3.5",
+  closeIcon: "shrink-0",
+  divider: "mx-0.5 flex h-8 shrink-0 items-center self-center",
+  dividerLine: "h-4 w-px",
+} as const;
+
+const TAB_TONE = {
+  active: {
+    box: "tab-brand-active border-transparent shadow-xs",
+    text: "text-on-accent",
+    closeIcon: "text-on-accent/80 hover:text-on-accent",
+  },
+  inactive: {
+    box: "border-transparent hover:bg-neutral-100",
+    text: "text-neutral-500",
+    closeIcon: "text-neutral-400 hover:text-neutral-900",
+  },
+} as const;
+
+const SCROLL_BUTTON_CLASS = "shrink-0 text-neutral-500";
+
+const CONTEXT_MENU_STYLES = {
+  backdrop: "fixed inset-0 z-40",
+  container:
+    "fixed z-50 flex w-52 flex-col rounded-md border border-neutral-200 bg-surface-card p-1 shadow-md",
+  action: "h-7 justify-start px-2 font-normal",
+} as const;
+
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
 
 export interface TabStripTab {
   id: string;
@@ -32,7 +70,6 @@ export interface TabStripProps {
   activeId: string;
   onActivate: (id: string) => void;
   onClose: (id: string) => void;
-  /** The right-click menu of a tab; no menu opens when it is absent or returns nothing. */
   contextActions?: (tabId: string) => TabStripAction[];
   ariaLabel: string;
   scrollLeftLabel: string;
@@ -45,60 +82,6 @@ interface MenuState {
   y: number;
 }
 
-/** Whether the strip has tabs scrolled out of sight on either side (only when they no longer fit even at their narrowest). */
-function useScrollEdges(strip: RefObject<HTMLDivElement | null>, tabCount: number) {
-  const [edges, setEdges] = useState({ left: false, right: false });
-  useEffect(() => {
-    const el = strip.current;
-    if (!el) return;
-    const measure = () => {
-      const left = el.scrollLeft > 1;
-      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-      setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
-    };
-    measure();
-    el.addEventListener("scroll", measure);
-    // jsdom (unit tests) has no ResizeObserver - guard it the same way
-    // shell-sidebar.tsx's SidebarGroup already does for the identical API.
-    if (typeof ResizeObserver === "undefined") {
-      return () => el.removeEventListener("scroll", measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      el.removeEventListener("scroll", measure);
-    };
-  }, [strip, tabCount]);
-  return edges;
-}
-
-type TabTone = "active" | "inactive";
-
-interface TabToneClasses {
-  /** The tab's own pill (background/border/shadow). */
-  box: string;
-  /** Shared by the label and the icon - they're always the same colour. */
-  text: string;
-  closeIcon: string;
-}
-
-/** A clean lookup keyed by whether the tab is active, instead of 4 separate
- * `active ? … : …` ternaries scattered through the tab's markup
- * (.claude/rules/components-and-hooks.md #11). */
-const TAB_TONE: Record<TabTone, TabToneClasses> = {
-  active: {
-    box: "tab-brand-active border-transparent shadow-xs",
-    text: "text-on-accent",
-    closeIcon: "text-on-accent/80 hover:text-on-accent",
-  },
-  inactive: {
-    box: "border-transparent hover:bg-neutral-100",
-    text: "text-neutral-500",
-    closeIcon: "text-neutral-400 hover:text-neutral-900",
-  },
-};
-
 interface TabProps {
   tab: TabStripTab;
   active: boolean;
@@ -107,32 +90,133 @@ interface TabProps {
   onContextMenu?: (event: MouseEvent) => void;
 }
 
+interface TabDividerProps {
+  lit: boolean;
+}
+
+interface TabContextMenuProps {
+  menu: MenuState;
+  actions: TabStripAction[];
+  onClose: () => void;
+}
+
+interface ScrollButtonProps {
+  direction: "left" | "right";
+  label: string;
+  onClick: () => void;
+}
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+function getTabTone(active: boolean) {
+  return TAB_TONE[active ? "active" : "inactive"];
+}
+
+function getDividerState(index: number, tabs: TabStripTab[], activeId: string) {
+  return index > 0 && tabs[index - 1]?.id !== activeId;
+}
+
+function getTabKey(tab: TabStripTab) {
+  return tab.id;
+}
+
+function getTabContextMenuState(event: MouseEvent, tabId: string): MenuState {
+  return {
+    tabId,
+    x: event.clientX,
+    y: event.clientY,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Hooks
+// -----------------------------------------------------------------------------
+
+/** Tracks whether tabs are overflowing beyond either visible edge. */
+function useScrollEdges(strip: RefObject<HTMLDivElement | null>, tabCount: number) {
+  const [edges, setEdges] = useState({
+    left: false,
+    right: false,
+  });
+
+  useEffect(() => {
+    const element = strip.current;
+
+    if (!element) return;
+
+    const measure = () => {
+      const left = element.scrollLeft > SCROLL_THRESHOLD;
+      const right =
+        element.scrollLeft + element.clientWidth < element.scrollWidth - SCROLL_THRESHOLD;
+
+      setEdges((previous) => {
+        if (previous.left === left && previous.right === right) {
+          return previous;
+        }
+
+        return { left, right };
+      });
+    };
+
+    measure();
+
+    element.addEventListener("scroll", measure);
+
+    if (typeof ResizeObserver === "undefined") {
+      return () => element.removeEventListener("scroll", measure);
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", measure);
+    };
+  }, [strip, tabCount]);
+
+  return edges;
+}
+
+// -----------------------------------------------------------------------------
+// Tab components
+// -----------------------------------------------------------------------------
+
 /**
- * One tab: its pill, label, optional icon, and close affordance (shown on hover/
- * focus, or always when active).
- *
- * The whole pill is the ONE focusable `role="tab"` control (not a `<button>` wrapping
- * ANOTHER button) - two real axe/a11y rules rule out the more obvious nested-button
- * structure this was first written with: `aria-required-children` (a `role="tablist"`
- * may only contain `role="tab"` children - a plain, roleless wrapper div around 2
- * buttons gets "flattened" through for that check, so the close button was being
- * read as an invalid second tablist child), and then `nested-interactive` (once
- * `role="tab"` moved onto that wrapper to fix the first problem, it became an
- * interactive control itself, which per WAI-ARIA must not contain focusable
- * descendants - 2 native buttons nested inside it still violated that). The close
- * "button" below is therefore `tabIndex={-1}` (never reachable via Tab, so it's not
- * "focusable content") - Delete/Backspace while the tab itself is focused is the
- * keyboard path to closing it instead, see `onKeyDown` below.
+ * One tab with its label, optional icon and close affordance.
+ * Delete/Backspace closes the focused tab.
  */
 function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
-  const tone = TAB_TONE[active ? "active" : "inactive"];
+  const tone = getTabTone(active);
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
       onActivate(tab.id);
-    } else if (e.key === "Delete" || e.key === "Backspace") {
-      e.preventDefault();
+      return;
+    }
+
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      onClose(tab.id);
+    }
+  };
+
+  const handleClose = (event: MouseEvent) => {
+    event.stopPropagation();
+    onClose(tab.id);
+  };
+
+  const handleMouseDown = (event: MouseEvent) => {
+    if (event.button === 1) {
+      event.preventDefault();
+    }
+  };
+
+  const handleAuxClick = (event: MouseEvent) => {
+    if (event.button === 1) {
       onClose(tab.id);
     }
   };
@@ -144,25 +228,23 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
       tabIndex={0}
       title={tab.label}
       data-tab-id={tab.id}
-      className={cn(
-        "group flex h-8 w-[180px] min-w-[44px] shrink cursor-pointer items-center self-center rounded-full border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-        tone.box,
-      )}
+      className={cn(TAB_STYLES.container, tone.box)}
       onClick={() => onActivate(tab.id)}
-      onKeyDown={onKeyDown}
+      onKeyDown={handleKeyDown}
       onContextMenu={onContextMenu}
-      onMouseDown={(e: MouseEvent) => e.button === 1 && e.preventDefault()}
-      onAuxClick={(e: MouseEvent) => e.button === 1 && onClose(tab.id)}
+      onMouseDown={handleMouseDown}
+      onAuxClick={handleAuxClick}
     >
-      <Box as="span" className={cn("flex h-8 min-w-0 flex-1 items-center gap-1.5 px-2", tone.text)}>
-        {tab.icon ? (
+      <Box as="span" className={cn(TAB_STYLES.content, tone.text)}>
+        {tab.icon && (
           <tab.icon
             size={14}
             strokeWidth={1.75}
             aria-hidden
-            className={cn("shrink-0", tone.text)}
+            className={cn(TAB_STYLES.icon, tone.text)}
           />
-        ) : null}
+        )}
+
         <Typography
           as="span"
           size="sm"
@@ -173,27 +255,16 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
           {tab.label}
         </Typography>
       </Box>
-      {/* No ARIA role at all (not even with tabIndex={-1}) - axe's nested-interactive
-          check (confirmed by actually running it) still flags a negative-tabindex
-          role="button" nested inside role="tab": some assistive technologies can
-          still land on an interactively-ROLED element by means other than the Tab
-          key (e.g. a screen reader's virtual-cursor/browse-mode navigation), so
-          tabIndex alone doesn't make it safe - only dropping the role does.
-          aria-hidden excludes it from the accessibility tree entirely; it stays a
-          real mouse/pointer click target, and Delete/Backspace on the focused tab
-          (see onKeyDown above) is the keyboard/AT path to closing it instead. */}
+
       <Box
         as="span"
         aria-hidden
         className={cn(
-          "mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full [&>svg]:size-3.5",
+          TAB_STYLES.closeButton,
           tone.closeIcon,
           !active && "hidden group-focus-within:inline-flex group-hover:inline-flex",
         )}
-        onClick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onClose(tab.id);
-        }}
+        onClick={handleClose}
       >
         <X />
       </Box>
@@ -201,44 +272,67 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
   );
 }
 
-/** As tall as a tab and on the same baseline; lit only between two neighbours that are both inactive (like Chrome). */
-function TabDivider({ lit }: { lit: boolean }) {
+/** Divider between adjacent tabs. */
+function TabDivider({ lit }: TabDividerProps) {
   return (
-    <Box aria-hidden className="mx-0.5 flex h-8 shrink-0 items-center self-center">
-      <Box className={cn("h-4 w-px", lit && "bg-neutral-300")} />
+    <Box aria-hidden className={TAB_STYLES.divider}>
+      <Box className={cn(TAB_STYLES.dividerLine, lit && "bg-neutral-300")} />
     </Box>
   );
 }
 
-interface TabContextMenuProps {
-  menu: MenuState;
-  actions: TabStripAction[];
-  onClose: () => void;
+// -----------------------------------------------------------------------------
+// Navigation components
+// -----------------------------------------------------------------------------
+
+function ScrollButton({ direction, label, onClick }: ScrollButtonProps) {
+  const Icon = direction === "left" ? ChevronLeft : ChevronRight;
+
+  return (
+    <Button
+      variant="ghost"
+      iconOnly
+      icon={<Icon />}
+      aria-label={label}
+      className={SCROLL_BUTTON_CLASS}
+      onClick={onClick}
+    />
+  );
 }
 
-/** The right-click menu: a full-screen click-catcher behind a small action list at the pointer. */
+// -----------------------------------------------------------------------------
+// Context menu
+// -----------------------------------------------------------------------------
+
+/** Right-click menu positioned at the pointer. */
 function TabContextMenu({ menu, actions, onClose }: TabContextMenuProps) {
+  const handleBackdropContextMenu = (event: MouseEvent) => {
+    event.preventDefault();
+    onClose();
+  };
+
   return (
     <>
       <Box
-        className="fixed inset-0 z-40"
+        className={CONTEXT_MENU_STYLES.backdrop}
         onClick={onClose}
-        onContextMenu={(e: MouseEvent) => {
-          e.preventDefault();
-          onClose();
-        }}
+        onContextMenu={handleBackdropContextMenu}
       />
+
       <Box
         role="menu"
-        className="fixed z-50 flex w-52 flex-col rounded-md border border-neutral-200 bg-surface-card p-1 shadow-md"
-        style={{ left: menu.x, top: menu.y }}
+        className={CONTEXT_MENU_STYLES.container}
+        style={{
+          left: menu.x,
+          top: menu.y,
+        }}
       >
         {actions.map((action) => (
           <Button
             key={action.label}
             variant="ghost"
             role="menuitem"
-            className="h-7 justify-start px-2 font-normal"
+            className={CONTEXT_MENU_STYLES.action}
             onClick={() => {
               action.onSelect();
               onClose();
@@ -252,7 +346,11 @@ function TabContextMenu({ menu, actions, onClose }: TabContextMenuProps) {
   );
 }
 
-/** Browser-style tabs. Right click opens the tab's actions, middle click closes it. */
+// -----------------------------------------------------------------------------
+// Main component
+// -----------------------------------------------------------------------------
+
+/** Browser-style tabs with scrolling, context actions and middle-click closing. */
 export function TabStrip({
   tabs,
   activeId,
@@ -264,74 +362,102 @@ export function TabStrip({
   scrollRightLabel,
 }: TabStripProps) {
   const strip = useRef<HTMLDivElement>(null);
+
   const [menu, setMenu] = useState<MenuState | null>(null);
+
   const edges = useScrollEdges(strip, tabs.length);
 
+  const menuActions = menu && contextActions ? contextActions(menu.tabId) : [];
+
+  // ---------------------------------------------------------------------------
+  // Effects
+  // ---------------------------------------------------------------------------
+
   useEffect(() => {
-    strip.current
-      ?.querySelector(`[data-tab-id="${activeId}"]`)
-      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    strip.current?.querySelector(`[data-tab-id="${activeId}"]`)?.scrollIntoView({
+      inline: "nearest",
+      block: "nearest",
+    });
   }, [activeId, tabs.length]);
 
-  const scrollBy = (dx: number) => strip.current?.scrollBy({ left: dx, behavior: "smooth" });
-  const menuActions = menu && contextActions ? contextActions(menu.tabId) : [];
+  // ---------------------------------------------------------------------------
+  // Handlers
+  // ---------------------------------------------------------------------------
+
+  const handleScroll = (direction: "left" | "right") => {
+    const offset = direction === "left" ? -SCROLL_STEP : SCROLL_STEP;
+
+    strip.current?.scrollBy({
+      left: offset,
+      behavior: "smooth",
+    });
+  };
+
+  const handleContextMenu = (event: MouseEvent, tabId: string) => {
+    if (!contextActions) return;
+
+    event.preventDefault();
+    setMenu(getTabContextMenuState(event, tabId));
+  };
+
+  const handleCloseMenu = () => {
+    setMenu(null);
+  };
+
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
 
   return (
     <Box className="flex h-full min-w-0 flex-1 items-center">
-      {edges.left ? (
-        <Button
-          variant="ghost"
-          iconOnly
-          icon={<ChevronLeft />}
-          aria-label={scrollLeftLabel}
-          className="shrink-0 text-neutral-500"
-          onClick={() => scrollBy(-200)}
+      {edges.left && (
+        <ScrollButton
+          direction="left"
+          label={scrollLeftLabel}
+          onClick={() => handleScroll("left")}
         />
-      ) : null}
+      )}
+
       <Box
         ref={strip}
         role="tablist"
         aria-label={ariaLabel}
         className="flex h-full min-w-0 items-center overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {tabs.map((tab, i) => {
+        {tabs.map((tab, index) => {
           const active = tab.id === activeId;
-          const dividerLit = i > 0 && !active && tabs[i - 1]?.id !== activeId;
+
+          const dividerLit = !active && getDividerState(index, tabs, activeId);
+
           return (
-            <Fragment key={tab.id}>
-              {i > 0 ? <TabDivider lit={dividerLit} /> : null}
+            <Fragment key={getTabKey(tab)}>
+              {index > 0 && <TabDivider lit={dividerLit} />}
+
               <Tab
                 tab={tab}
                 active={active}
                 onActivate={onActivate}
                 onClose={onClose}
                 onContextMenu={
-                  contextActions
-                    ? (e) => {
-                        e.preventDefault();
-                        setMenu({ tabId: tab.id, x: e.clientX, y: e.clientY });
-                      }
-                    : undefined
+                  contextActions ? (event) => handleContextMenu(event, tab.id) : undefined
                 }
               />
             </Fragment>
           );
         })}
       </Box>
-      {edges.right ? (
-        <Button
-          variant="ghost"
-          iconOnly
-          icon={<ChevronRight />}
-          aria-label={scrollRightLabel}
-          className="shrink-0 text-neutral-500"
-          onClick={() => scrollBy(200)}
-        />
-      ) : null}
 
-      {menu && menuActions.length > 0 ? (
-        <TabContextMenu menu={menu} actions={menuActions} onClose={() => setMenu(null)} />
-      ) : null}
+      {edges.right && (
+        <ScrollButton
+          direction="right"
+          label={scrollRightLabel}
+          onClick={() => handleScroll("right")}
+        />
+      )}
+
+      {menu && menuActions.length > 0 && (
+        <TabContextMenu menu={menu} actions={menuActions} onClose={handleCloseMenu} />
+      )}
     </Box>
   );
 }

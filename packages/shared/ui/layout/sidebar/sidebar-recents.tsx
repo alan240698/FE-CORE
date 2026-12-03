@@ -3,7 +3,21 @@ import type { LucideIcon } from "lucide-react";
 import { Box } from "../../atoms/box";
 import { renderShellSidebarIcon, ShellSidebar } from "./shell-sidebar";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01).
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const DEFAULT_MAX_ITEMS = 5;
+
+const RECENTS_STYLES = {
+  divider: "mx-1 border-t border-neutral-200/80",
+} as const;
+
+const RECENTS_ICON = <History />;
+
+// -----------------------------------------------------------------------------
+// Types
+// -----------------------------------------------------------------------------
 
 export interface SidebarRecentItem {
   id: string;
@@ -21,43 +35,66 @@ export interface SidebarRecentsProps {
   max?: number;
   /** The visible heading, e.g. "Recents". */
   label: string;
-  /** Accessible name of the inner nav landmark - defaults to `label` when the two
-   * happen to read the same; pass a fuller phrase (e.g. "Recently visited pages")
-   * when they should differ, matching `SidebarPinnedLabels`'s own
-   * heading/sectionAriaLabel split for the same kind of sub-list. */
+  /** Accessible name of the inner nav landmark. */
   sectionAriaLabel?: string;
 }
 
-/** The pages opened last, as a group that opens and closes, under a divider. Nothing is drawn when the list is empty. */
-export function SidebarRecents({ items, max = 5, label, sectionAriaLabel }: SidebarRecentsProps) {
-  const shown = items.slice(0, max);
-  if (shown.length === 0) return null;
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+/** Converts recent items into ShellSidebar child rows. */
+function toSidebarItems(items: SidebarRecentItem[]) {
+  return items.map((item) => ({
+    id: item.id,
+    label: item.label,
+    caption: item.caption,
+    icon: renderShellSidebarIcon(item.icon),
+    active: item.active,
+    onSelect: item.onSelect,
+  }));
+}
+
+// -----------------------------------------------------------------------------
+// Component
+// -----------------------------------------------------------------------------
+
+/** The pages opened last, as a group that opens and closes, under a divider. */
+export function SidebarRecents({
+  items,
+  max = DEFAULT_MAX_ITEMS,
+  label,
+  sectionAriaLabel,
+}: SidebarRecentsProps) {
+  // Derived data
+  const shownItems = items.slice(0, max);
+  const hasItems = shownItems.length > 0;
+
+  const navigationLabel = sectionAriaLabel ?? label;
+
+  const recentRows = toSidebarItems(shownItems);
+
+  const sections = [
+    {
+      label: "",
+      items: [
+        {
+          label,
+          icon: RECENTS_ICON,
+          brandTrace: true,
+          children: recentRows,
+        },
+      ],
+    },
+  ];
+
+  if (!hasItems) return null;
+
   return (
     <>
-      <Box aria-hidden className="mx-1 border-t border-neutral-200/80" />
-      <ShellSidebar
-        ariaLabel={sectionAriaLabel ?? label}
-        sections={[
-          {
-            label: "",
-            items: [
-              {
-                label,
-                icon: <History />,
-                brandTrace: true,
-                children: shown.map((item) => ({
-                  id: item.id,
-                  label: item.label,
-                  caption: item.caption,
-                  icon: renderShellSidebarIcon(item.icon),
-                  active: item.active,
-                  onSelect: item.onSelect,
-                })),
-              },
-            ],
-          },
-        ]}
-      />
+      <Box aria-hidden className={RECENTS_STYLES.divider} />
+
+      <ShellSidebar ariaLabel={navigationLabel} sections={sections} />
     </>
   );
 }
