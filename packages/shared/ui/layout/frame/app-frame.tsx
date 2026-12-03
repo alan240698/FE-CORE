@@ -11,9 +11,9 @@ import {
   useState,
 } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { Box } from "../atoms/box";
-import { cn } from "../utils/cn";
-import { FOCUSABLE_SELECTOR, useFocusTrap } from "../../hooks/useFocusTrap";
+import { Box } from "../../atoms/box";
+import { cn } from "../../utils/cn";
+import { FOCUSABLE_SELECTOR, useFocusTrap } from "../../../hooks/useFocusTrap";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01), replacing the
 // previous static AppShell (see packages/shared/index.ts's own comment on why). This

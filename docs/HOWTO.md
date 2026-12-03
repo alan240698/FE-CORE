@@ -13,7 +13,7 @@ component (rule-of-2, see `docs/HANDBOOK.md` section 2). A component used in onl
 module belongs in `modules/<module>/components/` (or `app/components/` if it's used in
 only 1 app and isn't a business module — see `apps/shell/app/components/Nav.tsx`).
 
-**Steps** (real example: `packages/shared/ui/layout/page-header.tsx`, created when
+**Steps** (real example: `packages/shared/ui/layout/frame/page-header.tsx`, created when
 `apps/shell/app/page.tsx` and `apps/it-ticket/app/page.tsx` were found to have the exact
 same duplicated markup):
 
@@ -48,7 +48,7 @@ same duplicated markup):
 3. Add the export to that package/module's `index.ts` (its ONE public surface — named
    export, never `export *`, see `docs/HANDBOOK.md` section 1).
 4. If it's in `packages/shared/ui/`: add a matching `<name>.stories.tsx` in the SAME
-   subfolder (see `packages/shared/ui/layout/page-header.stories.tsx` as a template)
+   subfolder (see `packages/shared/ui/layout/frame/page-header.stories.tsx` as a template)
    — every shared UI component has a story alongside it.
 5. Styling ONLY uses the tokens already defined in `packages/tailwind-config/theme.css`
    (`--color-ag-*`, `--font-*`) — never hardcode an arbitrary hex/px value (see

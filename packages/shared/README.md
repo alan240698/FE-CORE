@@ -18,9 +18,14 @@ ui/        - UI primitives (lowercase.tsx file names - shadcn/ui convention, del
              organized into subfolders by category (2026-12-01):
   atoms/         - generic, composable primitives (Box, Typography, Button, Badge,
                    Link, Avatar, Divider) - no business/layout semantics of their own
-  layout/        - the app frame/sidebar/header family (AppFrame, AppSidebar,
-                   AppHeader, ShellSidebar, TabStrip, Breadcrumb, ProductSwitcher,
-                   PageBody, PageHeader, LanguageSwitcher, Sidebar*)
+  layout/        - everything chrome-related, itself split once it outgrew ~5 files
+                   (2026-12-03):
+    frame/           - the page skeleton/slots (AppFrame, AppSidebar, AppHeader,
+                       PageBody, PageHeader)
+    sidebar/         - what fills that sidebar slot (ShellSidebar, ProductSwitcher,
+                       SidebarAccount, SidebarPinned, SidebarRecents, SidebarSearch)
+    Breadcrumb, LanguageSwitcher, TabStrip - stay directly under layout/, each
+    independent enough that a 3rd bucket wouldn't earn its keep
   overlays/      - portal/floating UI (Menu, CommandPalette, NewTabDialog,
                    NotificationsMenu, PanelSearchField)
   data-display/  - Table

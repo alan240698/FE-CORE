@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { CommandPaletteTrigger } from "../overlays/command-palette";
-import type { CommandPaletteTriggerLabels } from "../overlays/command-palette";
+import { CommandPaletteTrigger } from "../../overlays/command-palette";
+import type { CommandPaletteTriggerLabels } from "../../overlays/command-palette";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01).
 

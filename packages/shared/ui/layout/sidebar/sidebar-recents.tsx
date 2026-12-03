@@ -1,6 +1,6 @@
 import { History } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Box } from "../atoms/box";
+import { Box } from "../../atoms/box";
 import { renderShellSidebarIcon, ShellSidebar } from "./shell-sidebar";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01).

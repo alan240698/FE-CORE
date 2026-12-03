@@ -1,5 +1,5 @@
 import type React from "react";
-import { cn } from "../utils/cn";
+import { cn } from "../../utils/cn";
 
 // Extracted because apps/shell/app/page.tsx and apps/it-ticket/app/page.tsx both had the
 // exact same title row (heading + one action slot) duplicated byte-for-byte - see

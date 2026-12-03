@@ -26,18 +26,25 @@ Full rationale: `docs/HANDBOOK.md` §2-3, `docs/HOWTO.md` §1-2.
    `app/components/` is `PascalCase.tsx`. Never mix the two naming conventions in one
    directory. `ui/` itself is organized into subfolders by category —
    `atoms/` (Box, Typography, Button, Badge, Link, Avatar, Divider — generic,
-   composable primitives with no business/layout semantics), `layout/` (the app
-   frame/sidebar/header family — AppFrame, AppSidebar, AppHeader, ShellSidebar,
-   TabStrip, Breadcrumb, ProductSwitcher, PageBody, PageHeader, LanguageSwitcher,
-   Sidebar*), `overlays/` (portal/floating UI — Menu, CommandPalette, NewTabDialog,
+   composable primitives with no business/layout semantics), `layout/` (everything
+   chrome-related, itself split into 2 further subfolders once it grew past ~5 files -
+   `frame/` (the page skeleton/slots - AppFrame, AppSidebar, AppHeader, PageBody,
+   PageHeader) and `sidebar/` (what actually fills that sidebar slot - ShellSidebar,
+   ProductSwitcher, SidebarAccount, SidebarPinned, SidebarRecents, SidebarSearch) -
+   with Breadcrumb, LanguageSwitcher, and TabStrip staying directly under `layout/`
+   itself, each independent enough that forcing it into a 3rd bucket wouldn't earn its
+   keep), `overlays/` (portal/floating UI — Menu, CommandPalette, NewTabDialog,
    NotificationsMenu, PanelSearchField), `data-display/` (Table), `feedback/`
    (ErrorFallback), and `utils/` (cn, the polymorphic-ref helper, non-component
    constants — no React components). A new component goes in the subfolder matching
-   what it IS, not where its first caller happens to live. This subfolder split
-   (2026-12-01) does NOT reintroduce per-subfolder barrel files — the root
-   `packages/shared/index.ts` still re-exports every component directly from its own
-   file (`./ui/atoms/box`, `./ui/layout/app-frame`, ...), never through an
-   intermediate `./ui/atoms/index.ts`, so tree-shaking is unaffected (see
+   what it IS, not where its first caller happens to live; a subfolder that grows past
+   ~5-6 unrelated-ish files is itself a signal to look for a further split, the same
+   reasoning that produced `layout/frame/` and `layout/sidebar/` (2026-12-03). This
+   subfolder split (2026-12-01, deepened 2026-12-03) does NOT reintroduce
+   per-subfolder barrel files — the root `packages/shared/index.ts` still re-exports
+   every component directly from its own file (`./ui/atoms/box`,
+   `./ui/layout/frame/app-frame`, `./ui/layout/sidebar/shell-sidebar`, ...), never
+   through an intermediate `./ui/atoms/index.ts`, so tree-shaking is unaffected (see
    `packages/shared/index.ts`'s own comment on why a barrel-of-barrels was
    specifically avoided).
 5. Loading/error states use `role="status"`/`role="alert"` (implicit ARIA live

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Box } from "../atoms/box";
-import { Typography } from "../atoms/typography";
+import { Box } from "../../atoms/box";
+import { Typography } from "../../atoms/typography";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01). `title`/
 // `subtitle` are page content supplied by the caller, not UI chrome text, so no i18n

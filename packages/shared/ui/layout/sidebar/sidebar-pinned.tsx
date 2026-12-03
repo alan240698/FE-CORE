@@ -3,11 +3,11 @@
 import { Check, ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { Box } from "../atoms/box";
-import { Button } from "../atoms/button";
+import { Box } from "../../atoms/box";
+import { Button } from "../../atoms/button";
 import { renderShellSidebarIcon, ShellSidebar } from "./shell-sidebar";
 import type { ShellSidebarItem } from "./shell-sidebar";
-import { Typography } from "../atoms/typography";
+import { Typography } from "../../atoms/typography";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01). Every visible
 // string is a required prop, no English default (.claude/rules/general.md #3) - the

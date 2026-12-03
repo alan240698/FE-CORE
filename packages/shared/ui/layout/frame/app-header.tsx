@@ -2,8 +2,8 @@
 
 import { Menu, Plus } from "lucide-react";
 import type { ReactNode } from "react";
-import { Box } from "../atoms/box";
-import { Button } from "../atoms/button";
+import { Box } from "../../atoms/box";
+import { Button } from "../../atoms/button";
 import { useAppFrame } from "./app-frame";
 
 // Replaces the previous static-bar AppHeader (see packages/shared/index.ts's own

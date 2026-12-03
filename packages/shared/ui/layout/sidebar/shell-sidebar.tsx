@@ -4,12 +4,12 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Badge } from "../atoms/badge";
-import { Box } from "../atoms/box";
-import { cn } from "../utils/cn";
-import { Divider } from "../atoms/divider";
-import { Typography } from "../atoms/typography";
-import { useStoredFlag } from "../../hooks/useStoredFlag";
+import { Badge } from "../../atoms/badge";
+import { Box } from "../../atoms/box";
+import { cn } from "../../utils/cn";
+import { Divider } from "../../atoms/divider";
+import { Typography } from "../../atoms/typography";
+import { useStoredFlag } from "../../../hooks/useStoredFlag";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01), with ONE
 // deliberate simplification: the template's own ShellSidebar also supports an

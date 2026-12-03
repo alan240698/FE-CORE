@@ -1,8 +1,8 @@
 import { House, Ticket } from "lucide-react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { AppSidebar } from "./app-sidebar";
-import { ShellSidebar } from "./shell-sidebar";
-import { SidebarAccount } from "./sidebar-account";
+import { ShellSidebar } from "../sidebar/shell-sidebar";
+import { SidebarAccount } from "../sidebar/sidebar-account";
 
 const meta: Meta<typeof AppSidebar> = {
   title: "shared/ui/AppSidebar",

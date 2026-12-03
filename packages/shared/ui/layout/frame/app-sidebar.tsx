@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Box } from "../atoms/box";
-import { cn } from "../utils/cn";
+import { Box } from "../../atoms/box";
+import { cn } from "../../utils/cn";
 
 // Replaces the previous static-nav-list AppSidebar (see packages/shared/index.ts's
 // own comment and app-frame.tsx's doc comment) - ported from

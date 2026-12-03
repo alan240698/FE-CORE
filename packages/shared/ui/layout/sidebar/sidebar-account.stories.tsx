@@ -1,6 +1,6 @@
 import { Settings } from "lucide-react";
 import type { Meta, StoryObj } from "@storybook/react";
-import { Button } from "../atoms/button";
+import { Button } from "../../atoms/button";
 import { SidebarAccount } from "./sidebar-account";
 
 const meta: Meta<typeof SidebarAccount> = {

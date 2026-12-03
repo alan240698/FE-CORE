@@ -2,10 +2,10 @@
 
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useRef, useState } from "react";
-import { Box } from "../atoms/box";
-import { Button } from "../atoms/button";
-import { Menu, MenuItem } from "../overlays/menu";
-import { Typography } from "../atoms/typography";
+import { Box } from "../../atoms/box";
+import { Button } from "../../atoms/button";
+import { Menu, MenuItem } from "../../overlays/menu";
+import { Typography } from "../../atoms/typography";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01), with 2
 // deliberate changes: `next/image` -> plain `<img>` (this package stays Next.js-free,

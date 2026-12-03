@@ -4,8 +4,8 @@ import { AppFrame } from "./app-frame";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
 import { PageBody } from "./page-body";
-import { ShellSidebar } from "./shell-sidebar";
-import { SidebarAccount } from "./sidebar-account";
+import { ShellSidebar } from "../sidebar/shell-sidebar";
+import { SidebarAccount } from "../sidebar/sidebar-account";
 
 const meta: Meta<typeof AppFrame> = {
   title: "shared/ui/AppFrame",

@@ -87,39 +87,39 @@ export type {
 // The full layout system (AppFrame/TabStrip/Breadcrumb/ShellSidebar/CommandPalette/
 // NewTabDialog/...), ported from /home/luong/streamlined-intranet-layout (2026-12-01),
 // replacing the previous static AppShell/AppSidebar/AppHeader skeleton.
-export { AppFrame, useAppFrame } from "./ui/layout/app-frame";
-export type { AppFrameProps } from "./ui/layout/app-frame";
-export { AppSidebar } from "./ui/layout/app-sidebar";
-export type { AppSidebarProps } from "./ui/layout/app-sidebar";
-export { AppHeader } from "./ui/layout/app-header";
-export type { AppHeaderProps } from "./ui/layout/app-header";
-export { PageBody } from "./ui/layout/page-body";
-export type { PageBodyProps } from "./ui/layout/page-body";
-export { PageHeader } from "./ui/layout/page-header";
-export type { PageHeaderProps } from "./ui/layout/page-header";
+export { AppFrame, useAppFrame } from "./ui/layout/frame/app-frame";
+export type { AppFrameProps } from "./ui/layout/frame/app-frame";
+export { AppSidebar } from "./ui/layout/frame/app-sidebar";
+export type { AppSidebarProps } from "./ui/layout/frame/app-sidebar";
+export { AppHeader } from "./ui/layout/frame/app-header";
+export type { AppHeaderProps } from "./ui/layout/frame/app-header";
+export { PageBody } from "./ui/layout/frame/page-body";
+export type { PageBodyProps } from "./ui/layout/frame/page-body";
+export { PageHeader } from "./ui/layout/frame/page-header";
+export type { PageHeaderProps } from "./ui/layout/frame/page-header";
 export { LanguageSwitcher } from "./ui/layout/language-switcher";
 export type { LanguageSwitcherProps } from "./ui/layout/language-switcher";
-export { ProductSwitcher } from "./ui/layout/product-switcher";
-export type { ProductOption, ProductSwitcherProps } from "./ui/layout/product-switcher";
-export { SidebarAccount } from "./ui/layout/sidebar-account";
-export type { SidebarAccountProps } from "./ui/layout/sidebar-account";
-export { ShellSidebar } from "./ui/layout/shell-sidebar";
+export { ProductSwitcher } from "./ui/layout/sidebar/product-switcher";
+export type { ProductOption, ProductSwitcherProps } from "./ui/layout/sidebar/product-switcher";
+export { SidebarAccount } from "./ui/layout/sidebar/sidebar-account";
+export type { SidebarAccountProps } from "./ui/layout/sidebar/sidebar-account";
+export { ShellSidebar } from "./ui/layout/sidebar/shell-sidebar";
 export type {
   ShellSidebarItem,
   ShellSidebarSection,
   ShellSidebarProps,
-} from "./ui/layout/shell-sidebar";
-export { SidebarSearch } from "./ui/layout/sidebar-search";
-export type { SidebarSearchProps } from "./ui/layout/sidebar-search";
-export { SidebarPinned } from "./ui/layout/sidebar-pinned";
+} from "./ui/layout/sidebar/shell-sidebar";
+export { SidebarSearch } from "./ui/layout/sidebar/sidebar-search";
+export type { SidebarSearchProps } from "./ui/layout/sidebar/sidebar-search";
+export { SidebarPinned } from "./ui/layout/sidebar/sidebar-pinned";
 export type {
   SidebarPinGroup,
   SidebarPinnedItem,
   SidebarPinnedLabels,
   SidebarPinnedProps,
-} from "./ui/layout/sidebar-pinned";
-export { SidebarRecents } from "./ui/layout/sidebar-recents";
-export type { SidebarRecentItem, SidebarRecentsProps } from "./ui/layout/sidebar-recents";
+} from "./ui/layout/sidebar/sidebar-pinned";
+export { SidebarRecents } from "./ui/layout/sidebar/sidebar-recents";
+export type { SidebarRecentItem, SidebarRecentsProps } from "./ui/layout/sidebar/sidebar-recents";
 export { TabStrip } from "./ui/layout/tab-strip";
 export type { TabStripTab, TabStripAction, TabStripProps } from "./ui/layout/tab-strip";
 export { Breadcrumb } from "./ui/layout/breadcrumb";

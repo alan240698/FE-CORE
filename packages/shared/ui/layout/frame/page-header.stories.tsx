@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Button } from "../atoms/button";
+import { Button } from "../../atoms/button";
 import { PageHeader } from "./page-header";
 
 const meta: Meta<typeof PageHeader> = {

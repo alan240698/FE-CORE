@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { Avatar } from "../atoms/avatar";
-import { Box } from "../atoms/box";
-import { Typography } from "../atoms/typography";
+import { Avatar } from "../../atoms/avatar";
+import { Box } from "../../atoms/box";
+import { Typography } from "../../atoms/typography";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01). Purely data-
 // driven (name/subtitle are real user data, not UI chrome text), no i18n needed here.
