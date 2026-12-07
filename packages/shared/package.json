@@ -17,6 +17,7 @@
   "dependencies": {
     "@archetype/i18n": "workspace:*",
     "clsx": "^2.1.1",
+    "dompurify": "^3.5.1",
     "lucide-react": "^1.61.0",
     "tailwind-merge": "^2.6.0"
   },

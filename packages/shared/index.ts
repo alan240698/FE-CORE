@@ -143,3 +143,51 @@ export type { Breakpoint } from "./hooks/useBreakpoint";
 export { useStoredFlag } from "./hooks/useStoredFlag";
 export { useMediaQuery, DESKTOP_QUERY } from "./hooks/useMediaQuery";
 export { useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
+
+// Common/cross-cutting hooks (2026-12-07) - researched against both the real backend
+// contract (archetype-intranet-new) and established library patterns before being
+// built; see usePagination.ts's own doc comment for the full rationale, and each
+// individual hook's own doc comment for what it is/isn't built against.
+export { usePagination } from "./hooks/usePagination";
+export type { UsePaginationOptions, UsePaginationResult } from "./hooks/usePagination";
+export { useSort } from "./hooks/useSort";
+export type { SortDirection, UseSortOptions, UseSortResult } from "./hooks/useSort";
+export { useFilter } from "./hooks/useFilter";
+export type { UseFilterOptions, UseFilterResult } from "./hooks/useFilter";
+export { useCache, clearCache } from "./hooks/useCache";
+export { useLazyLoad } from "./hooks/useLazyLoad";
+export type { UseLazyLoadOptions, UseLazyLoadResult } from "./hooks/useLazyLoad";
+export { usePrefetch } from "./hooks/usePrefetch";
+export type { UsePrefetchOptions, UsePrefetchHandlers } from "./hooks/usePrefetch";
+export { useWebSocket } from "./hooks/useWebSocket";
+export type {
+  WebSocketReadyState,
+  UseWebSocketOptions,
+  UseWebSocketResult,
+} from "./hooks/useWebSocket";
+export { useRateLimit, parseRateLimitHeaders } from "./hooks/useRateLimit";
+export type { RateLimitInfo, UseRateLimitResult } from "./hooks/useRateLimit";
+export { useCaptcha } from "./hooks/useCaptcha";
+export type { UseCaptchaOptions, UseCaptchaResult } from "./hooks/useCaptcha";
+export { useSessionMonitor } from "./hooks/useSessionMonitor";
+export type { UseSessionMonitorOptions, UseSessionMonitorResult } from "./hooks/useSessionMonitor";
+export { useInputSanitizer } from "./hooks/useInputSanitizer";
+export type { UseInputSanitizerOptions, UseInputSanitizerResult } from "./hooks/useInputSanitizer";
+export { useFileUpload, validateFile } from "./hooks/useFileUpload";
+export type {
+  UploadStatus,
+  FileValidationOptions,
+  UseFileUploadOptions,
+  UseFileUploadResult,
+} from "./hooks/useFileUpload";
+export { useImageUpload, resizeImage } from "./hooks/useImageUpload";
+export type { ImageResizeOptions, UseImageUploadOptions } from "./hooks/useImageUpload";
+export { useDocumentUpload, DEFAULT_DOCUMENT_EXTENSIONS } from "./hooks/useDocumentUpload";
+export type { UseDocumentUploadOptions } from "./hooks/useDocumentUpload";
+export { useChunkUpload } from "./hooks/useChunkUpload";
+export type {
+  ChunkUploadInitResult,
+  ChunkUploadProgressEvent,
+  UseChunkUploadOptions,
+  UseChunkUploadResult,
+} from "./hooks/useChunkUpload";
