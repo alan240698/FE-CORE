@@ -6,6 +6,7 @@ import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
 import { Typography } from "../../atoms/typography";
 import { Menu, MenuItem } from "../../overlays/menu";
+import { uiMutedIcon } from "../../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -19,7 +20,7 @@ const PRODUCT_SWITCHER_STYLES = {
   text: "flex min-w-0 flex-col text-left",
   productName: "leading-none",
   brand: "leading-tight",
-  switchIcon: "shrink-0 text-neutral-500",
+  switchIcon: uiMutedIcon,
   emptyIcon: "inline-block size-3.5",
 } as const;
 

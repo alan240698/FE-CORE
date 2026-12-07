@@ -278,10 +278,7 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
       >
         {item.icon ? (
           <span
-            className={cn(
-              ICON_CLASS,
-              hasActive ? "text-neutral-900" : "text-neutral-400 group-hover:text-neutral-600",
-            )}
+            className={cn(ICON_CLASS, hasActive ? "text-neutral-900" : ROW_ICON_TONE.default)}
             aria-hidden
           >
             {item.icon}
@@ -301,7 +298,7 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
           size={14}
           className={cn(
             "shrink-0 transition-colors",
-            hasActive ? "text-neutral-700" : "text-neutral-400 group-hover:text-neutral-600",
+            hasActive ? "text-neutral-700" : ROW_ICON_TONE.default,
           )}
           aria-hidden
         />

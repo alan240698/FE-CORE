@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
 import { cn } from "../../utils/cn";
-import { uiDividerLine } from "../../utils/ui-surface";
+import { uiDividerLine, uiMutedIcon } from "../../utils/ui-surface";
 import { useAppFrame } from "./app-frame";
 
 export interface AppHeaderProps {
@@ -32,7 +32,7 @@ function renderNavigationButton(
       icon={<Menu />}
       aria-label={openNavigationLabel}
       aria-expanded={frame.sidebarOpen}
-      className="shrink-0 text-neutral-500 md:hidden"
+      className={cn(uiMutedIcon, "md:hidden")}
       onClick={frame.openSidebar}
     />
   );
@@ -48,7 +48,7 @@ function renderNewTabButton(onNewTab: AppHeaderProps["onNewTab"], newTabLabel: s
       icon={<Plus />}
       aria-label={newTabLabel}
       title={newTabLabel}
-      className="shrink-0 text-neutral-500"
+      className={uiMutedIcon}
       onClick={onNewTab}
     />
   );

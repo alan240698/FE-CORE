@@ -11,7 +11,7 @@ import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
-import { uiOverlayPanel } from "../utils/ui-surface";
+import { uiMutedIcon, uiOverlayPanel } from "../utils/ui-surface";
 import { PanelSearchField } from "./panel-search-field";
 
 // -----------------------------------------------------------------------------
@@ -344,7 +344,7 @@ function PageTitle({
         aria-hidden
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-neutral-100"
       >
-        <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-neutral-500" />
+        <Icon size={20} strokeWidth={1.75} aria-hidden className={uiMutedIcon} />
       </Box>
 
       <Box className="flex min-w-0 flex-wrap items-center gap-2">

@@ -53,3 +53,11 @@ export const uiTransitionColors = "transition-colors duration-200";
  * so colour stays each caller's own class alongside this one.
  */
 export const uiDividerLine = "h-4 w-px";
+
+/**
+ * Shared tone for a small, muted, non-interactive-looking icon (a scroll button, a
+ * "+"/menu trigger, a switcher chevron) — found duplicated verbatim across AppHeader
+ * (×2), TabStrip's scroll buttons, ProductSwitcher, SidebarPinned's edit-row icon and
+ * NewTabDialog before this constant existed.
+ */
+export const uiMutedIcon = "shrink-0 text-neutral-500";

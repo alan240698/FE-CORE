@@ -8,6 +8,7 @@ import { Button } from "../../atoms/button";
 import { Typography } from "../../atoms/typography";
 import { renderShellSidebarIcon, ShellSidebar } from "./shell-sidebar";
 import type { ShellSidebarItem } from "./shell-sidebar";
+import { uiMutedIcon } from "../../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -19,7 +20,7 @@ const PINNED_STYLES = {
   emptyMessage: "px-2 py-1",
   editList: "flex flex-col gap-0.5",
   editRow: "flex items-center gap-1 rounded-md px-2 py-1",
-  editRowIcon: "shrink-0 text-neutral-500",
+  editRowIcon: uiMutedIcon,
   editRowContent: "flex min-w-0 flex-1 flex-col pl-1.5",
   actionButton: "h-6 w-6 rounded-md text-neutral-500",
 } as const;
@@ -31,14 +32,8 @@ const MOVE_UP = -1 as const;
 const MOVE_DOWN = 1 as const;
 
 const EDIT_ACTIONS = {
-  edit: {
-    icon: Pencil,
-    variant: "edit",
-  },
-  done: {
-    icon: Check,
-    variant: "done",
-  },
+  edit: { icon: Pencil },
+  done: { icon: Check },
 } as const;
 
 // -----------------------------------------------------------------------------

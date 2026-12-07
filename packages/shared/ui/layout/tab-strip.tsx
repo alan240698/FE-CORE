@@ -8,7 +8,7 @@ import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
-import { uiDividerLine, uiFocusRing } from "../utils/ui-surface";
+import { uiDividerLine, uiFocusRing, uiMutedIcon } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -44,7 +44,7 @@ const TAB_TONE = {
   },
 } as const;
 
-const SCROLL_BUTTON_CLASS = "shrink-0 text-neutral-500";
+const SCROLL_BUTTON_CLASS = uiMutedIcon;
 
 const CONTEXT_MENU_STYLES = {
   backdrop: "fixed inset-0 z-40",
