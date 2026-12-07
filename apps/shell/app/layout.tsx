@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { getRequestLocale } from "@archetype/core/server";
-import { DEFAULT_LOCALE, isLocale, pickMessages } from "@archetype/i18n";
+import { DEFAULT_LOCALE, isLocale } from "@archetype/i18n";
 import { env } from "../env";
 import { fontVariables } from "./fonts";
 import { Providers } from "./providers";
-import { en } from "./messages/en";
-import { vi } from "./messages/vi";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,14 +19,12 @@ export const metadata: Metadata = {
 // Async Server Component - reads the locale cookie here (see @archetype/i18n's doc
 // comment) so <html lang> and every Server Component under this tree (page.tsx,
 // not-found.tsx) start in the right locale on the FIRST response, with no
-// flash-of-wrong-language. The full layout (AppFrame, tabs, dialogs - all real client
-// state now) is composed in `./providers.tsx`, a Client Component - see that file's
-// own doc comment for why this can't be done directly here (same reasoning as
-// apps/it-ticket/app/layout.tsx + providers.tsx).
+// flash-of-wrong-language. App-wide client context lives in `./providers.tsx`; the
+// workspace chrome (AppFrame, tabs, dialogs) only wraps the `(workspace)` route group
+// (`(workspace)/layout.tsx`), so the `(auth)` sign-in pages render without it.
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const rawLocale = await getRequestLocale();
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
-  const t = pickMessages(locale, { en, vi });
 
   return (
     <html lang={locale} className={`h-full antialiased ${fontVariables}`}>
@@ -39,9 +35,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         // hydration - not a real bug, just silences that false-positive warning.
         suppressHydrationWarning
       >
-        <Providers locale={locale} messages={t}>
-          {children}
-        </Providers>
+        <Providers locale={locale}>{children}</Providers>
       </body>
     </html>
   );

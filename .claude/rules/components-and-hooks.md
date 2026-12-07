@@ -131,6 +131,15 @@ desktop.tsx, mobile.tsx, new-tab-dialog.tsx}` along its real seams (pure
       check) — never a raw possibly-`0`/possibly-`""` value - same as rule 2's ternary
       preference, just inside a helper now instead of inline.
 
+14. **Never use `max-w-`/`w-`/`h-`/`size-` with `xs`, `sm` or `md`** (e.g. `max-w-sm`).
+    `packages/tailwind-config/theme.css` defines custom spacing tokens `--spacing-xs/sm/md`
+    (0.25/0.5/1rem), and Tailwind v4 resolves those size utilities from them instead of
+    the usual container sizes - `max-w-sm` compiles to `max-width: 0.5rem`, silently
+    collapsing the element (verified in the built CSS, 2026-12-07; it had broken
+    NewTabDialog's empty-state popup unnoticed). Use the numeric scale (`max-w-96` =
+    24rem) or an explicit value (`max-w-[24rem]`). `gap-`/`p-`/`m-` with these names are
+    fine - that IS the intended use of those tokens.
+
 ## Hooks
 
 1. Write a custom hook only for a real, ≥2-place need, or logic complex enough to

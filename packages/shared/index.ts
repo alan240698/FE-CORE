@@ -56,6 +56,8 @@ export type { LinkOwnProps, LinkProps, LinkVariant, LinkSize } from "./ui/atoms/
 // dropdown).
 export { Divider } from "./ui/atoms/divider";
 export type { DividerProps, DividerOrientation, DividerVariant } from "./ui/atoms/divider";
+export { TextField } from "./ui/atoms/text-field";
+export type { TextFieldProps } from "./ui/atoms/text-field";
 
 export {
   Table,

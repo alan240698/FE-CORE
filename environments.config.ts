@@ -18,18 +18,22 @@ import { z } from "zod";
  */
 const EnvironmentSchema = z.object({
   NEXT_PUBLIC_API_BASE_URL: z.string().url(),
-  // Which login screen the app shows - "sso" | "password" (packages/core/auth/
-  // authMethod.ts). Must match the backend's own AZURE_SSO_ENABLED by hand until the
-  // backend exposes it (backend ticket IAM/003). Same enum as authMethod.ts's
-  // AuthMethodSchema, inlined: this root config file can't import from a package.
-  NEXT_PUBLIC_AUTH_METHOD: z.enum(["sso", "password"]),
+  // Which login methods the login page offers - comma-separated: "sso,password" (both),
+  // "sso" or "password" (one of them). Parsed by parseAuthMethods() in
+  // packages/core/auth/authMethod.ts. Keep "sso" in sync with the backend's own
+  // AZURE_SSO_ENABLED by hand until the backend exposes it (backend ticket IAM/003).
+  // Same values as AuthMethodSchema, inlined: this root config file can't import from a
+  // package.
+  NEXT_PUBLIC_AUTH_METHODS: z
+    .string()
+    .regex(/^(sso|password)(,(sso|password))*$/, 'e.g. "sso,password", "sso" or "password"'),
 });
 
 export type SharedEnvironment = z.infer<typeof EnvironmentSchema>;
 
 export const sharedEnvironment: SharedEnvironment = EnvironmentSchema.parse({
   NEXT_PUBLIC_API_BASE_URL: "https://api.archetype-group.com",
-  NEXT_PUBLIC_AUTH_METHOD: "password",
+  NEXT_PUBLIC_AUTH_METHODS: "sso,password",
 });
 
 /**

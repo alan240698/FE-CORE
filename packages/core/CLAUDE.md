@@ -70,15 +70,18 @@ import { useAuth } from "@archetype/core";
 const { accessToken, user, permissions } = useAuth();
 ```
 
-### 4. Login methods (SSO vs password) — toggled by `NEXT_PUBLIC_AUTH_METHOD`
+### 4. Login methods (SSO and/or password) — toggled by `NEXT_PUBLIC_AUTH_METHODS`
 
 The backend has 2 real login methods (verified against `archetype-intranet-new`,
 2026-12-07): **SSO** (Azure AD, for `Employee`/`Contractor` accounts) and **password**
 (for `External` accounts). **OTP does not exist on the backend** — don't build it.
 
-- `auth/authMethod.ts` — `authMethod` (`"sso" | "password"`, from
-  `NEXT_PUBLIC_AUTH_METHOD`, set in `environments.config.ts`, typo = build fails). Keep
-  in sync by hand with the backend's `AZURE_SSO_ENABLED`. Decides which login UI shows.
+- `auth/authMethod.ts` — `authMethods` (the enabled subset of `"sso" | "password"`, in
+  display order, parsed by `parseAuthMethods()` from `NEXT_PUBLIC_AUTH_METHODS` =
+  `"sso,password"` (both, the default) | `"sso"` | `"password"`, set in
+  `environments.config.ts`; typo or empty list = build fails). Keep `"sso"` in sync by
+  hand with the backend's `AZURE_SSO_ENABLED`. The login page shows one form per
+  enabled method, separated by an "or" divider.
 - `auth/authSession.ts` — `sessionApi`: `useLoginMutation()` (password),
   `getSsoStartUrl()` + `useExchangeSsoMutation()` (SSO), `useLogoutMutation()`. Each
   dispatches `setCredentials`/`clearCredentials` itself.

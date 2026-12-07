@@ -203,7 +203,7 @@ export function NewTabDialog({
           aria-label={labels.dialogAriaLabel}
           className={cn(
             uiOverlayPanel,
-            "motion-switcher-pop relative flex w-full max-w-sm flex-col items-center gap-3 rounded-xl border p-6",
+            "motion-switcher-pop relative flex w-full max-w-96 flex-col items-center gap-3 rounded-xl border p-6",
           )}
         >
           <Typography size="sm" tone="muted" className="text-center">

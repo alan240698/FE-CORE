@@ -3,7 +3,7 @@ export type { AuthState, AuthUser, SetCredentialsPayload, SessionStatus } from "
 export { useAuth } from "./useAuth";
 export { createBaseQueryWithReauth, jwtBearerStrategy } from "./authApi";
 export type { AuthStrategy } from "./authStrategy";
-export { authMethod, AUTH_METHODS } from "./authMethod";
+export { authMethods, AUTH_METHODS, DEFAULT_AUTH_METHODS, parseAuthMethods } from "./authMethod";
 export type { AuthMethod } from "./authMethod";
 export {
   sessionApi,
@@ -17,3 +17,18 @@ export { refreshSession } from "./sessionClient";
 export { SessionBootstrap } from "./SessionBootstrap";
 export { SESSION_API_BASE } from "./sessionContract";
 export type { SessionPayload } from "./sessionContract";
+export {
+  LOGIN_PATH,
+  SSO_CALLBACK_PATH,
+  DEFAULT_AFTER_SIGN_IN_PATH,
+  RETURN_TO_PARAM,
+  SSO_CODE_PARAM,
+  resolveReturnTo,
+  buildLoginPath,
+  buildSsoCallbackPath,
+} from "./authRoutes";
+export { AUTH_ERROR_KINDS, getAuthErrorKind } from "./authErrors";
+export type { AuthErrorKind } from "./authErrors";
+export { navigateAfterSignIn, startSsoSignIn } from "./signInNavigation";
+export { useRedirectWhenSignedIn, usePasswordSignIn, useSsoCallback } from "./signInHooks";
+export type { PasswordSignIn, SsoCallbackState } from "./signInHooks";

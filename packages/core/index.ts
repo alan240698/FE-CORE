@@ -8,7 +8,7 @@ export { setCredentials, clearCredentials, authReducer, useAuth, SESSION_STATUSE
 export type { AuthState, AuthUser, SetCredentialsPayload, SessionStatus } from "./auth";
 export { createBaseQueryWithReauth, jwtBearerStrategy } from "./auth";
 export type { AuthStrategy } from "./auth";
-export { authMethod, AUTH_METHODS } from "./auth";
+export { authMethods, AUTH_METHODS, DEFAULT_AUTH_METHODS, parseAuthMethods } from "./auth";
 export type { AuthMethod } from "./auth";
 export {
   sessionApi,
@@ -21,6 +21,24 @@ export {
   SESSION_API_BASE,
 } from "./auth";
 export type { LoginCredentials, SessionPayload } from "./auth";
+export {
+  LOGIN_PATH,
+  SSO_CALLBACK_PATH,
+  DEFAULT_AFTER_SIGN_IN_PATH,
+  RETURN_TO_PARAM,
+  SSO_CODE_PARAM,
+  resolveReturnTo,
+  buildLoginPath,
+  buildSsoCallbackPath,
+  AUTH_ERROR_KINDS,
+  getAuthErrorKind,
+  navigateAfterSignIn,
+  startSsoSignIn,
+  useRedirectWhenSignedIn,
+  usePasswordSignIn,
+  useSsoCallback,
+} from "./auth";
+export type { AuthErrorKind, PasswordSignIn, SsoCallbackState } from "./auth";
 
 export { makeStore, baseApi } from "./store";
 export type { AppStore, RootState, AppDispatch, ReducersMapObject, InferRootState } from "./store";
@@ -30,6 +48,9 @@ export { useGetMenuQuery } from "./menu/useMenu";
 export type { MenuItem } from "./menu/useMenu";
 
 export { useQueryParam } from "./url/useQueryParam";
+export { sanitizeReturnPath } from "./url/sanitizeReturnPath";
+export { readSearchParam } from "./url/readSearchParam";
+export type { SearchParamsRecord } from "./url/readSearchParam";
 
 export { parseApiResponse } from "./api-client/parseApiResponse";
 
