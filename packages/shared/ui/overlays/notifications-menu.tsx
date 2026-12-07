@@ -7,6 +7,7 @@ import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
+import { uiOverlayPanel } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Types
@@ -293,7 +294,10 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
               right: position?.right ?? VIEWPORT_MARGIN,
               visibility: position ? "visible" : "hidden",
             }}
-            className="fixed z-50 flex max-h-[70vh] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface-card shadow-xl focus:outline-none"
+            className={cn(
+              uiOverlayPanel,
+              "fixed z-50 flex max-h-[70vh] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border focus:outline-none",
+            )}
           >
             <Box className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-4 py-2">
               <Typography as="span" size="sm" weight="semibold">

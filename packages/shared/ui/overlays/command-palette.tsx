@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
 import { CONTROL_SIZE } from "../utils/control-size";
+import { uiControl, uiControlShadow, uiOverlayPanel } from "../utils/ui-surface";
 import { PanelSearchField } from "./panel-search-field";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
@@ -256,7 +257,10 @@ function CommandPalettePanel({
         aria-modal="true"
         aria-label={labels.dialogLabel}
         tabIndex={-1}
-        className="motion-switcher-pop relative flex max-h-[min(32rem,70vh)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-neutral-200 bg-surface-card shadow-xl"
+        className={cn(
+          uiOverlayPanel,
+          "motion-switcher-pop relative flex max-h-[min(32rem,70vh)] w-full max-w-lg flex-col overflow-hidden rounded-lg border",
+        )}
       >
         <PanelSearchField
           ref={inputRef}
@@ -376,7 +380,9 @@ export function CommandPaletteTrigger({
         collapsed
           ? "mx-auto h-8 w-8 justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
           : cn(
-              "ui-control ui-control-shadow w-full gap-2 text-left",
+              uiControl,
+              uiControlShadow,
+              "w-full gap-2 text-left",
               CONTROL_SIZE.sm.height,
               CONTROL_SIZE.sm.paddingX,
             ),

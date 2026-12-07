@@ -11,6 +11,7 @@ import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
+import { uiOverlayPanel } from "../utils/ui-surface";
 import { PanelSearchField } from "./panel-search-field";
 
 // -----------------------------------------------------------------------------
@@ -729,7 +730,10 @@ function NewTabSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="motion-sheet-up relative flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-neutral-200 bg-surface-card pb-[env(safe-area-inset-bottom)] shadow-xl"
+        className={cn(
+          uiOverlayPanel,
+          "motion-sheet-up relative flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)]",
+        )}
       >
         <Box aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-neutral-300" />
 
@@ -1248,7 +1252,10 @@ export function NewTabDialog({
           role="dialog"
           aria-modal="true"
           aria-label={labels.dialogAriaLabel}
-          className="motion-switcher-pop relative flex w-full max-w-sm flex-col items-center gap-3 rounded-xl border border-neutral-200 bg-surface-card p-6 shadow-xl"
+          className={cn(
+            uiOverlayPanel,
+            "motion-switcher-pop relative flex w-full max-w-sm flex-col items-center gap-3 rounded-xl border p-6",
+          )}
         >
           <Typography size="sm" tone="muted" className="text-center">
             {labels.noAreasMessage}
@@ -1303,7 +1310,10 @@ export function NewTabDialog({
         role="dialog"
         aria-modal="true"
         aria-label={labels.dialogAriaLabel}
-        className="motion-switcher-pop relative flex h-[min(34rem,76vh)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface-card shadow-xl"
+        className={cn(
+          uiOverlayPanel,
+          "motion-switcher-pop relative flex h-[min(34rem,76vh)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border",
+        )}
       >
         <PanelSearchField
           ref={input}

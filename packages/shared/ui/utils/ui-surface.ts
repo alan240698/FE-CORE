@@ -16,3 +16,16 @@ export const uiControlShadow = "ui-control-shadow";
 
 /** Shared dropdown panel surface style. */
 export const uiDropdownPanel = "ui-dropdown-panel";
+
+/**
+ * Shared surface for a large floating overlay panel (a modal dialog, a sheet, a
+ * popover card) — a card's border colour, background and drop shadow. Distinct from
+ * `uiDropdownPanel` (a different background/shadow recipe, scoped to Menu's small
+ * anchored dropdown) — found duplicated verbatim across CommandPalette, NewTabDialog
+ * (×3) and NotificationsMenu before this constant existed. Deliberately does NOT
+ * include the border's own width/side (`border` vs `border-t`) - NewTabDialog's mobile
+ * sheet is flush with 3 viewport edges and only wants a top border, so that stays each
+ * caller's own class alongside this one, next to its corner radius, sizing, layout
+ * (`flex flex-col`, `max-w-*`, ...) and entrance animation class.
+ */
+export const uiOverlayPanel = "border-neutral-200 bg-surface-card shadow-xl";
