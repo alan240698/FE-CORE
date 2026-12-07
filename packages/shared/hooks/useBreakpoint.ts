@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMediaQuery } from "./useMediaQuery";
 
 // Matches Tailwind v4's own DEFAULT breakpoint scale exactly (packages/tailwind-config
 // doesn't override these - see theme.css) - this is the SAME breakpoint set every
@@ -21,14 +21,14 @@ export type Breakpoint = keyof typeof BREAKPOINTS;
  * docs/HANDBOOK.md section 10 - reach for this hook only when the decision is which
  * COMPONENT to render, not how to style one).
  *
- * SSR-safe BY DESIGN, not by accident: always starts `false` (matching what the
- * server rendered - there is no viewport yet) and only corrects itself in an effect,
- * AFTER mount. This means the very first client paint intentionally shows the "narrow"
- * result for one tick, even on a wide screen - the deliberate, standard trade-off
- * that avoids a hydration mismatch (see the original hooks-catalog brief's own
- * warning: "don't create a browser hook that reads window during render without
- * an SSR strategy" - reading `window.matchMedia` during the INITIAL render,
- * before mount, is exactly what this avoids).
+ * A thin wrapper over `useMediaQuery` (same `useSyncExternalStore` subscription, no
+ * second matchMedia implementation) - this file used to hand-roll its own
+ * useState/useEffect subscription, duplicating `useMediaQuery`'s job with a strictly
+ * weaker SSR strategy (an extra post-mount render to correct from `false`, where
+ * `useSyncExternalStore` gets the real value in the same render). `serverValue: false`
+ * preserves this hook's own documented contract: always `false` on the server and the
+ * first client render (matching what the server rendered, since there is no viewport
+ * yet), never `useMediaQuery`'s own default of `true`.
  *
  * STATUS (2026-11-27): 0 real consumer in apps/ yet - only this file's own test.
  * TRIGGER to wire up a real consumer: a component needs to mount/unmount a genuinely
@@ -44,17 +44,5 @@ export type Breakpoint = keyof typeof BREAKPOINTS;
  * scaffolded, or by 2027-02-28, whichever comes first, revisit this file then.
  */
 export function useBreakpoint(breakpoint: Breakpoint): boolean {
-  const query = `(min-width: ${BREAKPOINTS[breakpoint]}px)`;
-  const [matches, setMatches] = useState(false);
-
-  useEffect(() => {
-    const mql = window.matchMedia(query);
-    setMatches(mql.matches);
-
-    const handleChange = (event: MediaQueryListEvent) => setMatches(event.matches);
-    mql.addEventListener("change", handleChange);
-    return () => mql.removeEventListener("change", handleChange);
-  }, [query]);
-
-  return matches;
+  return useMediaQuery(`(min-width: ${BREAKPOINTS[breakpoint]}px)`, false);
 }

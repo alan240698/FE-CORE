@@ -41,15 +41,14 @@ describe("useBreakpoint", () => {
     vi.unstubAllGlobals();
   });
 
-  // NOTE: `renderHook` (React Testing Library) wraps its initial render in `act()`,
-  // which flushes effects SYNCHRONOUSLY before returning - unlike a real browser,
-  // where React hydrates against the server-rendered HTML first and only runs effects
-  // afterward. So this test harness cannot observe the pre-effect "false" tick the
-  // way a real hydration pass would; that guarantee is structural instead (the
-  // `useState(false)` initializer never reads `window`/`matchMedia` - see
-  // useBreakpoint.ts's own doc comment) and is reviewed at the source, not asserted
-  // here. What IS tested below is the part that both environments share: the value is
-  // read via matchMedia inside an effect, with the correct query, and stays in sync.
+  // NOTE: `renderHook` (React Testing Library) renders on the client from the start,
+  // unlike a real browser, where React hydrates against server-rendered HTML first.
+  // So this test harness cannot observe the "false" server/first-paint value the way a
+  // real hydration pass would (`useSyncExternalStore`'s `getServerSnapshot` path, used
+  // via `useMediaQuery`'s `serverValue` argument, is reviewed at the source instead -
+  // see useBreakpoint.ts's own doc comment). What IS tested below is the part that
+  // both environments share: the value is read via matchMedia, with the correct
+  // query, and stays in sync.
 
   it("corrects to the real value right after mount (post-effect)", async () => {
     const { mql } = mockMatchMedia(true);
