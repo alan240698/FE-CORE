@@ -8,4 +8,5 @@ export const vi = createMessages({
   overdueSuffix: " (qua han)",
   columnTitle: "Tieu de",
   columnStatus: "Trang thai",
+  columnCreated: "Ngày tạo",
 });

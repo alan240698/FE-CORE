@@ -24,12 +24,16 @@ import { DEFAULT_LOCALE, LocaleProvider } from "@archetype/i18n";
  * reducer, keeping it genuinely reusable across modules (open/closed, same principle
  * as packages/core/store/Provider.tsx).
  */
+/** Every test renders dates in UTC, so assertions don't depend on the machine's zone
+ * or the org default. A test about another zone renders its own <LocaleProvider>. */
+export const TEST_TIME_ZONE = "UTC";
+
 export function renderWithProviders<TExtra extends ReducersMapObject>(
   ui: ReactElement,
   extraReducers?: TExtra,
 ) {
   return render(
-    <LocaleProvider initialLocale={DEFAULT_LOCALE}>
+    <LocaleProvider initialLocale={DEFAULT_LOCALE} initialTimeZone={TEST_TIME_ZONE}>
       <StoreProvider extraReducers={extraReducers}>{ui}</StoreProvider>
     </LocaleProvider>,
   );

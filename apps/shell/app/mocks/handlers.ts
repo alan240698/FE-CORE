@@ -21,7 +21,13 @@ export const MOCK_VALID_SSO_CODE = "valid-sso-code";
 
 const MOCK_SESSION = {
   accessToken: "access-token-1",
-  user: { id: "1", email: "a@archetype-group.com", displayName: "Nguyen Van A", avatarUrl: null },
+  user: {
+    id: "1",
+    email: "a@archetype-group.com",
+    displayName: "Nguyen Van A",
+    avatarUrl: null,
+    timeZone: null,
+  },
   permissions: [],
   role: "staff",
 };

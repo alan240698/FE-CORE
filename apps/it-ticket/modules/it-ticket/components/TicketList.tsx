@@ -1,6 +1,7 @@
 "use client";
 
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@archetype/shared";
+import { FormattedInstant } from "@archetype/core";
 import { pickMessages, useLocale } from "@archetype/i18n";
 import { useGetTicketsQuery } from "../store/ticketApi";
 import { setStatusFilter } from "../store/ticketSlice";
@@ -79,6 +80,7 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
             <TableRow>
               <TableHead>{t.columnTitle}</TableHead>
               <TableHead>{t.columnStatus}</TableHead>
+              <TableHead>{t.columnCreated}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -89,6 +91,9 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
                   {isOverdue(ticket) ? t.overdueSuffix : ""}
                 </TableCell>
                 <TableCell>{ticket.status}</TableCell>
+                <TableCell>
+                  <FormattedInstant value={ticket.createdAt} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -113,6 +113,29 @@ SameSite=Strict; Path=/`) — no JavaScript can read it, never in Redux or a JSO
 - **Contract** (paths, header names, payload schema) lives in ONE file both halves
   import: `auth/sessionContract.ts`. Shared test fixtures: `auth/testing/fixtures.ts`.
 
+### 4c. Showing dates — `datetime/` (the only place dates are formatted)
+
+Every module shows dates through this module; ESLint blocks the raw APIs elsewhere
+(`.claude/rules/general.md` #13 has the do/don't list).
+
+- `constants.ts` — `DATE_TIME_PRESETS` (every display format, by name),
+  `CALENDAR_DATE_PRESETS`, `INTL_LOCALE_TAGS` (`en` → `en-GB`, `vi` → `vi-VN`),
+  relative-time units, the shared tick interval. Change a format HERE, not in a screen.
+- `parse.ts` — strict `parseInstant()` (RFC 3339 with a zone only) and
+  `parseCalendarDate()`/`normalizeCalendarDate()` (`YYYY-MM-DD`; also Laravel's legacy
+  midnight-UTC `date` serialization, until backend ticket 6B).
+- `formatters.ts` — `createDateFormatter({locale, timeZone})`: pure, cached `Intl`
+  formatters; invalid input renders `INVALID_DATE_TEXT`, never "Invalid Date".
+- `schemas.ts` — `InstantSchema`, `CalendarDateSchema` for API response fields.
+- `useDateFormatter()`, `useNow()` (one shared timer, `null` during SSR/hydration),
+  `<FormattedInstant/>`, `<FormattedCalendarDate/>`, `<RelativeTime/>`.
+- Time zone: `<LocaleProvider initialTimeZone>` (`@archetype/i18n`) holds it, seeded by
+  `getRequestTimeZone()` (cookie → `NEXT_PUBLIC_DEFAULT_TIME_ZONE`); `<TimeZoneSync/>`
+  (mounted next to `<SessionBootstrap/>`) moves it to the profile zone
+  (`SessionUser.timeZone`, backend ticket 7) or, on a first visit, the browser's.
+  Server and first client render use the same zone, so dates never cause a hydration
+  mismatch.
+
 ### 5. Adding a genuinely different auth strategy (API key, a separate backend...)
 
 Only for a mechanism with a DIFFERENT credential shape — not for SSO vs password (see

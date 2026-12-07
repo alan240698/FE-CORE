@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { SessionBootstrap, StoreProvider } from "@archetype/core";
+import { SessionBootstrap, StoreProvider, TimeZoneSync } from "@archetype/core";
 import { LocaleProvider } from "@archetype/i18n";
 import type { Locale } from "@archetype/i18n";
 import {
@@ -142,10 +142,13 @@ const CURRENT_PAGE_ID: PageId = "it-ticket";
 
 export function Providers({
   locale,
+  timeZone,
   messages: t,
   children,
 }: {
   locale: Locale;
+  /** Already resolved server-side (`getRequestTimeZone()`). */
+  timeZone: string;
   messages: ItTicketMessages;
   children: React.ReactNode;
 }) {
@@ -255,9 +258,10 @@ export function Providers({
   const currentPage = findPage(CURRENT_PAGE_ID);
 
   return (
-    <LocaleProvider initialLocale={locale}>
+    <LocaleProvider initialLocale={locale} initialTimeZone={timeZone}>
       <StoreProvider extraReducers={{ ticket: ticketReducer }}>
         <SessionBootstrap />
+        <TimeZoneSync />
         <AppFrame
           sidebarDialogLabel={t.sidebarAriaLabel}
           sidebar={

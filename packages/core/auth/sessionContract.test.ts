@@ -24,7 +24,20 @@ describe("toSessionUser", () => {
       email: "a@archetype-group.com",
       displayName: "Nguyen Van A",
       avatarUrl: "https://x/a.png",
+      timeZone: null,
     });
+  });
+
+  it("takes the profile time zone once the backend sends one (backend ticket 7)", () => {
+    expect(toSessionUser(makeUserPayload({ timezone: "Europe/Paris" })).timeZone).toBe(
+      "Europe/Paris",
+    );
+  });
+
+  it("drops an invalid time zone at the boundary - it must never reach Intl", () => {
+    for (const timezone of ["Mars/Base", "<script>", "", null, undefined]) {
+      expect(toSessionUser(makeUserPayload({ timezone })).timeZone).toBeNull();
+    }
   });
 });
 
@@ -61,6 +74,7 @@ describe("toSessionPayload", () => {
         email: "a@archetype-group.com",
         displayName: "Nguyen Van A",
         avatarUrl: null,
+        timeZone: null,
       },
       permissions: ["access_admin_console"],
       role: "staff",

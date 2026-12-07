@@ -26,6 +26,9 @@ export const AuthUserPayloadSchema = z.object({
   created_at: z.string().nullable(),
   primary_role: z.string().nullable().optional(),
   sso_provider: z.string().nullable(),
+  // The user's IANA time zone - NOT sent by the backend yet (backend ticket 7); read
+  // as soon as it is. Validated in `toSessionUser()`.
+  timezone: z.string().nullable().optional(),
   granted_accesses: z.array(z.unknown()).optional(),
 });
 

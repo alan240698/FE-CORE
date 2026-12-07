@@ -16,7 +16,7 @@ describe("authReducer", () => {
   it("setCredentials keeps user/permissions/role/loginMethod when not provided", () => {
     const withUser = makeAuthState({
       accessToken: "old-token",
-      user: { id: "1", email: "a@b.com", displayName: "A", avatarUrl: null },
+      user: { id: "1", email: "a@b.com", displayName: "A", avatarUrl: null, timeZone: null },
       permissions: ["it-ticket.read"],
       role: "admin",
       loginMethod: "password",
@@ -36,7 +36,13 @@ describe("authReducer", () => {
       makeAuthState({ accessToken: "old", role: "admin", loginMethod: "password" }),
       setCredentials({
         accessToken: "new",
-        user: { id: "2", email: "c@d.com", displayName: "C", avatarUrl: "https://x/c.png" },
+        user: {
+          id: "2",
+          email: "c@d.com",
+          displayName: "C",
+          avatarUrl: "https://x/c.png",
+          timeZone: null,
+        },
         permissions: ["hrm.read"],
         role: "staff",
         loginMethod: "sso",
@@ -60,7 +66,7 @@ describe("authReducer", () => {
   it("clearCredentials resets everything and marks the session anonymous", () => {
     const loggedIn = makeAuthState({
       accessToken: "abc123",
-      user: { id: "1", email: "a@b.com", displayName: "A", avatarUrl: null },
+      user: { id: "1", email: "a@b.com", displayName: "A", avatarUrl: null, timeZone: null },
       permissions: ["it-ticket.read"],
       role: "admin",
       loginMethod: "sso",

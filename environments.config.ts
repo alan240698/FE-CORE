@@ -18,6 +18,18 @@ import { z } from "zod";
  */
 const EnvironmentSchema = z.object({
   NEXT_PUBLIC_API_BASE_URL: z.string().url(),
+  // The organisation's default IANA time zone - what dates are shown in until a
+  // viewer's own zone is known (their profile, else their browser). Parsed by
+  // parseDefaultTimeZone() in packages/core/datetime/defaultTimeZone.ts. Must be a
+  // zone the runtime's Intl knows - checked here too, so a typo fails generate-infra/CI.
+  NEXT_PUBLIC_DEFAULT_TIME_ZONE: z.string().refine((value) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: value });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "must be an IANA time zone, e.g. Asia/Ho_Chi_Minh"),
   // Which login methods the login page offers - comma-separated: "sso,password" (both),
   // "sso" or "password" (one of them). Parsed by parseAuthMethods() in
   // packages/core/auth/authMethod.ts. Keep "sso" in sync with the backend's own
@@ -34,6 +46,7 @@ export type SharedEnvironment = z.infer<typeof EnvironmentSchema>;
 export const sharedEnvironment: SharedEnvironment = EnvironmentSchema.parse({
   NEXT_PUBLIC_API_BASE_URL: "https://api.archetype-group.com",
   NEXT_PUBLIC_AUTH_METHODS: "sso,password",
+  NEXT_PUBLIC_DEFAULT_TIME_ZONE: "Asia/Ho_Chi_Minh",
 });
 
 /**

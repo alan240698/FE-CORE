@@ -20,24 +20,19 @@
 // correct for a value that must always be present, and this rule only cares about
 // literal fallbacks, not the presence/absence of one.
 
-/** @type {import('eslint').Linter.Config[]} */
+// Selectors only, not a config block: combined with the other `no-restricted-syntax`
+// selectors into ONE block in restricted-syntax.js (flat config does not merge two
+// blocks that set the same rule - the later one silently replaces the earlier).
+/** @type {Array<{selector: string, message: string}>} */
 module.exports = [
   {
-    files: ["**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "LogicalExpression[operator=/^(\\|\\||\\?\\?)$/][left.type='MemberExpression'][left.object.type='MemberExpression'][left.object.object.name='process'][left.object.property.name='env'][left.property.name=/^NEXT_PUBLIC_/][right.type='Literal']",
-          message:
-            "Don't hardcode a fallback literal for a NEXT_PUBLIC_* env var - import the " +
-            "real default/value from environments.config.ts or feature-flags.config.ts " +
-            "(or wherever it's actually defined) instead of retyping it. A 2nd literal " +
-            "copy can silently drift from the real source of truth - see " +
-            "apps/it-ticket/modules/it-ticket/featureFlags.ts for the reference fix.",
-        },
-      ],
-    },
+    selector:
+      "LogicalExpression[operator=/^(\\|\\||\\?\\?)$/][left.type='MemberExpression'][left.object.type='MemberExpression'][left.object.object.name='process'][left.object.property.name='env'][left.property.name=/^NEXT_PUBLIC_/][right.type='Literal']",
+    message:
+      "Don't hardcode a fallback literal for a NEXT_PUBLIC_* env var - import the " +
+      "real default/value from environments.config.ts or feature-flags.config.ts " +
+      "(or wherever it's actually defined) instead of retyping it. A 2nd literal " +
+      "copy can silently drift from the real source of truth - see " +
+      "apps/it-ticket/modules/it-ticket/featureFlags.ts for the reference fix.",
   },
 ];

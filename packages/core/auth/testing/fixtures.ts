@@ -54,6 +54,7 @@ export function makeSessionPayload(overrides: Partial<SessionPayload> = {}): Ses
       email: "a@archetype-group.com",
       displayName: "Nguyen Van A",
       avatarUrl: null,
+      timeZone: null,
     },
     permissions: ["access_admin_console"],
     role: "staff",

@@ -51,7 +51,7 @@ function makeTestStore(auth: AuthState = makeAuthState()) {
 
 const loggedIn = makeAuthState({
   accessToken: "access-token-1",
-  user: { id: "1", email: "a@b.com", displayName: "A", avatarUrl: null },
+  user: { id: "1", email: "a@b.com", displayName: "A", avatarUrl: null, timeZone: null },
   permissions: ["access_admin_console"],
   role: "staff",
   loginMethod: "password",

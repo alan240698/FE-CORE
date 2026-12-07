@@ -2,8 +2,8 @@
 // eslint-config-next (see apps/shell/eslint.config.mjs for usage).
 module.exports = [
   ...require("./boundaries"),
-  ...require("./no-hardcoded-paths"),
-  ...require("./no-hardcoded-env-fallback"),
+  ...require("./restricted-syntax"),
+  ...require("./datetime"),
   ...require("./code-quality"),
   ...require("./typescript-style"),
   ...require("./type-aware"),

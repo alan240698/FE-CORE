@@ -18,7 +18,13 @@ function LoggedInProbe() {
     dispatch(
       setCredentials({
         accessToken: "fake-token",
-        user: { id: "1", email: "a@b.com", displayName: "Nguyen Van A", avatarUrl: null },
+        user: {
+          id: "1",
+          email: "a@b.com",
+          displayName: "Nguyen Van A",
+          avatarUrl: null,
+          timeZone: null,
+        },
       }),
     );
   }, [dispatch]);

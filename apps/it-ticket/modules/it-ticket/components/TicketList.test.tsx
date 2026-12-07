@@ -30,6 +30,17 @@ describe("TicketList", () => {
     expect(screen.getByText(/Khong vao duoc VPN/)).toBeInTheDocument();
   });
 
+  it("shows when each ticket was created, through the shared date formatter", async () => {
+    renderWithProviders(<TicketList />, { ticket: ticketReducer });
+
+    // renderWithProviders formats in TEST_TIME_ZONE (UTC) with the "dateTime" preset.
+    const created = await screen.findByText("1 Jan 2026, 00:00");
+
+    expect(screen.getByRole("columnheader", { name: "Created" })).toBeInTheDocument();
+    expect(created.tagName).toBe("TIME");
+    expect(created).toHaveAttribute("datetime", "2026-01-01T00:00:00.000Z");
+  });
+
   // Dogfoods ticketSlice's statusFilter with a real consumer - previously wired into
   // the store (proving the Open/Closed extraReducers mechanism works) but never read
   // or dispatched by any component (see

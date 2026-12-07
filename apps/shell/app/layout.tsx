@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getRequestLocale } from "@archetype/core/server";
+import { getRequestLocale, getRequestTimeZone } from "@archetype/core/server";
 import { DEFAULT_LOCALE, isLocale } from "@archetype/i18n";
 import { env } from "../env";
 import { fontVariables } from "./fonts";
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 // workspace chrome (AppFrame, tabs, dialogs) only wraps the `(workspace)` route group
 // (`(workspace)/layout.tsx`), so the `(auth)` sign-in pages render without it.
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const rawLocale = await getRequestLocale();
+  const [rawLocale, timeZone] = await Promise.all([getRequestLocale(), getRequestTimeZone()]);
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
 
   return (
@@ -35,7 +35,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         // hydration - not a real bug, just silences that false-positive warning.
         suppressHydrationWarning
       >
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} timeZone={timeZone}>
+          {children}
+        </Providers>
       </body>
     </html>
   );

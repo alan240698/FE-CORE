@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { InstantSchema } from "@archetype/core";
 
 // Schema is the SSOT, same pattern as environments.config.ts/feature-flags.config.ts -
 // types are z.infer, not hand-written separately, so they can never drift from what is
@@ -12,13 +13,12 @@ export const TicketSchema = z.object({
   title: z.string(),
   priority: TicketPrioritySchema,
   status: TicketStatusSchema,
-  // `.datetime()` (not bare `z.string()`) actually enforces ISO 8601 - the comment used
-  // to just assert it without the schema checking it (see
-  // audit-deep-codebase-2026-11-27.md's Code Quality + Type Safety findings). A
-  // malformed value now fails validation instead of silently producing an
-  // `Invalid Date` that `getSlaDeadline()`/`isOverdue()` would otherwise misread as
-  // "not overdue" (Invalid Date comparisons are always `false`).
-  createdAt: z.string().datetime(),
+  // The shared instant schema (RFC 3339 WITH a zone - "Z" or "+00:00", both of which
+  // the backend sends), not bare `z.string()`: a malformed or zone-less value fails
+  // validation instead of silently producing an `Invalid Date` that
+  // `getSlaDeadline()`/`isOverdue()` would misread as "not overdue" (Invalid Date
+  // comparisons are always `false`) - see audit-deep-codebase-2026-11-27.md.
+  createdAt: InstantSchema,
 });
 
 export type TicketPriority = z.infer<typeof TicketPrioritySchema>;

@@ -25,13 +25,35 @@ const noDeepImportArchetype = {
     "Only import from a package's public surface (e.g. '@archetype/core', not '@archetype/core/auth/authSlice').",
 };
 
+// Date libraries - every module formats dates through @archetype/core's datetime
+// module on native Intl (0 KB; moment alone is ~75 KB gzipped), so the whole app shows
+// dates one way. Lives here, not in datetime.js, because it is the same rule
+// (no-restricted-imports) - see the IMPORTANT NOTE above.
+const noDateLibraries = {
+  group: [
+    "moment",
+    "moment/*",
+    "moment-timezone",
+    "dayjs",
+    "dayjs/*",
+    "luxon",
+    "date-fns",
+    "date-fns/*",
+    "date-fns-tz",
+    "@date-fns/*",
+  ],
+  message:
+    "Don't add a date library - use @archetype/core's datetime module (native Intl). See " +
+    '.claude/rules/general.md "Dates and time zones".',
+};
+
 /** @type {import('eslint').Linter.Config[]} */
 module.exports = [
   // Applies to EVERY .ts/.tsx file - only 1 boundary: no deep import into @archetype/*
   {
     files: ["**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [noDeepImportArchetype] }],
+      "no-restricted-imports": ["error", { patterns: [noDeepImportArchetype, noDateLibraries] }],
     },
   },
   // domain/ specifically - adds the "no React/Next" boundary into the SAME rule,
@@ -51,6 +73,7 @@ module.exports = [
           ],
           patterns: [
             noDeepImportArchetype,
+            noDateLibraries,
             {
               group: ["next", "next/*", "react-dom", "react-dom/*"],
               message:

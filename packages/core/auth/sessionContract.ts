@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isTimeZone } from "@archetype/i18n";
 import { AuthMethodSchema } from "./authMethod";
 import type { AuthMethod } from "./authMethod";
 import type { AuthUserPayload, TokenResponsePayload } from "./tokenResponseSchema";
@@ -51,6 +52,9 @@ const SessionUserSchema = z.object({
   email: z.string(),
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
+  /** The user's own IANA time zone from their profile, or null when unset (backend
+   * ticket 7) - drives which zone dates are shown in (`<TimeZoneSync/>`). */
+  timeZone: z.string().nullable(),
 });
 
 /** What the session route handlers return on success - camelCase, and deliberately
@@ -74,6 +78,8 @@ export function toSessionUser(payload: AuthUserPayload): SessionUser {
     email: payload.email,
     displayName: payload.display_name,
     avatarUrl: payload.avatar_url,
+    // Validated here, at the boundary: a bad value from the API must never reach Intl.
+    timeZone: isTimeZone(payload.timezone) ? payload.timezone : null,
   };
 }
 

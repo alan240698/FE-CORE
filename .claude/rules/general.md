@@ -59,3 +59,23 @@ justification, the handbook has the "why" + real example; don't duplicate that h
     dependency even if that dependency already declares it itself. This is a real,
     previously-hit build failure (`TS2580: Cannot find name 'process'`), not a
     theoretical one — see `packages/core/CLAUDE.md`'s "A real gotcha already hit" section.
+13. **Dates and time zones: always through `@archetype/core`'s datetime module** — never
+    format, parse or validate a date by hand. **ESLint-enforced**
+    (`packages/eslint-config/datetime.js` + the date-library ban in `boundaries.js`):
+    `Intl.DateTimeFormat`, `Intl.RelativeTimeFormat`, `toLocale*String`,
+    `getTimezoneOffset`, `z.string().datetime()` and moment/dayjs/luxon/date-fns are
+    blocked outside `**/datetime/**`.
+    - **Show** a moment in time: `<FormattedInstant value preset />`, `<RelativeTime />`;
+      a calendar date (birthday, leave day): `<FormattedCalendarDate />`. Anything else
+      (a string for an attribute, a CSV): `useDateFormatter()` in a Client Component,
+      `getRequestDateFormatter()` (`@archetype/core/server`) in a Server Component.
+    - **Pick a named preset** (`DATE_TIME_PRESETS`: `date`, `dateTime`, `time`, …) —
+      a new way of showing dates is a new preset there, never an ad-hoc format.
+    - **Validate API fields** with `InstantSchema` (RFC 3339 WITH a zone) or
+      `CalendarDateSchema` (`YYYY-MM-DD`, never converted to a zone).
+    - **Never `new Date(apiString)`** for display: a string without a zone is read in
+      the zone of whatever machine runs it, and `"07/12/2026"` becomes 12 July. Use
+      `parseInstant()` / `parseCalendarDate()`, which reject ambiguous input.
+    - **The viewer's zone** = profile zone (backend ticket 7) → saved cookie → browser →
+      `NEXT_PUBLIC_DEFAULT_TIME_ZONE`, resolved by `getRequestTimeZone()` (server) and
+      `<TimeZoneSync/>` (client) — never pick one yourself.

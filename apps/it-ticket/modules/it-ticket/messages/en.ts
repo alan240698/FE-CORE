@@ -8,4 +8,5 @@ export const en = createMessages({
   overdueSuffix: " (overdue)",
   columnTitle: "Title",
   columnStatus: "Status",
+  columnCreated: "Created",
 });

@@ -17,6 +17,7 @@
 // itself a named public surface, not an internal implementation file.
 export { serverFetch } from "./api-client/serverFetch";
 export { getRequestLocale } from "./locale/getRequestLocale";
+export { getRequestTimeZone, getRequestDateFormatter } from "./datetime/server/getRequestTimeZone";
 // The session route handler (login / SSO-exchange / refresh / logout) - server-only by
 // nature (it holds the refresh token), so it lives on this surface, never index.ts.
 export { handleSessionRequest, SESSION_ERROR_CODES } from "./auth/server/sessionHandler";

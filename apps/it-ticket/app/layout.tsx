@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getRequestLocale } from "@archetype/core/server";
+import { getRequestLocale, getRequestTimeZone } from "@archetype/core/server";
 import { DEFAULT_LOCALE, isLocale, pickMessages } from "@archetype/i18n";
 import { Providers } from "./providers";
 import { fontVariables } from "./fonts";
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 // Providers (a Client Component - see that file's own doc comment for why this can't
 // be read there directly).
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const rawLocale = await getRequestLocale();
+  const [rawLocale, timeZone] = await Promise.all([getRequestLocale(), getRequestTimeZone()]);
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
   const t = pickMessages(locale, { en, vi });
 
@@ -32,7 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         // hydration - not a real bug, just silences that false-positive warning.
         suppressHydrationWarning
       >
-        <Providers locale={locale} messages={t}>
+        <Providers locale={locale} timeZone={timeZone} messages={t}>
           {children}
         </Providers>
       </body>
