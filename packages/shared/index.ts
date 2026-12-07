@@ -57,7 +57,14 @@ export type { LinkOwnProps, LinkProps, LinkVariant, LinkSize } from "./ui/atoms/
 export { Divider } from "./ui/atoms/divider";
 export type { DividerProps, DividerOrientation, DividerVariant } from "./ui/atoms/divider";
 
-export { Table, TableHeader, TableBody, TableRow, TableCell } from "./ui/data-display/table";
+export {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "./ui/data-display/table";
 export { ErrorFallback } from "./ui/feedback/error-fallback";
 export type { ErrorFallbackProps } from "./ui/feedback/error-fallback";
 

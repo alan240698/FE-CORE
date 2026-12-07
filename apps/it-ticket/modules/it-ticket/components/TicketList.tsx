@@ -1,6 +1,6 @@
 "use client";
 
-import { Table, TableHeader, TableBody, TableRow, TableCell } from "@archetype/shared";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@archetype/shared";
 import { pickMessages, useLocale } from "@archetype/i18n";
 import { useGetTicketsQuery } from "../store/ticketApi";
 import { setStatusFilter } from "../store/ticketSlice";
@@ -77,12 +77,8 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
         <Table>
           <TableHeader>
             <TableRow>
-              {/* Table's own component API only exports TableCell (<td>) - no header-cell
-                  variant yet (missing foundation, not needed until a 2nd table exists -
-                  see audit-nextjs-core-principal-architect-2026-11-26.md, finding
-                  "Component foundation"). Native <th> here, styled to match. */}
-              <th className="border-neutral-200 border-b px-4 py-2 text-left">{t.columnTitle}</th>
-              <th className="border-neutral-200 border-b px-4 py-2 text-left">{t.columnStatus}</th>
+              <TableHead>{t.columnTitle}</TableHead>
+              <TableHead>{t.columnStatus}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
