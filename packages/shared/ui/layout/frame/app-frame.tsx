@@ -13,6 +13,7 @@ import {
 import type { MouseEvent, ReactNode } from "react";
 import { Box } from "../../atoms/box";
 import { cn } from "../../utils/cn";
+import { uiScrimBackdrop } from "../../utils/ui-surface";
 import { FOCUSABLE_SELECTOR, useFocusTrap } from "../../../hooks/useFocusTrap";
 
 // Ported from /home/luong/streamlined-intranet-layout (2026-12-01), replacing the
@@ -230,11 +231,7 @@ interface DrawerBackdropProps {
  * none); pressing it closes the drawer, same as Escape or picking a destination inside it. */
 function DrawerBackdrop({ onClose }: DrawerBackdropProps) {
   return (
-    <Box
-      aria-hidden
-      className="motion-drawer-backdrop fixed inset-0 z-40 bg-neutral-900/20 md:hidden"
-      onClick={onClose}
-    />
+    <Box aria-hidden className={cn("fixed z-40 md:hidden", uiScrimBackdrop)} onClick={onClose} />
   );
 }
 

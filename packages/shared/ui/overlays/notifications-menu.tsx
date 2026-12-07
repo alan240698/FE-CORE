@@ -8,6 +8,7 @@ import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
 import { uiOverlayPanel } from "../utils/ui-surface";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 // -----------------------------------------------------------------------------
 // Types
@@ -52,15 +53,6 @@ const MAX_SHOWN = 99;
 const PANEL_GAP = 4;
 const VIEWPORT_MARGIN = 8;
 const PANEL_WIDTH = 384;
-
-const FOCUSABLE_SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  "[tabindex]:not([tabindex='-1'])",
-].join(",");
 
 // -----------------------------------------------------------------------------
 // Component
@@ -135,45 +127,18 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
   // Keyboard and focus management
   // ---------------------------------------------------------------------------
 
+  useFocusTrap(panelRef, open);
+
   useEffect(() => {
     if (!open) return;
 
     panelRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeMenu();
-        return;
-      }
+      if (event.key !== "Escape") return;
 
-      if (event.key !== "Tab") return;
-
-      const panel = panelRef.current;
-      if (!panel) return;
-
-      const focusableElements = Array.from(
-        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((element) => element.getAttribute("aria-hidden") !== "true");
-
-      if (focusableElements.length === 0) {
-        event.preventDefault();
-        panel.focus();
-        return;
-      }
-
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-      if (!firstElement || !lastElement) return;
-      const activeElement = document.activeElement;
-
-      if (event.shiftKey && activeElement === firstElement) {
-        event.preventDefault();
-        lastElement.focus();
-      } else if (!event.shiftKey && activeElement === lastElement) {
-        event.preventDefault();
-        firstElement.focus();
-      }
+      event.preventDefault();
+      closeMenu();
     };
 
     document.addEventListener("keydown", handleKeyDown);

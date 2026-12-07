@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
 import { CONTROL_SIZE } from "../utils/control-size";
-import { uiControl, uiControlShadow, uiOverlayPanel } from "../utils/ui-surface";
+import { uiControl, uiControlShadow, uiOverlayPanel, uiScrimBackdrop } from "../utils/ui-surface";
 import { PanelSearchField } from "./panel-search-field";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
@@ -245,11 +245,7 @@ function CommandPalettePanel({
       className="fixed inset-0 z-[300] flex items-start justify-center px-md pt-[12vh]"
       onKeyDown={handleKeyDown}
     >
-      <div
-        className="motion-drawer-backdrop absolute inset-0 bg-neutral-900/20"
-        aria-hidden="true"
-        onClick={onClose}
-      />
+      <div className={cn("absolute", uiScrimBackdrop)} aria-hidden="true" onClick={onClose} />
 
       <div
         ref={dialogRef}

@@ -39,8 +39,16 @@ Full rationale: `docs/HANDBOOK.md` §2-3, `docs/HOWTO.md` §1-2.
    constants — no React components). A new component goes in the subfolder matching
    what it IS, not where its first caller happens to live; a subfolder that grows past
    ~5-6 unrelated-ish files is itself a signal to look for a further split, the same
-   reasoning that produced `layout/frame/` and `layout/sidebar/` (2026-12-03). This
-   subfolder split (2026-12-01, deepened 2026-12-03) does NOT reintroduce
+   reasoning that produced `layout/frame/` and `layout/sidebar/` (2026-12-03). The same
+   signal applies to a single FILE, not just a folder: `overlays/new-tab-dialog.tsx`
+   grew to 1400 lines (3x the next-largest file in `ui/`) and was split
+   (2026-12-07) into `overlays/new-tab-dialog/{types.ts, search.ts, shared.tsx,
+desktop.tsx, mobile.tsx, new-tab-dialog.tsx}` along its real seams (pure
+   search/ranking logic, presentational pieces shared by both layouts, desktop-only,
+   mobile-only, and the stateful orchestrator) — `new-tab-dialog.tsx` keeps that name
+   inside its own new folder specifically so `packages/shared/index.ts`'s import path
+   only grows a `/new-tab-dialog` suffix, not a rename. This
+   subfolder split (2026-12-01, deepened 2026-12-03 and 2026-12-07) does NOT reintroduce
    per-subfolder barrel files — the root `packages/shared/index.ts` still re-exports
    every component directly from its own file (`./ui/atoms/box`,
    `./ui/layout/frame/app-frame`, `./ui/layout/sidebar/shell-sidebar`, ...), never

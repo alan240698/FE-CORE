@@ -1,7 +1,7 @@
 import { House, LayoutGrid, Ticket } from "lucide-react";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
-import { Button } from "../atoms/button";
+import { Button } from "../../atoms/button";
 import { NewTabDialog } from "./new-tab-dialog";
 import type { NewTabArea, NewTabDialogLabels } from "./new-tab-dialog";
 

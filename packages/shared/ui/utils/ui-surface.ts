@@ -61,3 +61,23 @@ export const uiDividerLine = "h-4 w-px";
  * NewTabDialog before this constant existed.
  */
 export const uiMutedIcon = "shrink-0 text-neutral-500";
+
+/**
+ * Shared tone for a small, subtle non-interactive icon (a breadcrumb separator, a
+ * trailing disclosure chevron, a search field's own icon) — one shade lighter than
+ * `uiMutedIcon` — found duplicated verbatim across PanelSearchField and NewTabDialog
+ * (×2) before this constant existed.
+ */
+export const uiSubtleIcon = "shrink-0 text-neutral-400";
+
+/**
+ * Shared dimmed scrim behind a drawer/sheet/popover (`motion-drawer-backdrop`'s own
+ * fade-in, positioned to cover the viewport, at the "standard" dimming level) — found
+ * duplicated verbatim across AppFrame's mobile drawer, CommandPalette and NewTabDialog
+ * (×2) before this constant existed. Deliberately does NOT include the position type
+ * (`fixed` vs `absolute` - depends on the nearest positioned ancestor) or z-index, which
+ * stay each caller's own class. NewTabDialog's full-screen mobile sheet intentionally
+ * uses a darker `bg-neutral-900/30` instead of this token - a deeper, more "modal"
+ * takeover than the smaller popovers this token covers, not an oversight.
+ */
+export const uiScrimBackdrop = "motion-drawer-backdrop inset-0 bg-neutral-900/20";

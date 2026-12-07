@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import type { InputHTMLAttributes, Ref } from "react";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
+import { uiSubtleIcon } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Types
@@ -43,7 +44,7 @@ export function PanelSearchField({
         className,
       )}
     >
-      <Search size={14} aria-hidden="true" className="shrink-0 text-neutral-400" />
+      <Search size={14} aria-hidden="true" className={uiSubtleIcon} />
 
       <input
         {...inputProps}

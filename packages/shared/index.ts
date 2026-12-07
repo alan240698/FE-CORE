@@ -82,14 +82,14 @@ export type {
   CommandPaletteLabels,
   CommandPaletteTriggerLabels,
 } from "./ui/overlays/command-palette";
-export { NewTabDialog } from "./ui/overlays/new-tab-dialog";
+export { NewTabDialog } from "./ui/overlays/new-tab-dialog/new-tab-dialog";
 export type {
   NewTabArea,
   NewTabCapability,
   NewTabDialogLabels,
   NewTabDialogProps,
   NewTabPage,
-} from "./ui/overlays/new-tab-dialog";
+} from "./ui/overlays/new-tab-dialog/new-tab-dialog";
 
 // The full layout system (AppFrame/TabStrip/Breadcrumb/ShellSidebar/CommandPalette/
 // NewTabDialog/...), ported from /home/luong/streamlined-intranet-layout (2026-12-01),
