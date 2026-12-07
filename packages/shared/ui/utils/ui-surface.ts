@@ -44,3 +44,12 @@ export const uiFocusRing =
  * in Button, Link and Typography before this constant existed.
  */
 export const uiTransitionColors = "transition-colors duration-200";
+
+/**
+ * Shared sizing for a thin vertical rule divider — found duplicated in AppHeader's
+ * action-row divider and TabStrip's own tab divider before this constant existed.
+ * Deliberately does NOT include colour: AppHeader's divider is a fixed
+ * `bg-neutral-200`, while TabStrip's is conditional (`bg-neutral-300` only when lit),
+ * so colour stays each caller's own class alongside this one.
+ */
+export const uiDividerLine = "h-4 w-px";

@@ -14,7 +14,7 @@ type Story = StoryObj<typeof PageHeader>;
 export const WithAction: Story = {
   args: {
     title: "IT Ticket",
-    action: <Button variant="primary">Tao yeu cau moi</Button>,
+    action: <Button variant="primary">Create new request</Button>,
   },
 };
 

@@ -8,7 +8,7 @@ import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
-import { uiFocusRing } from "../utils/ui-surface";
+import { uiDividerLine, uiFocusRing } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -28,7 +28,7 @@ const TAB_STYLES = {
     "mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full [&>svg]:size-3.5",
   closeIcon: "shrink-0",
   divider: "mx-0.5 flex h-8 shrink-0 items-center self-center",
-  dividerLine: "h-4 w-px",
+  dividerLine: uiDividerLine,
 } as const;
 
 const TAB_TONE = {

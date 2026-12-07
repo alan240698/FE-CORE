@@ -4,6 +4,8 @@ import { Menu, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
+import { cn } from "../../utils/cn";
+import { uiDividerLine } from "../../utils/ui-surface";
 import { useAppFrame } from "./app-frame";
 
 export interface AppHeaderProps {
@@ -57,7 +59,7 @@ function renderActions(actions?: ReactNode) {
 
   return (
     <>
-      <Box aria-hidden className="h-4 w-px shrink-0 bg-neutral-200" />
+      <Box aria-hidden className={cn(uiDividerLine, "shrink-0 bg-neutral-200")} />
       {actions}
     </>
   );
