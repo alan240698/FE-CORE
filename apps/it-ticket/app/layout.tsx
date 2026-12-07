@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE_NAME, pickMessages } from "@archetype/i18n";
+import { getRequestLocale } from "@archetype/core/server";
+import { DEFAULT_LOCALE, isLocale, pickMessages } from "@archetype/i18n";
 import { Providers } from "./providers";
 import { fontVariables } from "./fonts";
 import { en } from "./messages/en";
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 // Providers (a Client Component - see that file's own doc comment for why this can't
 // be read there directly).
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const rawLocale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
+  const rawLocale = await getRequestLocale();
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
   const t = pickMessages(locale, { en, vi });
 

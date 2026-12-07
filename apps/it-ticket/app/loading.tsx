@@ -1,5 +1,5 @@
-import { cookies } from "next/headers";
-import { LOCALE_COOKIE_NAME, pickMessages } from "@archetype/i18n";
+import { getRequestLocale } from "@archetype/core/server";
+import { pickMessages } from "@archetype/i18n";
 import { en } from "./messages/en";
 import { vi } from "./messages/vi";
 
@@ -16,11 +16,11 @@ import { vi } from "./messages/vi";
  * fetch took - this gives them an immediate loading state instead, independent of
  * whether/when the timeout itself gets added.
  *
- * `await cookies()` here is a plain header read, not real I/O (no network/disk wait) -
- * does not reintroduce the delay this file exists to paper over.
+ * `getRequestLocale()` here is a plain header read, not real I/O (no network/disk
+ * wait) - does not reintroduce the delay this file exists to paper over.
  */
 export default async function Loading() {
-  const locale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
+  const locale = await getRequestLocale();
   const t = pickMessages(locale, { en, vi });
 
   return (

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE_NAME, pickMessages } from "@archetype/i18n";
+import { getRequestLocale } from "@archetype/core/server";
+import { DEFAULT_LOCALE, isLocale, pickMessages } from "@archetype/i18n";
 import { env } from "../env";
 import { fontVariables } from "./fonts";
 import { Providers } from "./providers";
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 // own doc comment for why this can't be done directly here (same reasoning as
 // apps/it-ticket/app/layout.tsx + providers.tsx).
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const rawLocale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
+  const rawLocale = await getRequestLocale();
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
   const t = pickMessages(locale, { en, vi });
 
