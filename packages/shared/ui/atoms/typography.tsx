@@ -2,6 +2,7 @@ import type React from "react";
 import { cn } from "../utils/cn";
 import { forwardPolymorphicRef } from "../utils/polymorphic";
 import type { PolymorphicComponentPropWithRef, PolymorphicRef } from "../utils/polymorphic";
+import { uiTransitionColors } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -23,17 +24,7 @@ export const TYPOGRAPHY_VARIANTS = [
   "overline",
 ] as const;
 
-export const TYPOGRAPHY_SIZES = [
-  "xs",
-  "sm",
-  "base",
-  "md",
-  "lg",
-  "xl",
-  "2xl",
-  "3xl",
-  "4xl",
-] as const;
+export const TYPOGRAPHY_SIZES = ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl"] as const;
 
 export const TYPOGRAPHY_WEIGHTS = ["normal", "medium", "semibold", "bold"] as const;
 
@@ -86,7 +77,6 @@ export type TypographyProps<C extends React.ElementType = "p"> = PolymorphicComp
 const typographySizes = {
   xs: "text-xs",
   sm: "text-sm",
-  base: "text-base",
   md: "text-base",
   lg: "text-lg",
   xl: "text-xl",
@@ -149,7 +139,7 @@ const variantConfig = {
   },
   h4: {
     element: "h4",
-    size: "base",
+    size: "md",
     weight: "semibold",
     extraClasses: "",
   },
@@ -167,7 +157,7 @@ const variantConfig = {
   },
   body: {
     element: "p",
-    size: "base",
+    size: "md",
     weight: "normal",
     extraClasses: "leading-normal",
   },
@@ -243,7 +233,7 @@ export const Typography = forwardPolymorphicRef<"p", TypographyOwnProps>(
       <Component
         ref={ref}
         className={cn(
-          "transition-colors duration-200",
+          uiTransitionColors,
           config.extraClasses,
           typographySizes[effectiveSize],
           typographyWeights[effectiveWeight],

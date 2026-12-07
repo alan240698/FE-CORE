@@ -29,3 +29,18 @@ export const uiDropdownPanel = "ui-dropdown-panel";
  * (`flex flex-col`, `max-w-*`, ...) and entrance animation class.
  */
 export const uiOverlayPanel = "border-neutral-200 bg-surface-card shadow-xl";
+
+/**
+ * Shared focus-visible ring for a keyboard-focused interactive element — found
+ * duplicated verbatim in Button, Link and TabStrip's own `Tab` (outside atoms/
+ * entirely) before this constant existed.
+ */
+export const uiFocusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+
+/**
+ * Shared colour transition for an element whose text/background/border colour
+ * changes on hover/active/focus (not layout or opacity) — found duplicated verbatim
+ * in Button, Link and Typography before this constant existed.
+ */
+export const uiTransitionColors = "transition-colors duration-200";

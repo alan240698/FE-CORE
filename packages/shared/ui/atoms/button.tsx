@@ -3,6 +3,7 @@ import { cn } from "../utils/cn";
 import { CONTROL_SIZE } from "../utils/control-size";
 import { forwardPolymorphicRef } from "../utils/polymorphic";
 import type { PolymorphicComponentPropWithRef, PolymorphicRef } from "../utils/polymorphic";
+import { uiFocusRing, uiTransitionColors } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants & Types
@@ -185,8 +186,9 @@ export const Button = forwardPolymorphicRef<"button", ButtonOwnProps>(
         className={cn(
           "inline-flex items-center justify-center rounded-control leading-none",
           !iconOnly && "gap-sm",
-          "font-normal transition-colors duration-200",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+          "font-normal",
+          uiTransitionColors,
+          uiFocusRing,
           isDisabled && "pointer-events-none opacity-50",
           buttonToneStyles[tone](variant),
           iconOnly ? iconOnlySizes[size] : buttonSizes[size],

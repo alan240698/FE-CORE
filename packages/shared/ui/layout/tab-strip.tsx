@@ -8,6 +8,7 @@ import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
+import { uiFocusRing } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -17,8 +18,10 @@ const SCROLL_STEP = 200;
 const SCROLL_THRESHOLD = 1;
 
 const TAB_STYLES = {
-  container:
-    "group flex h-8 w-[180px] min-w-[44px] shrink cursor-pointer items-center self-center rounded-full border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+  container: cn(
+    "group flex h-8 w-[180px] min-w-[44px] shrink cursor-pointer items-center self-center rounded-full border",
+    uiFocusRing,
+  ),
   content: "flex h-8 min-w-0 flex-1 items-center gap-1.5 px-2",
   icon: "shrink-0",
   closeButton:

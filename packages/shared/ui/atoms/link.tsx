@@ -2,6 +2,7 @@ import type React from "react";
 import { cn } from "../utils/cn";
 import { forwardPolymorphicRef } from "../utils/polymorphic";
 import type { PolymorphicComponentPropWithRef, PolymorphicRef } from "../utils/polymorphic";
+import { uiFocusRing, uiTransitionColors } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -81,8 +82,8 @@ export const Link = forwardPolymorphicRef<"a", LinkOwnProps>(
         aria-disabled={disabled || undefined}
         className={cn(
           "inline-flex items-center gap-xs",
-          "transition-colors duration-200",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+          uiTransitionColors,
+          uiFocusRing,
           "rounded-sm",
           linkVariants[variant],
           linkSizes[size],
