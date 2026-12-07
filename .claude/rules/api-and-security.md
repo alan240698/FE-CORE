@@ -18,9 +18,10 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
    `process.env.NEXT_PUBLIC_API_BASE_URL` directly anywhere else. A missing/invalid
    value must fail the build immediately (Zod), not silently fall back.
 4. **Auth header/refresh always through `baseQueryWithReauth`/`AuthStrategy`** — no
-   module calls `/auth/refresh` directly. This mechanism has a mutex specifically
-   preventing N concurrent 401s from triggering N refresh calls; reimplementing it
-   risks reintroducing that exact race condition.
+   module refreshes a token itself; the ONLY refresh entry point is `refreshSession()`
+   (`packages/core/auth/sessionClient.ts`). It has an in-tab mutex + a cross-tab/
+   cross-zone Web Lock preventing N concurrent 401s/tabs from sending the single-use
+   refresh token N times; reimplementing it risks reintroducing that exact race.
 5. **Never guess-fix a backend route mismatch from the frontend.** If an endpoint the
    FE calls doesn't match what the backend actually serves (verified via
    `php artisan route:list`, not assumption), file a ticket for the backend to confirm
@@ -29,9 +30,14 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
    UI convenience; actual permission enforcement must happen server-side. If a feature
    needs real access control and the backend hasn't confirmed server-side enforcement,
    that's a blocker to flag, not something the FE can compensate for.
-7. **The access token lives only in Redux memory state** — never `localStorage`,
-   `sessionStorage`, or a readable cookie. No persistence mechanism for `auth` state
-   without a dedicated security review.
+7. **Token storage (owner-approved 2026-12-07, RFC 10017 §6.2 "Token-Mediating
+   Backend")**: the ACCESS token lives only in Redux memory; the REFRESH token lives
+   only in the `__Host-archetype-rt` cookie (`HttpOnly; Secure; SameSite=Strict;
+Path=/`) set by the shell's own session route handlers
+   (`packages/core/auth/server/sessionHandler.ts`) — JavaScript can never read it.
+   Never `localStorage`, `sessionStorage`, or a JS-readable cookie for either token, and
+   never put the refresh token in a JSON body or Redux. Any other change to where auth
+   state lives needs a dedicated security review.
 8. **0 secrets in the bundle.** Only `NEXT_PUBLIC_*` values that are genuinely public
    may exist client-side; anything else belongs server-side only.
 9. **CSP/HSTS/Permissions-Policy/Referrer-Policy/`X-Powered-By: off`** are configured
@@ -52,12 +58,12 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
     only consumer pattern uses `usePathname()` (not user-controllable) — if a future
     feature needs to redirect based on a URL param or form input, validate it's a
     same-origin relative path before navigating, don't pass the raw value through.
-13. **Known, currently-open gap — do not assume it's fixed**: this app sends **0 CSRF
-    token** anywhere, while `/auth/refresh` uses `credentials: "include"` (cookie-
-    reachable). Tracked in `IAM/002` (`archetype-intranet-new/docs/tasks/`), waiting on
-    the backend to confirm `SameSite`/CSRF strategy. Don't silently add a CSRF
-    workaround on the FE side before that ticket resolves — it needs to match whatever
-    mechanism the backend actually implements, not a guess.
+13. **CSRF model**: browser -> Laravel calls are Bearer-only (`credentials: "omit"`),
+    so no cookie rides on them and CSRF doesn't apply there. The only cookie-reachable
+    endpoints are this app's own `/api/session/*` routes, defended by a static custom
+    header (`x-archetype-session`) + an `Origin` check + `SameSite=Strict` (RFC 10017
+    §6.1.3.3) — keep all 3. Laravel's own CSRF/CORS settings are still tracked in
+    `IAM/002`/`IAM/003` (`archetype-intranet-new/docs/tasks/`).
 14. **`NEXT_PUBLIC_*` env vars are baked into the client bundle at build time** — this
     is a compile-time substitution, not a runtime secret boundary. Never name a
     genuinely sensitive value with that prefix on the assumption "it's fine, nobody

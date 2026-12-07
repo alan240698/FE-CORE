@@ -157,7 +157,14 @@ exists at `api/dml/auth/refresh` (DML-only, not shared across zones as assumed),
 `/me/menu` (called from `packages/core/menu/useMenu.ts`) has **zero matching route
 anywhere**. Do not "fix" either path from the FE side by guessing — the backend needs
 to confirm the intended shared route first; this ticket is the highest-priority open
-item across the whole project right now. Also open and BE/Ops-owned:
+item across the whole project right now. **One deliberate, owner-approved exception
+(2026-12-07):** the auth layer now calls an ASSUMED generic `/api/auth/*`
+(`packages/core/auth/authApiBase.ts`), modeled byte-for-byte on DML's real
+`api/dml/auth/*` contract, and logged in IAM/002 for backend review - still
+UNCONFIRMED, still blocked on that ticket. `/me/menu` is untouched. Since the same day,
+those calls are made SERVER-TO-SERVER by the shell's `/api/session/*` route (refresh
+token in an HttpOnly cookie, see `packages/core/CLAUDE.md` §4b); what the backend must
+do for that is ticket **IAM/003**. Also open and BE/Ops-owned:
 `Shared/009` (Docker `IMAGE_TAG` uniqueness for rollback), `Shared/010` (SLA needed
 before adding a timeout to `serverFetch.ts`), `Shared/011` (`.github/CODEOWNERS` team
 handles are still placeholders — this one is FE/org-admin-owned, not BE).

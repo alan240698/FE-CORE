@@ -1,6 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import type { Reducer, ReducersMapObject } from "@reduxjs/toolkit";
 import { authReducer } from "../auth/authSlice";
+import { sessionApi } from "../auth/authSession";
 import { baseApi } from "./baseApi";
 
 /**
@@ -35,9 +36,13 @@ export function makeStore<TExtra extends ReducersMapObject>(extraReducers?: TExt
     reducer: {
       auth: authReducer,
       [baseApi.reducerPath]: baseApi.reducer,
+      // The session machinery (login/SSO-exchange/logout) - a separate API from
+      // baseApi on purpose, see auth/authSession.ts. Owned by core like `auth`.
+      [sessionApi.reducerPath]: sessionApi.reducer,
       ...extraReducers,
     },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(baseApi.middleware),
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware, sessionApi.middleware),
   });
 }
 

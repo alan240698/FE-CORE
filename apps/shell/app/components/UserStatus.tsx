@@ -18,7 +18,7 @@ export function UserStatus() {
   return (
     <p className="text-neutral-600 text-sm">
       {t.userGreetingPrefix}
-      {user?.name ?? t.userGuest}
+      {user?.displayName ?? t.userGuest}
     </p>
   );
 }

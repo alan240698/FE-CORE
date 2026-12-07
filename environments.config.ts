@@ -18,10 +18,36 @@ import { z } from "zod";
  */
 const EnvironmentSchema = z.object({
   NEXT_PUBLIC_API_BASE_URL: z.string().url(),
+  // Which login screen the app shows - "sso" | "password" (packages/core/auth/
+  // authMethod.ts). Must match the backend's own AZURE_SSO_ENABLED by hand until the
+  // backend exposes it (backend ticket IAM/003). Same enum as authMethod.ts's
+  // AuthMethodSchema, inlined: this root config file can't import from a package.
+  NEXT_PUBLIC_AUTH_METHOD: z.enum(["sso", "password"]),
 });
 
 export type SharedEnvironment = z.infer<typeof EnvironmentSchema>;
 
 export const sharedEnvironment: SharedEnvironment = EnvironmentSchema.parse({
   NEXT_PUBLIC_API_BASE_URL: "https://api.archetype-group.com",
+  NEXT_PUBLIC_AUTH_METHOD: "password",
+});
+
+/**
+ * SERVER-ONLY runtime values (no NEXT_PUBLIC_ prefix: never in the client bundle, read
+ * at request time by server code, so a deployment can change them via the container's
+ * environment without a rebuild). Generated into apps/<app>/.env.example only - NOT
+ * into CI's env (scripts/print-env.ts), which only needs build-time values.
+ */
+const ServerEnvironmentSchema = z.object({
+  // Lifetime of the HttpOnly refresh-token cookie, in seconds (packages/core/auth/
+  // server/sessionServerConfig.ts). 7200 = 120 min, the backend's original design
+  // value - TEMPORARY until the backend confirms its real TTL (ticket IAM/003). Must
+  // not exceed the backend's real refresh-token lifetime.
+  AUTH_REFRESH_TOKEN_TTL_SECONDS: z.number().int().positive(),
+});
+
+export type ServerEnvironment = z.infer<typeof ServerEnvironmentSchema>;
+
+export const serverEnvironment: ServerEnvironment = ServerEnvironmentSchema.parse({
+  AUTH_REFRESH_TOKEN_TTL_SECONDS: 7200,
 });

@@ -70,11 +70,52 @@ import { useAuth } from "@archetype/core";
 const { accessToken, user, permissions } = useAuth();
 ```
 
-### 4. Adding a different auth strategy (SSO/SAML, API key...) for one specific module
+### 4. Login methods (SSO vs password) — toggled by `NEXT_PUBLIC_AUTH_METHOD`
 
-Write a new `AuthStrategy` (see `auth/authStrategy.ts`), call
+The backend has 2 real login methods (verified against `archetype-intranet-new`,
+2026-12-07): **SSO** (Azure AD, for `Employee`/`Contractor` accounts) and **password**
+(for `External` accounts). **OTP does not exist on the backend** — don't build it.
+
+- `auth/authMethod.ts` — `authMethod` (`"sso" | "password"`, from
+  `NEXT_PUBLIC_AUTH_METHOD`, set in `environments.config.ts`, typo = build fails). Keep
+  in sync by hand with the backend's `AZURE_SSO_ENABLED`. Decides which login UI shows.
+- `auth/authSession.ts` — `sessionApi`: `useLoginMutation()` (password),
+  `getSsoStartUrl()` + `useExchangeSsoMutation()` (SSO), `useLogoutMutation()`. Each
+  dispatches `setCredentials`/`clearCredentials` itself.
+- Both methods yield the SAME token pair, so after sign-in everything goes through the
+  ONE `jwtBearerStrategy` — the toggle is NOT a second `AuthStrategy`.
+- **All `/api/auth/*` Laravel paths are UNCONFIRMED** (`auth/authApiBase.ts`, tickets
+  `IAM/002` + `IAM/003` in the backend repo).
+
+### 4b. Where the tokens live — the session (Token-Mediating Backend, RFC 10017 §6.2)
+
+The browser NEVER talks to Laravel's login/refresh/logout. It talks to the shell's own
+same-origin route `POST /api/session/[action]` (`apps/shell/app/api/session/[action]/
+route.ts`, 3 lines), whose logic is `handleSessionRequest` in
+`auth/server/sessionHandler.ts` (exported from `@archetype/core/server`):
+
+- **Refresh token**: only in the `__Host-archetype-rt` cookie (`HttpOnly; Secure;
+SameSite=Strict; Path=/`) — no JavaScript can read it, never in Redux or a JSON body.
+- **Access token**: only in Redux memory (`auth.accessToken`).
+- **Cross-zone**: every zone is the same origin, so after a cross-zone full page load
+  `<SessionBootstrap/>` (mounted once in each app's `providers.tsx`) calls
+  `refreshSession()` and the cookie restores the session — no re-login.
+  `auth.sessionStatus` is `"unknown"` until that resolves (don't flash a login form).
+- **`refreshSession()`** (`auth/sessionClient.ts`) is the ONLY refresh entry point
+  (bootstrap + 401 recovery): Web Lock across tabs/zones + one in-flight request per tab.
+- **CSRF**: static `x-archetype-session: 1` header + `Origin` check + `SameSite=Strict`.
+- **Config**: `AUTH_REFRESH_TOKEN_TTL_SECONDS` (server-only, read per request, default
+  7200 — temporary until the backend confirms, ticket `IAM/003`), set in
+  `environments.config.ts` -> generated `.env.example`.
+- **Contract** (paths, header names, payload schema) lives in ONE file both halves
+  import: `auth/sessionContract.ts`. Shared test fixtures: `auth/testing/fixtures.ts`.
+
+### 5. Adding a genuinely different auth strategy (API key, a separate backend...)
+
+Only for a mechanism with a DIFFERENT credential shape — not for SSO vs password (see
+§4). Write a new `AuthStrategy` (see `auth/authStrategy.ts`), call
 `createBaseQueryWithReauth(yourNewStrategy)` for that module's OWN `baseApi`/
-`createApi()` — **do not** edit `cookieJwtStrategy` or the mutex/retry logic in
+`createApi()` — **do not** edit `jwtBearerStrategy` or the mutex/retry logic in
 `authApi.ts` (those 2 are shared by every strategy, including a new one):
 
 ```ts
@@ -94,7 +135,7 @@ const ssoStrategy: AuthStrategy = {
 export const baseQueryForSso = createBaseQueryWithReauth(ssoStrategy);
 ```
 
-Right now there's exactly 1 implementation (`cookieJwtStrategy`, used by the shared
+Right now there's exactly 1 implementation (`jwtBearerStrategy`, used by the shared
 `baseApi`) — no module needs a different strategy yet, write this part when it's
 ACTUALLY needed, not ahead of time.
 
@@ -180,12 +221,12 @@ real consumer that reads that field — not before.
 ## Existing tests — run before changing anything
 
 ```bash
-pnpm --filter @archetype/core run test         # 7 tests: authSlice + authApi (including the race condition)
+pnpm --filter @archetype/core run test         # authSlice, authApi (incl. the race condition), authSession, authMethod, ...
 pnpm --filter @archetype/core run type-check
 ```
 
-If you edit `authApi.ts`, you must keep the test "only calls /auth/refresh ONCE even
-when 3 requests hit 401 at the same time" passing — this test guards against the exact
+If you edit `authApi.ts`, you must keep the test "only calls the refresh endpoint ONCE
+even when 3 requests hit 401 at the same time" passing — this test guards against the exact
 concurrency bug that really happened when this package was first written (see
 `setup-tu-zero-archetype-frontend.md`).
 

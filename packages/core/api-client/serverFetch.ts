@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { z } from "zod";
+import { withoutSessionCookies } from "../auth/server/cookies";
 import { apiBaseUrl } from "./apiBaseUrl";
 
 /**
@@ -40,7 +41,9 @@ export async function serverFetch<T>(path: string, fallback: T, schema: z.ZodTyp
   try {
     const cookieStore = await cookies();
     const response = await fetch(`${apiBaseUrl}${path}`, {
-      headers: { cookie: cookieStore.toString() },
+      // Never forward this app's own refresh-token cookie to another origin - it only
+      // ever belongs to the session route handlers (auth/server/sessionHandler.ts).
+      headers: { cookie: withoutSessionCookies(cookieStore.toString()) },
       cache: "no-store",
     });
     if (!response.ok) return fallback;

@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { StoreProvider } from "@archetype/core";
+import { SessionBootstrap, StoreProvider } from "@archetype/core";
 import { LocaleProvider } from "@archetype/i18n";
 import type { Locale } from "@archetype/i18n";
 import {
@@ -257,6 +257,7 @@ export function Providers({
   return (
     <LocaleProvider initialLocale={locale}>
       <StoreProvider extraReducers={{ ticket: ticketReducer }}>
+        <SessionBootstrap />
         <AppFrame
           sidebarDialogLabel={t.sidebarAriaLabel}
           sidebar={

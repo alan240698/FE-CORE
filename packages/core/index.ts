@@ -4,10 +4,23 @@
 // "export *" (see nguyen-tac-code-fe-va-tai-lieu-cho-ai.md section 2.1 - the real
 // performance cost of barrel files).
 
-export { setCredentials, clearCredentials, authReducer, useAuth } from "./auth";
-export type { AuthState, AuthUser, SetCredentialsPayload } from "./auth";
-export { createBaseQueryWithReauth } from "./auth";
+export { setCredentials, clearCredentials, authReducer, useAuth, SESSION_STATUSES } from "./auth";
+export type { AuthState, AuthUser, SetCredentialsPayload, SessionStatus } from "./auth";
+export { createBaseQueryWithReauth, jwtBearerStrategy } from "./auth";
 export type { AuthStrategy } from "./auth";
+export { authMethod, AUTH_METHODS } from "./auth";
+export type { AuthMethod } from "./auth";
+export {
+  sessionApi,
+  useLoginMutation,
+  useExchangeSsoMutation,
+  useLogoutMutation,
+  getSsoStartUrl,
+  refreshSession,
+  SessionBootstrap,
+  SESSION_API_BASE,
+} from "./auth";
+export type { LoginCredentials, SessionPayload } from "./auth";
 
 export { makeStore, baseApi } from "./store";
 export type { AppStore, RootState, AppDispatch, ReducersMapObject, InferRootState } from "./store";

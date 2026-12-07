@@ -13,12 +13,21 @@ import type { AuthState } from "./authSlice";
  * shared by every strategy - only HOW credentials get attached and HOW a refresh is
  * attempted belong to the strategy.
  *
- * Today there is exactly one implementation (cookieJwtStrategy, below) - Archetype
- * Group is one company with one backend, so there is no second strategy to write yet.
- * This interface exists so that IF a module ever needs a different auth mechanism
- * (SSO/SAML, an API key, ...), it adds a new AuthStrategy and calls
- * createBaseQueryWithReauth(thatStrategy) for its own baseApi - without touching this
- * file, cookieJwtStrategy, or the mutex/retry logic every other module relies on.
+ * Still exactly one real implementation (`jwtBearerStrategy`, in authApi.ts) even now
+ * that the backend has 2 real login mechanisms (SSO via Azure AD, password for
+ * `UserType::External` accounts - see `authMethod.ts`). That's deliberate, not an
+ * oversight: both mechanisms end up producing the exact same `{token, refresh_token}`
+ * shape server-side (`AuthSessionController::buildTokenResponse()` is the one path
+ * both `login()` and `exchangeSso()` go through) - so attaching the Bearer token and
+ * refreshing it work identically either way. `AuthStrategy` was never the right seam
+ * for "which login method" - that toggle lives in `authMethod.ts` and only decides
+ * which login UI/entry-point endpoint runs ONCE, at sign-in (`authSession.ts`).
+ *
+ * This interface still exists for a GENUINELY different mechanism (a module needing
+ * an API key, a wholly separate backend with its own token shape, ...) - add a new
+ * AuthStrategy and call createBaseQueryWithReauth(thatStrategy) for its own baseApi,
+ * without touching this file, jwtBearerStrategy, or the mutex/retry logic every other
+ * module relies on.
  */
 export interface AuthStrategy {
   /** Attach whatever credential this strategy uses to the outgoing request. */

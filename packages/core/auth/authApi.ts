@@ -1,13 +1,11 @@
 import { fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from "@reduxjs/toolkit/query/react";
 import { Mutex } from "async-mutex";
-import { z } from "zod";
 import { apiBaseUrl } from "../api-client/apiBaseUrl";
 import { setCredentials, clearCredentials } from "./authSlice";
 import type { AuthState } from "./authSlice";
 import type { AuthStrategy } from "./authStrategy";
-
-const RefreshResponseSchema = z.object({ accessToken: z.string() });
+import { refreshSession } from "./sessionClient";
 
 /**
  * CLOSED - the mutex/401-retry sequence below is fixed for every auth strategy (see
@@ -22,7 +20,12 @@ export function createBaseQueryWithReauth(
 ): BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> {
   const rawBaseQuery = fetchBaseQuery({
     baseUrl: apiBaseUrl,
-    credentials: "include",
+    // Bearer-only: requests to the Laravel API (a DIFFERENT origin) carry no cookies.
+    // The only cookie this app's auth depends on (the refresh token) belongs to THIS
+    // app's own origin and is only ever read by its own session route handlers - it
+    // has no business being sent cross-origin. This also means the Laravel API needs
+    // no `supports_credentials` CORS mode (see backend ticket IAM/003).
+    credentials: "omit",
     prepareHeaders: (headers, { getState }) =>
       strategy.prepareHeaders(headers, getState() as { auth: AuthState }),
   });
@@ -73,29 +76,27 @@ export function createBaseQueryWithReauth(
 }
 
 /**
- * The ONLY auth strategy that exists today - cookie session + "act-jwt" Bearer token,
- * refreshed via POST /auth/refresh on the Laravel side. The ONLY place in the entire
- * FE that talks to that endpoint; other modules NEVER call it directly, they only
- * reuse this through core (see best-practice-structure.md).
+ * The ONE real AuthStrategy - attaches the in-memory Bearer access token; on a 401,
+ * gets a new one through `refreshSession()` (this app's own same-origin session route,
+ * which holds the refresh token in an HttpOnly cookie - see `sessionContract.ts`).
+ * Used identically regardless of which login method produced the session (see
+ * authStrategy.ts's own doc comment).
+ *
+ * `rawBaseQuery` (the Laravel-bound fetcher) is deliberately NOT used for the refresh:
+ * the browser never talks to Laravel's refresh endpoint directly anymore.
  */
-export const cookieJwtStrategy: AuthStrategy = {
+export const jwtBearerStrategy: AuthStrategy = {
   prepareHeaders(headers, state) {
     const token = state.auth.accessToken;
     if (token) headers.set("authorization", `Bearer ${token}`);
     return headers;
   },
 
-  async refresh(rawBaseQuery, api) {
-    const refreshResult = await rawBaseQuery({ url: "/auth/refresh", method: "POST" }, api, {});
+  async refresh(_rawBaseQuery, api) {
+    const session = await refreshSession();
 
-    // safeParse (not parse): a malformed refresh response must fall through to the
-    // same clearCredentials() path as "no data", not throw inside this function - a
-    // throw here would escape createBaseQueryWithReauth() and fail every in-flight
-    // query sharing this baseQuery, not just the refresh itself.
-    const parsed = refreshResult.data ? RefreshResponseSchema.safeParse(refreshResult.data) : null;
-
-    if (parsed?.success) {
-      api.dispatch(setCredentials(parsed.data));
+    if (session) {
+      api.dispatch(setCredentials(session));
       return true;
     }
 
@@ -104,4 +105,4 @@ export const cookieJwtStrategy: AuthStrategy = {
   },
 };
 
-export const baseQueryWithReauth = createBaseQueryWithReauth(cookieJwtStrategy);
+export const baseQueryWithReauth = createBaseQueryWithReauth(jwtBearerStrategy);
