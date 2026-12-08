@@ -7,8 +7,9 @@ import { baseApi } from "./baseApi";
 /**
  * OPEN/CLOSED: makeStore() accepts "extraReducers" from the OUTSIDE (each app passes
  * its own module's local reducer, e.g. IT Ticket's ticketReducer) - NEVER edit this
- * file to add a new module. Core only ever owns 2 FIXED reducers: auth + baseApi
- * (RTK Query).
+ * file to add a new module. Core only ever owns 3 FIXED reducers: auth, baseApi (RTK
+ * Query, the app's own API) and sessionApi (RTK Query, the same-origin session route -
+ * login / SSO exchange / logout, see ../auth/authSession.ts).
  *
  * CORRECTED NOTE (was stale): `makeStore()` is NOT called directly by an app's
  * providers.tsx - `StoreProvider` (./Provider.tsx) calls it internally (via `useRef`,
@@ -56,7 +57,7 @@ export type RootState = ReturnType<AppStore["getState"]>;
 export type AppDispatch = AppStore["dispatch"];
 
 // For an app WITH extraReducers: derive its real RootState by combining the FIXED
-// RootState (auth + api) with each extra reducer's own state type - reconstructed
+// RootState (auth + api + session) with each extra reducer's own state type - reconstructed
 // manually, not via makeStore's generic return type (see the doc comment above for
 // why that path loses TExtra's keys). Pass the exact extraReducers shape your app
 // passes to <StoreProvider>. AppDispatch needs no equivalent - reuse the fixed one.

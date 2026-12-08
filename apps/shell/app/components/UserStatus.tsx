@@ -7,9 +7,9 @@ import { vi } from "../messages/vi";
 
 /**
  * Dogfoods useAuth() with a real consumer - previously 0 app called it anywhere (see
- * audit-nextjs-core-principal-architect-2026-11-26.md, finding D-9). Only the guest
- * fallback is exercised for real today - there is no login flow wired up yet (see root
- * CLAUDE.md's "Known pending item"), so accessToken/user stay empty until that exists.
+ * audit-nextjs-core-principal-architect-2026-11-26.md, finding D-9). Shows the signed-in
+ * user's name once `<SessionBootstrap/>` or the login page (`(auth)/login`) has stored
+ * a session, and the guest wording while there is none.
  */
 export function UserStatus() {
   const { user } = useAuth();

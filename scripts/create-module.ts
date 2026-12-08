@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as prettier from "prettier";
 import { nextDevPort, referenceDeps } from "./create-module/port";
+import { basePathFor } from "./generate-infra/module-info";
 import {
   packageJsonTemplate,
   tsconfigTemplate,
@@ -154,7 +155,15 @@ async function main() {
   await write(join(appDir, "env.ts"), envTsTemplate());
   await write(join(appDir, "vitest.config.ts"), vitestConfigTemplate());
   await write(join(appDir, "vitest.setup.ts"), vitestSetupTemplate());
-  await write(join(appDir, "playwright.config.ts"), playwrightConfigTemplate(port));
+  await write(
+    join(appDir, "playwright.config.ts"),
+    playwrightConfigTemplate(
+      port,
+      // The SAME basePath rule generate-infra applies (internal -> "/<name>"), not a 2nd copy.
+      basePathFor(zone === "internal" ? { name, zone } : { name, zone, domain: domain ?? "" }) ??
+        "",
+    ),
+  );
   await write(join(appDir, ".gitignore"), gitignoreTemplate());
   await write(join(appDir, "README.md"), readmeTemplate(name, pascalName, zone));
 

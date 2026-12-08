@@ -19,7 +19,7 @@ to make your module work — stop, that's a sign you're doing it the wrong way. 
 | `auth/authSlice.ts` | Exactly 1 state: `accessToken`, `user`, `permissions`. Don't add a module-specific field here (a platform-wide shared field like `tenantId` is different — see "1 Open/Closed point that will be costly" below, still not added because there's no consumer yet).                                |
 | `auth/authApi.ts`   | `createBaseQueryWithReauth(strategy)` — the FIXED mutex-against-race-condition + 401-retry-chain mechanism, shared by EVERY `AuthStrategy` (see `auth/authApi.test.ts` — has a real red/green test confirming a real bug if the mutex is removed). NO module may re-implement this logic itself. |
 | `store/baseApi.ts`  | The root RTK Query API, `endpoints: () => ({})` — always empty.                                                                                                                                                                                                                                  |
-| `store/index.ts`    | `makeStore()` has exactly 2 fixed reducers: `auth` + `baseApi`.                                                                                                                                                                                                                                  |
+| `store/index.ts`    | `makeStore()` has exactly 3 fixed reducers: `auth`, `baseApi` and `sessionApi` (the same-origin session route, see §4b).                                                                                                                                                                         |
 
 ## What's OPEN (extensible from outside, without touching code here)
 

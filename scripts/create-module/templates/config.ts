@@ -25,7 +25,7 @@ export function packageJsonTemplate(params: {
         dev: `tsx ../../scripts/dev-with-port.ts ${port} -- next dev`,
         build: "next build",
         start: "next start",
-        lint: "eslint",
+        lint: "eslint --max-warnings=0",
         "type-check": "tsc --noEmit",
         test: "vitest run",
         e2e: "playwright test",
@@ -182,7 +182,13 @@ afterEach(() => {
 `;
 }
 
-export function playwrightConfigTemplate(port: number): string {
+/**
+ * `readyPath` = the URL Playwright polls to know the dev server is up: the module's
+ * basePath for an internal module (its root "/" 404s, and Playwright only treats
+ * 2xx/3xx/400-403 as "ready", so it would wait out the whole timeout), "" for a
+ * standalone one (no basePath).
+ */
+export function playwrightConfigTemplate(port: number, readyPath: string): string {
   return `import { defineConfig, devices } from "@playwright/test";
 
 // A real PORT env var overrides this default (e.g. if ${port} is already taken by
@@ -204,7 +210,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: \`pnpm exec next dev -p \${PORT}\`,
-    url: \`http://localhost:\${PORT}\`,
+    url: \`http://localhost:\${PORT}${readyPath}\`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

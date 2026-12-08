@@ -19,7 +19,7 @@ body {
 export function providersTemplate(): string {
   return `"use client";
 
-import { StoreProvider } from "@archetype/core";
+import { SessionBootstrap, StoreProvider, TimeZoneSync } from "@archetype/core";
 import { LocaleProvider } from "@archetype/i18n";
 import type { Locale } from "@archetype/i18n";
 import { LanguageSwitcher } from "@archetype/shared";
@@ -28,16 +28,36 @@ import { LanguageSwitcher } from "@archetype/shared";
 // real Redux slice, import the reducer HERE (never in layout.tsx - see root
 // CLAUDE.md rule 4) and pass it as extraReducers={{ <key>: <reducer> }}.
 //
-// \`locale\` (a plain string, serializable) is safe to pass down from layout.tsx -
-// see apps/it-ticket/app/providers.tsx's own doc comment for why a reducer FUNCTION
-// cannot make that same Server->Client crossing.
-export function Providers({ locale, children }: { locale: Locale; children: React.ReactNode }) {
+// \`locale\`, \`timeZone\` and \`languageLabel\` (plain strings, serializable) are safe
+// to pass down from layout.tsx - see apps/it-ticket/app/providers.tsx's own doc comment
+// for why a reducer FUNCTION cannot make that same Server->Client crossing.
+//
+// <SessionBootstrap/> restores the sign-in session on every load of this zone (each
+// cross-zone navigation is a full page load); <TimeZoneSync/> moves dates to the
+// user's own time zone - both mounted once, inside <StoreProvider>, exactly like
+// apps/shell/app/providers.tsx and apps/it-ticket/app/providers.tsx.
+export function Providers({
+  locale,
+  timeZone,
+  languageLabel,
+  children,
+}: {
+  locale: Locale;
+  /** Already resolved server-side (\`getRequestTimeZone()\`). */
+  timeZone: string;
+  languageLabel: string;
+  children: React.ReactNode;
+}) {
   return (
-    <LocaleProvider initialLocale={locale}>
+    <LocaleProvider initialLocale={locale} initialTimeZone={timeZone}>
       <div className="flex justify-end p-2">
-        <LanguageSwitcher />
+        <LanguageSwitcher ariaLabel={languageLabel} />
       </div>
-      <StoreProvider>{children}</StoreProvider>
+      <StoreProvider>
+        <SessionBootstrap />
+        <TimeZoneSync />
+        {children}
+      </StoreProvider>
     </LocaleProvider>
   );
 }
@@ -77,10 +97,12 @@ export const fontVariables = \`\${questrial.variable} \${calSans.variable}\`;
 
 export function layoutTemplate(name: string, pascalName: string): string {
   return `import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE_NAME } from "@archetype/i18n";
+import { getRequestLocale, getRequestTimeZone } from "@archetype/core/server";
+import { DEFAULT_LOCALE, isLocale, pickMessages } from "@archetype/i18n";
 import { Providers } from "./providers";
 import { fontVariables } from "./fonts";
+import { en } from "./messages/en";
+import { vi } from "./messages/vi";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -92,18 +114,21 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Async Server Component - reads the locale cookie so <html lang> and this module's
-// own Server Components start in the right locale on the first response (English
-// default, no cookie yet = English - see apps/it-ticket/app/layout.tsx and
-// @archetype/i18n's own doc comment for the full multi-locale mechanism).
+// Async Server Component - reads the locale and time-zone cookies so <html lang> and
+// this module's own Server Components start in the right locale and zone on the first
+// response (English default, no cookie yet = English; no zone yet = the org default -
+// see apps/it-ticket/app/layout.tsx and packages/core/CLAUDE.md section 4c).
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const rawLocale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
+  const [rawLocale, timeZone] = await Promise.all([getRequestLocale(), getRequestTimeZone()]);
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+  const t = pickMessages(locale, { en, vi });
 
   return (
     <html lang={locale} className={\`h-full antialiased \${fontVariables}\`}>
       <body className="min-h-full flex flex-col">
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} timeZone={timeZone} languageLabel={t.languageLabel}>
+          {children}
+        </Providers>
       </body>
     </html>
   );
@@ -112,10 +137,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 }
 
 export function pageTemplate(pascalName: string): string {
-  return `export default function Page() {
+  return `import { PageHeader } from "@archetype/shared";
+
+export default function Page() {
   return (
     <main className="flex flex-1 flex-col gap-6 p-16">
-      <h1 className="font-heading text-ag-teal-700 text-3xl font-semibold">${pascalName}</h1>
+      <PageHeader title="${pascalName}" />
       <p>Build the real UI for this module here.</p>
     </main>
   );
@@ -124,9 +151,9 @@ export function pageTemplate(pascalName: string): string {
 }
 
 export function notFoundTemplate(): string {
-  return `import { cookies } from "next/headers";
+  return `import { getRequestLocale } from "@archetype/core/server";
 import { ErrorFallback } from "@archetype/shared";
-import { LOCALE_COOKIE_NAME, pickMessages } from "@archetype/i18n";
+import { pickMessages } from "@archetype/i18n";
 import { en } from "./messages/en";
 import { vi } from "./messages/vi";
 
@@ -134,8 +161,7 @@ import { vi } from "./messages/vi";
 // bad URL falls through to Next.js's own unbranded default 404 page instead of this
 // app's shared error UI. No reset prop passed - a missing route has nothing to retry.
 export default async function NotFound() {
-  const locale = (await cookies()).get(LOCALE_COOKIE_NAME)?.value;
-  const t = pickMessages(locale, { en, vi });
+  const t = pickMessages(await getRequestLocale(), { en, vi });
 
   return <ErrorFallback title={t.notFoundTitle} />;
 }
@@ -147,6 +173,7 @@ export function messagesEnTemplate(): string {
 
 export const en = createMessages({
   notFoundTitle: "Page not found",
+  languageLabel: "Language",
 });
 `;
 }
@@ -155,7 +182,8 @@ export function messagesViTemplate(): string {
   return `import { createMessages } from "@archetype/i18n";
 
 export const vi = createMessages({
-  notFoundTitle: "Khong tim thay trang",
+  notFoundTitle: "Không tìm thấy trang",
+  languageLabel: "Ngôn ngữ",
 });
 `;
 }
