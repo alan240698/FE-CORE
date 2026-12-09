@@ -14,6 +14,14 @@ storybook-static
 .git
 .github
 
+# Not needed to build or run an app: docs (incl. local-only notes), editor and AI
+# tooling, deploy stacks.
+docs
+.claude
+.vscode
+.husky
+infra
+
 # Local-only env files (never baked into an image - see each Dockerfile's ARG/ENV
 # section for how build-time values are actually supplied).
 .env

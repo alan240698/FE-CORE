@@ -14,6 +14,21 @@
 /packages/next-config/      @archetype-group/frontend-platform
 /packages/env-schema/       @archetype-group/frontend-platform
 /packages/tsconfig/         @archetype-group/frontend-platform
+/packages/i18n/             @archetype-group/frontend-platform
+/packages/test-utils/       @archetype-group/frontend-platform
+/apps/shell/                @archetype-group/frontend-platform
+
+# Repo-wide config and tooling - one change affects every app
+/environments.config.ts     @archetype-group/frontend-platform
+/feature-flags.config.ts    @archetype-group/frontend-platform
+/modules.config.ts          @archetype-group/frontend-platform
+/scripts/                   @archetype-group/frontend-platform
+/.claude/                   @archetype-group/frontend-platform
+/.husky/                    @archetype-group/frontend-platform
+/package.json               @archetype-group/frontend-platform
+/pnpm-lock.yaml             @archetype-group/frontend-platform
+/pnpm-workspace.yaml        @archetype-group/frontend-platform
+/turbo.json                 @archetype-group/frontend-platform
 
 # Infra/CI - changes here affect deployment for every module
 /.github/                   @archetype-group/frontend-platform

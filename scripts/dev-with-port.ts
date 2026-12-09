@@ -43,4 +43,5 @@ if (!/^\d+$/.test(port)) {
 }
 
 const child = spawn(`${commandParts.join(" ")} -p ${port}`, { stdio: "inherit", shell: true });
-child.on("exit", (code) => process.exit(code ?? 0));
+// A child killed by a signal has no exit code - report it as a failure, never as 0.
+child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

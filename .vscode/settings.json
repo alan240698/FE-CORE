@@ -16,18 +16,17 @@
   "eslint.useFlatConfig": true,
   "eslint.workingDirectories": [{ "mode": "auto" }],
 
-  // This repo has 12 workspace packages (apps/*, packages/*), each its own
-  // eslint.config.mjs/tsconfig.json - "auto" above lets the extension find the right
-  // one per file instead of only linting from the repo root.
+  // Every workspace package (apps/*, packages/*) has its own eslint.config.mjs/
+  // tsconfig.json - "auto" above lets the extension find the right one per file.
   "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
 
   // Tailwind v4 CSS-first config (packages/tailwind-config/theme.css) - the
   // extension's own content scanner already understands `@theme`/`@import
   // "tailwindcss"` with 0 extra config in recent versions; "cn(...)" is this repo's
-  // actual class-merging call (see packages/shared/ui/cn.ts), not the extension's
-  // default guess, so it's listed explicitly to catch classes passed through it.
-  "tailwindCSS.classFunctions": ["cn", "cva"],
+  // actual class-merging call (packages/shared/ui/utils/cn.ts), listed so classes passed
+  // through it are recognized too.
+  "tailwindCSS.classFunctions": ["cn"],
 
   "files.eol": "\n",
   "files.insertFinalNewline": true,

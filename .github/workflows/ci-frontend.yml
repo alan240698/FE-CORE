@@ -14,13 +14,25 @@ on:
 permissions:
   contents: read
 
+# A new push to the same PR/branch cancels the run it supersedes (no wasted runner time
+# on a stale commit).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     runs-on: ubuntu-latest
+    # A hung step (e.g. a stuck e2e server) fails the run instead of burning 6 hours.
+    timeout-minutes: 60
     steps:
+      # Third-party actions are pinned to a commit SHA (a tag can be moved); Renovate
+      # keeps the pins current (helpers:pinGitHubActionDigests).
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # Don't leave the token in .git/config for every later step (and script) to read.
+          persist-credentials: false
           # REQUIRED for Turborepo's affected-package filtering (--filter=...[ref]) to
           # work at all - a shallow checkout (the default) makes the git diff Turborepo
           # needs unavailable, and it silently falls back to treating everything as
@@ -31,7 +43,7 @@ jobs:
         run: corepack enable
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: pnpm
@@ -54,10 +66,14 @@ jobs:
       - name: Load shared environment config
         run: pnpm exec tsx scripts/print-env.ts >> "$GITHUB_ENV"
 
+      # Event values go through env, never straight into the script (no shell injection).
       - name: Lint, type-check, test, build
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            pnpm exec turbo run lint type-check test build --filter="...[origin/${{ github.base_ref }}]"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            pnpm exec turbo run lint type-check test build --filter="...[origin/${BASE_REF}]"
           else
             pnpm exec turbo run lint type-check test build
           fi

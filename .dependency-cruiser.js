@@ -11,6 +11,46 @@ module.exports = {
       from: {},
       to: { circular: true },
     },
+    // Dependency direction (apps -> packages, never back; layers never sideways). ESLint
+    // only blocks deep imports; these check the resolved graph.
+    {
+      name: "packages-not-to-apps",
+      comment: "A package must never depend on an app - apps depend on packages.",
+      severity: "error",
+      from: { path: "^packages/" },
+      to: { path: "^apps/|^@archetype/(shell|it-ticket)" },
+    },
+    {
+      name: "no-app-to-other-app",
+      comment: "Zones are deployed separately - share code through a package instead.",
+      severity: "error",
+      from: { path: "^apps/([^/]+)/" },
+      to: { path: "^apps/", pathNot: "^apps/$1/" },
+    },
+    {
+      name: "shared-ui-not-core",
+      comment:
+        "@archetype/shared is UI only (Next.js-free, Storybook-safe) - it must not pull in " +
+        "@archetype/core (store, session, API). Pass data in through props instead.",
+      severity: "error",
+      from: { path: "^packages/shared/" },
+      // Both forms: resolved (a declared dependency) and unresolved (an undeclared one).
+      to: { path: "^packages/core/|^@archetype/core" },
+    },
+    {
+      name: "core-not-shared-ui",
+      comment: "@archetype/core has no UI - render with @archetype/shared in the app.",
+      severity: "error",
+      from: { path: "^packages/core/" },
+      to: { path: "^packages/shared/|^@archetype/shared" },
+    },
+    {
+      name: "i18n-is-a-leaf",
+      comment: "@archetype/i18n sits below core and shared - it imports neither.",
+      severity: "error",
+      from: { path: "^packages/i18n/" },
+      to: { path: "^packages/(core|shared)/|^@archetype/(core|shared)" },
+    },
   ],
   options: {
     // Relies on Node/pnpm module resolution (workspace symlinks), not a custom
