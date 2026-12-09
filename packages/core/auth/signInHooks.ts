@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { getAuthErrorKind } from "./authErrors";
 import type { AuthErrorKind } from "./authErrors";
-import { SSO_CODE_PARAM } from "./authRoutes";
+import { SSO_CODE_PARAM, buildLoginPath } from "./authRoutes";
 import { useExchangeSsoMutation, useLoginMutation } from "./authSession";
 import type { LoginCredentials } from "./authSession";
 import type { AuthState, SessionStatus } from "./authSlice";
+import { requireSignIn } from "./signInRequirement";
 import { navigateAfterSignIn } from "./signInNavigation";
 
 /** Sign-in page behaviour, reusable by any login UI. */
@@ -85,4 +86,20 @@ export function useSsoCallback(code: string | null, returnTo: string): SsoCallba
   }, [code, returnTo, exchangeSso]);
 
   return state;
+}
+
+/**
+ * Sends the visitor to the login page (coming back here afterwards) as soon as the
+ * session is known to be gone - expired, revoked, or signed out in another tab. The
+ * proxy only catches a missing cookie; this catches everything after page load. Off when
+ * `NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN` is "false".
+ */
+export function useRedirectWhenSignedOut(): void {
+  const sessionStatus = useSelector((state: { auth: AuthState }) => state.auth.sessionStatus);
+
+  useEffect(() => {
+    if (!requireSignIn || sessionStatus !== "anonymous") return;
+    const { pathname, search } = window.location;
+    window.location.replace(buildLoginPath(`${pathname}${search}`));
+  }, [sessionStatus]);
 }

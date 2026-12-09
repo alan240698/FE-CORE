@@ -5,7 +5,7 @@ import type { ModuleConfig } from "../../modules.config";
 // shared by every file under ./templates/. See ../generate-infra.ts's own doc comment
 // for the scaffold's overall design.
 
-function envVarName(moduleName: string): string {
+export function envVarName(moduleName: string): string {
   return `ZONE_URL_${moduleName.toUpperCase().replace(/-/g, "_")}`;
 }
 
@@ -38,13 +38,10 @@ export function resolveOriginBody(mod: ModuleConfig): string {
     // shape apps/shell/proxy.ts expects for every module regardless of zone.
     return `"https://${mod.domain}"`;
   }
-  // Internal module: destination origin comes from an env var READ AT REQUEST TIME
-  // (points at wherever that module's container actually runs - differs between
-  // dev/staging/prod and even between a bare-VM PM2 setup and a real Swarm service),
-  // falling back to a sane local-dev default so `pnpm run dev` works without extra
-  // setup. Deliberately a function, not a value - see ../generate-infra.ts's module doc
-  // comment point 1 for why evaluating this once at build time would be a real bug.
-  return `process.env.${envVarName(mod.name)} ?? "http://localhost:${devPortFor(mod)}"`;
+  // Internal module: the origin comes from an env var read per request (it differs per
+  // deployment), with a local-dev default that production refuses (see devOrigin()).
+  const name = envVarName(mod.name);
+  return `process.env.${name} ?? devOrigin("${name}", "http://localhost:${devPortFor(mod)}")`;
 }
 
 /** The Next.js `basePath` an "internal" module must serve itself under - `null` for

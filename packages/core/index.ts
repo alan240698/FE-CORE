@@ -32,16 +32,21 @@ export {
   navigateAfterSignIn,
   startSsoSignIn,
   useRedirectWhenSignedIn,
+  useRedirectWhenSignedOut,
+  requireSignIn,
+  parseRequireSignIn,
+  DEFAULT_REQUIRE_SIGN_IN,
+  useWorkspaceSession,
   usePasswordSignIn,
   useSsoCallback,
 } from "./auth";
-export type { AuthErrorKind, PasswordSignIn, SsoCallbackState } from "./auth";
+export type { AuthErrorKind, PasswordSignIn, SsoCallbackState, WorkspaceSession } from "./auth";
 
 export { makeStore, baseApi } from "./store";
 export type { AppStore, RootState, AppDispatch, ReducersMapObject, InferRootState } from "./store";
 export { StoreProvider } from "./store/Provider";
 
-export { useGetMenuQuery } from "./menu/useMenu";
+export { useGetMenuQuery, useGrantedMenuPaths } from "./menu/useMenu";
 export type { MenuItem } from "./menu/useMenu";
 
 export { useQueryParam } from "./url/useQueryParam";

@@ -1,11 +1,11 @@
 "use client";
 
+import { z } from "zod";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@archetype/shared";
 import { FormattedInstant } from "@archetype/core";
 import { pickMessages, useLocale } from "@archetype/i18n";
 import { useGetTicketsQuery } from "../store/ticketApi";
 import { setStatusFilter } from "../store/ticketSlice";
-import type { TicketUiState } from "../store/ticketSlice";
 import { useAppSelector, useAppDispatch } from "../store/hooks";
 import { isOverdue } from "../domain/ticketRules";
 import { isTicketStatusFilterEnabled } from "../featureFlags";
@@ -14,20 +14,23 @@ import { vi } from "../messages/vi";
 import { TicketStatusSchema } from "../types/ticket";
 import type { Ticket } from "../types/ticket";
 
-// Derived from TicketStatusSchema (the SSOT for status values, see types/ticket.ts) -
-// "all" is the one UI-only addition on top of the API contract's values. Previously
-// hand-duplicated the same 4 literals here, 2 sources of truth for the same status
-// list (see audit-redux-architecture-2026-11-27.md finding #1).
-const STATUS_OPTIONS: Array<TicketUiState["statusFilter"]> = ["all", ...TicketStatusSchema.options];
+const StatusFilterSchema = z.enum(["all", ...TicketStatusSchema.options]);
+type StatusFilter = z.infer<typeof StatusFilterSchema>;
+
+type MessageKey = keyof typeof en;
+
+/** Display label of each filter value - every API status plus the UI-only "all". */
+const STATUS_LABEL_KEYS: Record<StatusFilter, MessageKey> = {
+  all: "statusAll",
+  open: "statusOpen",
+  in_progress: "statusInProgress",
+  resolved: "statusResolved",
+  closed: "statusClosed",
+};
 
 export interface TicketListProps {
-  /**
-   * Server-fetched fallback (see app/page.tsx's use of @archetype/core's
-   * serverFetch()) - rendered immediately instead of a loading spinner while
-   * useGetTicketsQuery() fetches/revalidates in the background. Omit entirely (as
-   * every existing test does) to get the original client-only loading/error states -
-   * this prop only changes behavior when a caller actually passes it.
-   */
+  /** Server-fetched data (app/page.tsx) shown instead of a spinner while the query
+   * loads; omit for the plain loading/error states. */
   initialTickets?: Ticket[];
 }
 
@@ -53,25 +56,21 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
           {t.filterLabel}
           <select
             value={statusFilter}
-            onChange={(e) =>
-              dispatch(setStatusFilter(e.target.value as TicketUiState["statusFilter"]))
-            }
+            onChange={(e) => {
+              const next = StatusFilterSchema.safeParse(e.target.value);
+              if (next.success) dispatch(setStatusFilter(next.data));
+            }}
             className="border-neutral-200 rounded border px-2 py-1"
           >
-            {STATUS_OPTIONS.map((status) => (
+            {StatusFilterSchema.options.map((status) => (
               <option key={status} value={status}>
-                {status}
+                {t[STATUS_LABEL_KEYS[status]]}
               </option>
             ))}
           </select>
         </label>
       )}
 
-      {/* Distinct from loading/error (both already handled above) - previously a 0-row
-          result (genuinely 0 tickets, or a filter matching none) silently rendered an
-          empty table with no explanation, inconsistent with Nav.tsx's own
-          already-existing empty-state branch - see
-          audit-deep-codebase-2026-11-27.md finding #4/#8. */}
       {tickets.length === 0 ? (
         <p>{t.emptyList}</p>
       ) : (
@@ -84,18 +83,21 @@ export function TicketList({ initialTickets }: TicketListProps = {}) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {tickets.map((ticket) => (
-              <TableRow key={ticket.id} data-overdue={isOverdue(ticket)}>
-                <TableCell>
-                  {ticket.title}
-                  {isOverdue(ticket) ? t.overdueSuffix : ""}
-                </TableCell>
-                <TableCell>{ticket.status}</TableCell>
-                <TableCell>
-                  <FormattedInstant value={ticket.createdAt} />
-                </TableCell>
-              </TableRow>
-            ))}
+            {tickets.map((ticket) => {
+              const overdue = isOverdue(ticket);
+              return (
+                <TableRow key={ticket.id} data-overdue={overdue}>
+                  <TableCell>
+                    {ticket.title}
+                    {overdue ? t.overdueSuffix : ""}
+                  </TableCell>
+                  <TableCell>{t[STATUS_LABEL_KEYS[ticket.status]]}</TableCell>
+                  <TableCell>
+                    <FormattedInstant value={ticket.createdAt} />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       )}

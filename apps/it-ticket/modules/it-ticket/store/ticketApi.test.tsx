@@ -5,13 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@archetype/test-utils";
 import { useGetTicketsQuery } from "./ticketApi";
 
-/**
- * Direct test for ticketApi.ts's Zod validation (transformResponse) - this exact
- * mechanism is the single most-emphasized safety net in this codebase's own audit
- * history (TS-NEW-1), yet had 0 dedicated test proving it actually REJECTS malformed
- * data at runtime (only manually verified once via a throwaway script, never
- * committed - see audit-deep-codebase-2026-11-27.md finding #7).
- */
+/** Proves ticketApi's Zod validation rejects malformed data at runtime. */
 const server = setupServer();
 beforeAll(() => server.listen());
 afterEach(() => server.resetHandlers());

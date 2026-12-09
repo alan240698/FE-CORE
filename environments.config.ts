@@ -7,10 +7,6 @@ import { z } from "zod";
  *   - apps/<app>/.env.example (scripts/generate-infra.ts)
  *   - CI's env vars (scripts/print-env.ts, invoked from ci-frontend.yml)
  *
- * Before this file existed, the API base URL was hand-copied into 3 separate places
- * (2 apps' .env.example + the CI workflow) with nothing catching drift between them -
- * see audit-nextjs-core-principal-architect-2026-11-26.md, finding D-7.
- *
  * Every app currently needs the exact same values (one shared backend, no
  * staging/production split yet) - if that ever changes, extend this into a map keyed
  * by deployment stage (read from an env var like APP_ENV) rather than guessing ahead
@@ -39,6 +35,10 @@ const EnvironmentSchema = z.object({
   NEXT_PUBLIC_AUTH_METHODS: z
     .string()
     .regex(/^(sso|password)(,(sso|password))*$/, 'e.g. "sso,password", "sso" or "password"'),
+  // Whether signed-in pages send an anonymous visitor to the login page (each app's
+  // proxy + the client, see packages/core/auth/signInRequirement.ts). "false" only for
+  // local UI work without a backend - the backend enforces access either way.
+  NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN: z.enum(["true", "false"]),
 });
 
 export type SharedEnvironment = z.infer<typeof EnvironmentSchema>;
@@ -46,6 +46,7 @@ export type SharedEnvironment = z.infer<typeof EnvironmentSchema>;
 export const sharedEnvironment: SharedEnvironment = EnvironmentSchema.parse({
   NEXT_PUBLIC_API_BASE_URL: "https://api.archetype-group.com",
   NEXT_PUBLIC_AUTH_METHODS: "sso,password",
+  NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN: "true",
   NEXT_PUBLIC_DEFAULT_TIME_ZONE: "Asia/Ho_Chi_Minh",
 });
 
@@ -65,6 +66,9 @@ const ServerEnvironmentSchema = z.object({
   // = 1). The session route reads the client IP that many entries from the RIGHT -
   // everything left of it is client-supplied and spoofable (see sessionServerConfig.ts).
   AUTH_TRUSTED_PROXY_HOPS: z.number().int().min(1).max(10),
+  // Extra image origins allowed by the CSP img-src (each app's proxy), space-separated
+  // https origins - e.g. the host serving user avatars. Empty = this origin + data: only.
+  CSP_IMG_SRC: z.string(),
 });
 
 /**
@@ -85,4 +89,5 @@ export type ServerEnvironment = z.infer<typeof ServerEnvironmentSchema>;
 export const serverEnvironment: ServerEnvironment = ServerEnvironmentSchema.parse({
   AUTH_REFRESH_TOKEN_TTL_SECONDS: 7200,
   AUTH_TRUSTED_PROXY_HOPS: 1,
+  CSP_IMG_SRC: "",
 });

@@ -42,6 +42,16 @@ describe("LocaleProvider", () => {
     expect(document.documentElement.lang).toBe("vi");
   });
 
+  it("removes the legacy cookie when it writes the new one", () => {
+    document.cookie = "locale=vi; path=/";
+    const { result } = renderHook(() => useLocale(), { wrapper });
+
+    act(() => result.current.setLocale("en"));
+
+    expect(document.cookie).toContain("archetype-locale=en");
+    expect(document.cookie.split("; ")).not.toContain("locale=vi");
+  });
+
   it("setLocale ignores an unsupported value (e.g. from an untyped select)", () => {
     const { result } = renderHook(() => useLocale(), { wrapper });
 

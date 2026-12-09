@@ -19,6 +19,7 @@ export {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   LOCALE_COOKIE_NAME,
+  LEGACY_LOCALE_COOKIE_NAME,
   PREFERENCE_COOKIE_MAX_AGE_SECONDS,
   isLocale,
 } from "./constants";
@@ -36,4 +37,10 @@ export function pickMessages<T extends Record<string, string>>(
 }
 
 export { LocaleProvider, useLocale } from "./LocaleProvider";
-export { TIME_ZONE_COOKIE_NAME, getBrowserTimeZone, isTimeZone, resolveTimeZone } from "./timeZone";
+export {
+  TIME_ZONE_COOKIE_NAME,
+  LEGACY_TIME_ZONE_COOKIE_NAME,
+  getBrowserTimeZone,
+  isTimeZone,
+  resolveTimeZone,
+} from "./timeZone";

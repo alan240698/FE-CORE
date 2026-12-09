@@ -5,10 +5,8 @@ import { PasswordLoginForm } from "./PasswordLoginForm";
 import { SsoLoginForm } from "./SsoLoginForm";
 
 /**
- * The login form for each method the backend can have turned on (`authMethods`, from
- * `NEXT_PUBLIC_AUTH_METHODS`). A new method (e.g. OTP, once the backend has it) = a new
- * form component + one entry here; the page itself doesn't change. Module scope, so
- * each entry is a stable component type for React.
+ * Login form per auth method (`NEXT_PUBLIC_AUTH_METHODS`). A new method = a new form
+ * plus one entry here. Module scope keeps each a stable component type.
  */
 export const LOGIN_FORMS: Record<AuthMethod, ComponentType<LoginFormProps>> = {
   password: PasswordLoginForm,

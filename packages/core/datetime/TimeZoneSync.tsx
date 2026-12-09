@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { TIME_ZONE_COOKIE_NAME, getBrowserTimeZone, isTimeZone, useLocale } from "@archetype/i18n";
+import {
+  LEGACY_TIME_ZONE_COOKIE_NAME,
+  TIME_ZONE_COOKIE_NAME,
+  getBrowserTimeZone,
+  isTimeZone,
+  useLocale,
+} from "@archetype/i18n";
 import { useAuth } from "../auth/useAuth";
 
 /**
@@ -31,7 +37,11 @@ export function choosePreferredTimeZone({
 function hasSavedTimeZoneCookie(): boolean {
   return document.cookie
     .split(";")
-    .some((part) => part.trim().startsWith(`${TIME_ZONE_COOKIE_NAME}=`));
+    .some((part) =>
+      [TIME_ZONE_COOKIE_NAME, LEGACY_TIME_ZONE_COOKIE_NAME].some((name) =>
+        part.trim().startsWith(`${name}=`),
+      ),
+    );
 }
 
 /**

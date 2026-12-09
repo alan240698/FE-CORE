@@ -235,6 +235,9 @@ importers:
       '@archetype/next-config':
         specifier: workspace:*
         version: link:../../packages/next-config
+      '@archetype/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@reduxjs/toolkit':
         specifier: ^2.5.0
         version: 2.15.0(@types/react@19.3.1)(react-redux@9.3.1(@types/react@19.3.1)(react@19.3.0)(redux@5.0.1))(react@19.3.0)
@@ -260,9 +263,6 @@ importers:
       '@archetype/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@archetype/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@archetype/tailwind-config':
         specifier: workspace:*
         version: link:../../packages/tailwind-config
@@ -335,6 +335,9 @@ importers:
       '@archetype/next-config':
         specifier: workspace:*
         version: link:../../packages/next-config
+      '@archetype/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       lucide-react:
         specifier: ^1.61.0
         version: 1.84.0(@types/react@19.3.1)(react@19.3.0)
@@ -351,9 +354,6 @@ importers:
       '@archetype/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@archetype/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@archetype/tailwind-config':
         specifier: workspace:*
         version: link:../../packages/tailwind-config

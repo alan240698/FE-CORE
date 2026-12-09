@@ -1,10 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// A real PORT env var overrides this default (e.g. if 3101 is already taken by
-// something else on this machine) - same reasoning as apps/it-ticket/package.json's
-// "dev" script (see scripts/dev-with-port.ts's doc comment). No wrapper script needed
-// here unlike that case - this file is real TypeScript, so the fallback is a plain JS
-// expression, not something requiring shell-specific syntax.
+// PORT env var overrides the default (e.g. when 3101 is taken).
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3101;
 
 export default defineConfig({
@@ -19,9 +15,8 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: `pnpm exec next dev -p ${PORT}`,
-    // Must match the real route - this app now serves everything under its
-    // "/it-ticket" basePath (see base-path.generated.js), so the root "/" 404s.
-    url: `http://localhost:${PORT}/it-ticket`,
+    // The health route: public (pages redirect to the sign-in page) and inside the basePath.
+    url: `http://localhost:${PORT}/it-ticket/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

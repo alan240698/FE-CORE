@@ -11,18 +11,16 @@ import { AUTH_STYLES, SIGN_IN_METHOD_DIVIDER_KEY, getSignInSubtitleKey } from ".
 import { LOGIN_FORMS } from "./loginForms";
 
 export interface LoginViewProps {
-  /** The enabled methods, in display order (`authMethods`, from
-   * `NEXT_PUBLIC_AUTH_METHODS`) - both, or just one of them. Never empty. */
+  /** Enabled methods in display order (`NEXT_PUBLIC_AUTH_METHODS`). Never empty. */
   methods: readonly AuthMethod[];
   /** Already sanitized (`resolveReturnTo()`). */
   returnTo: string;
 }
 
 /**
- * The login page. Shows one form per enabled method (separated by an "or" divider) only
- * once the session is known to be anonymous: while `<SessionBootstrap/>` is still
- * checking ("unknown") it shows a status instead of flashing a form, and an existing or
- * new session leaves for `returnTo`.
+ * Login page: one form per enabled method, divided by "or". Forms show only once the
+ * session is known to be anonymous (no flash while it's "unknown"); a session
+ * redirects to `returnTo`.
  */
 export function LoginView({ methods, returnTo }: LoginViewProps) {
   const t = useShellMessages();

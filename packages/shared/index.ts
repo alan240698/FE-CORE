@@ -133,6 +133,10 @@ export { TabStrip } from "./ui/layout/tab-strip";
 export type { TabStripTab, TabStripAction, TabStripProps } from "./ui/layout/tab-strip";
 export { Breadcrumb } from "./ui/layout/breadcrumb";
 export type { BreadcrumbItem, BreadcrumbProps } from "./ui/layout/breadcrumb";
+export { WorkspaceChrome } from "./ui/layout/workspace/workspace-chrome";
+export type { WorkspaceChromeProps, WorkspaceRouter } from "./ui/layout/workspace/workspace-chrome";
+export { WORKSPACE_PAGES, WORKSPACE_ZONES } from "./ui/layout/workspace/pages";
+export type { WorkspacePageDefinition, WorkspaceZone } from "./ui/layout/workspace/pages";
 
 export { cn } from "./ui/utils/cn";
 

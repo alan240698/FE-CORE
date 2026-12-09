@@ -6,9 +6,7 @@ import { renderWithProviders } from "@archetype/test-utils";
 import { handlers } from "../mocks/handlers";
 import { Nav } from "./Nav";
 
-// Dogfooding useGetMenuQuery (packages/core/menu/useMenu.ts) with a real consumer -
-// before this test, 0 app actually called it, so its request/response shape had never
-// been exercised (see audit-nextjs-core-principal-architect-2026-11-26.md, finding D-9).
+// Exercises useGetMenuQuery (packages/core/menu/useMenu.ts) with a real consumer.
 const server = setupServer(...handlers);
 
 beforeAll(() => server.listen());

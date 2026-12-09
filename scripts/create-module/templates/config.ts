@@ -184,19 +184,13 @@ afterEach(() => {
 }
 
 /**
- * `readyPath` = the URL Playwright polls to know the dev server is up: the module's
- * basePath for an internal module (its root "/" 404s, and Playwright only treats
- * 2xx/3xx/400-403 as "ready", so it would wait out the whole timeout), "" for a
- * standalone one (no basePath).
+ * `readyPath` = the module's basePath ("" for a standalone module): Playwright polls its
+ * public health route, since every page redirects to the sign-in page.
  */
 export function playwrightConfigTemplate(port: number, readyPath: string): string {
   return `import { defineConfig, devices } from "@playwright/test";
 
-// A real PORT env var overrides this default (e.g. if ${port} is already taken by
-// something else on this machine) - same reasoning as this app's own package.json
-// "dev" script (see scripts/dev-with-port.ts's doc comment). No wrapper script needed
-// here unlike that case - this file is real TypeScript, so the fallback is a plain JS
-// expression, not something requiring shell-specific syntax.
+// PORT env var overrides the default (e.g. when ${port} is taken).
 const PORT = process.env.PORT ? Number(process.env.PORT) : ${port};
 
 export default defineConfig({
@@ -211,7 +205,8 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: \`pnpm exec next dev -p \${PORT}\`,
-    url: \`http://localhost:\${PORT}${readyPath}\`,
+    // The health route: public (pages redirect to the sign-in page).
+    url: \`http://localhost:\${PORT}${readyPath}/api/health\`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

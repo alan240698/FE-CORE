@@ -1,5 +1,11 @@
 import { cookies } from "next/headers";
-import { DEFAULT_LOCALE, TIME_ZONE_COOKIE_NAME, isLocale, resolveTimeZone } from "@archetype/i18n";
+import {
+  DEFAULT_LOCALE,
+  LEGACY_TIME_ZONE_COOKIE_NAME,
+  TIME_ZONE_COOKIE_NAME,
+  isLocale,
+  resolveTimeZone,
+} from "@archetype/i18n";
 import { getRequestLocale } from "../../locale/getRequestLocale";
 import { defaultTimeZone } from "../defaultTimeZone";
 import { createDateFormatter } from "../formatters";
@@ -10,7 +16,9 @@ import type { DateFormatter } from "../formatters";
  * Never throws: a missing or tampered cookie falls back.
  */
 export async function getRequestTimeZone(): Promise<string> {
-  const raw = (await cookies()).get(TIME_ZONE_COOKIE_NAME)?.value;
+  const store = await cookies();
+  const raw =
+    store.get(TIME_ZONE_COOKIE_NAME)?.value ?? store.get(LEGACY_TIME_ZONE_COOKIE_NAME)?.value;
   let saved: string | undefined;
 
   try {

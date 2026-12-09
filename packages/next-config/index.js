@@ -3,7 +3,7 @@
  *
  * A shallow merge, except for what must never be lost or weakened by an app:
  * - security headers: always sent; an app's own headers() is merged in, and may not
- *   redefine one of them (throws - change it here, for every app);
+ *   redefine one of them or the CSP (throws - change it here, for every app);
  * - transpilePackages / optimizePackageImports: the app's entries are appended;
  * - poweredByHeader: always false.
  */
@@ -23,71 +23,32 @@ const BASE_OPTIMIZE_PACKAGE_IMPORTS = ["lucide-react"];
 const HSTS_MAX_AGE_SECONDS = 63072000;
 
 /**
- * The API's origin for CSP `connect-src`, from the same env var the apps call it with
- * (one source of truth). Next.js loads `.env*` before this file runs. Throws on a
- * missing or non-http(s) value: a broken CSP would silently block every API call.
+ * The static headers every response carries (OWASP Secure Headers Project). The
+ * Content-Security-Policy is NOT here: it needs a fresh nonce per request, so each app's
+ * proxy.ts sets it (createAppProxy() in @archetype/core/proxy).
  */
-function readApiOrigin() {
-  const raw = process.env.NEXT_PUBLIC_API_BASE_URL;
-  let url;
-  try {
-    url = new URL(raw ?? "");
-  } catch {
-    url = null;
-  }
-  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
-    throw new Error(
-      "withBaseConfig(): NEXT_PUBLIC_API_BASE_URL must be an http(s) URL (it builds the " +
-        "CSP connect-src). Copy .env.example to .env.local before building.",
-    );
-  }
-  return url.origin;
-}
+const SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Strict-Transport-Security",
+    value: `max-age=${HSTS_MAX_AGE_SECONDS}; includeSubDomains`,
+  },
+  // Isolates this window from cross-origin pages it opens or is opened by.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  },
+];
 
-/**
- * CSP. `'unsafe-inline'` stays for scripts/styles until nonce-based CSP is wired (App
- * Router's inline hydration scripts); everything else is locked to this origin and the
- * API. Images from another host (e.g. avatars) need that host added to `img-src`.
- */
-function buildCsp(apiOrigin) {
-  return [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
-    "font-src 'self' data:",
-    `connect-src 'self' ${apiOrigin}`,
-    "object-src 'none'",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join("; ");
-}
-
-/** The headers every response carries (OWASP Secure Headers Project). */
-function buildSecurityHeaders(apiOrigin) {
-  return [
-    { key: "X-Content-Type-Options", value: "nosniff" },
-    { key: "X-Frame-Options", value: "DENY" },
-    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Content-Security-Policy", value: buildCsp(apiOrigin) },
-    {
-      key: "Strict-Transport-Security",
-      value: `max-age=${HSTS_MAX_AGE_SECONDS}; includeSubDomains`,
-    },
-    // Isolates this window from cross-origin pages it opens or is opened by.
-    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-    {
-      key: "Permissions-Policy",
-      value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
-    },
-  ];
-}
-
-/** Header names (lower-case) an app may not redefine. */
-const PROTECTED_HEADER_NAMES = new Set(
-  buildSecurityHeaders("https://placeholder.invalid").map(({ key }) => key.toLowerCase()),
-);
+/** Header names (lower-case) an app's headers() may not set - the CSP included, which
+ * only the proxy may set. */
+const PROTECTED_HEADER_NAMES = new Set([
+  ...SECURITY_HEADERS.map(({ key }) => key.toLowerCase()),
+  "content-security-policy",
+]);
 
 /**
  * "/:path*", not "/(.*)": with a basePath, Next.js prefixes the source, and "/(.*)" would
@@ -104,7 +65,7 @@ function withBaseConfig(config = {}) {
   const { headers: appHeaders, ...restConfig } = config;
 
   async function headers() {
-    const base = [{ source: ALL_PATHS, headers: buildSecurityHeaders(readApiOrigin()) }];
+    const base = [{ source: ALL_PATHS, headers: [...SECURITY_HEADERS] }];
     if (!appHeaders) return base;
 
     const merged = base.map((entry) => ({ ...entry, headers: [...entry.headers] }));

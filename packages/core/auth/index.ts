@@ -30,5 +30,13 @@ export {
 export { AUTH_ERROR_KINDS, getAuthErrorKind } from "./authErrors";
 export type { AuthErrorKind } from "./authErrors";
 export { navigateAfterSignIn, startSsoSignIn } from "./signInNavigation";
-export { useRedirectWhenSignedIn, usePasswordSignIn, useSsoCallback } from "./signInHooks";
+export {
+  useRedirectWhenSignedIn,
+  useRedirectWhenSignedOut,
+  usePasswordSignIn,
+  useSsoCallback,
+} from "./signInHooks";
+export { requireSignIn, parseRequireSignIn, DEFAULT_REQUIRE_SIGN_IN } from "./signInRequirement";
+export { useWorkspaceSession } from "./useWorkspaceSession";
+export type { WorkspaceSession } from "./useWorkspaceSession";
 export type { PasswordSignIn, SsoCallbackState } from "./signInHooks";

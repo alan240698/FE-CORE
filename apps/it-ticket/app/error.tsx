@@ -1,14 +1,15 @@
 "use client";
 
+import { useEffect } from "react";
 import { ErrorFallback } from "@archetype/shared";
 import { pickMessages, useLocale } from "@archetype/i18n";
 import { en } from "./messages/en";
 import { vi } from "./messages/vi";
 
-// Next.js App Router's error boundary convention (app/error.tsx) - see
-// apps/shell/app/error.tsx's doc comment for the full rationale (same finding, both
-// apps fixed together since neither had one).
-export default function Error({
+// App Router error boundary: a runtime error anywhere below shows a branded, retryable
+// fallback. The error is logged (Next.js otherwise only shows it in development).
+export default function ErrorBoundary({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
@@ -16,5 +17,10 @@ export default function Error({
 }) {
   const { locale } = useLocale();
   const t = pickMessages(locale, { en, vi });
+
+  useEffect(() => {
+    console.error("Unhandled error in it-ticket:", error);
+  }, [error]);
+
   return <ErrorFallback reset={reset} title={t.errorTitle} retryLabel={t.errorRetry} />;
 }

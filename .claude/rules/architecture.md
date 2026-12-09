@@ -16,14 +16,17 @@ paths: ["apps/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"]
    login state from any app regardless of its `RootState` shape). If you think you
    need to edit a fixed file in `packages/core`, stop — that's the signal you're doing
    it wrong.
-3. **`packages/core` has 2 public entry points, not 1**: `@archetype/core` (usable
-   from Client AND Server Components) and `@archetype/core/server` (Server-Component-
-   only — currently just `serverFetch()`). This is a deliberate split, not an
-   accident to "clean up" by merging: `serverFetch()` imports `next/headers`, which
-   cannot be anywhere in a Client Component's module graph without a real build
-   failure (Next.js statically analyzes the whole graph). `@archetype/core/server`
-   is the one explicitly-allowed exception in the no-deep-import ESLint rule — never
-   add a second ad-hoc deep-import exception the same way.
+3. **`packages/core` has 3 public entry points**: `@archetype/core` (Client AND Server
+   Components), `@archetype/core/server` (Server Components only: `serverFetch()`, the
+   request locale/time zone, the session route handler - guarded by `server-only`) and
+   `@archetype/core/proxy` (each app's `proxy.ts`: sign-in check + CSP). Deliberate,
+   not to be merged: server code imports `next/headers`, which can't be in a Client
+   Component's module graph. Only these resolve (package.json `exports`); never add
+   another deep-import exception.
+   3b. **The workspace chrome is shared**: `WorkspaceChrome` (`@archetype/shared`) +
+   `useWorkspaceSession()` (`@archetype/core`). A zone wires it in a few lines (see
+   `apps/it-ticket/app/providers.tsx`); its pages are `WORKSPACE_PAGES` - never copy the
+   chrome into an app. `pnpm run create-module` registers a new module there.
 4. **`packages/core` vs `packages/shared`**: `packages/core` holds anything that
    depends on Next.js/Redux (auth, store, API client) — usable by any app but NOT by
    Storybook in isolation. `packages/shared` is deliberately Next.js-free (pure UI +

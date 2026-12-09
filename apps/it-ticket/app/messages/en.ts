@@ -1,5 +1,6 @@
 import { createMessages } from "@archetype/i18n";
 
+// The workspace chrome's wording lives in @archetype/shared (one copy for every zone).
 export const en = createMessages({
   heading: "IT Ticket",
   newTicketButton: "New ticket",
@@ -7,69 +8,4 @@ export const en = createMessages({
   errorRetry: "Retry",
   notFoundTitle: "Page not found",
   pageLoading: "Loading...",
-  // No login flow wired up yet (see root CLAUDE.md's "Known pending item") - every
-  // visitor is the guest, same as apps/shell/app/messages's own userGuest.
-  userGuest: "Guest",
-  // App shell chrome (AppShell/AppSidebar/AppHeader, @archetype/shared) - see
-  // apps/shell/app/messages/en.ts's own comment for why these are duplicated per app.
-  brandName: "Archetype Group",
-  productName: "Intranet portal",
-  navHome: "Home",
-  settingsLabel: "Settings",
-  notificationsLabel: "Notifications",
-  languageLabel: "Language",
-  // Full layout system (AppFrame/TabStrip/Breadcrumb/ShellSidebar/CommandPalette/
-  // NewTabDialog/..., @archetype/shared, 2026-12-01) - see
-  // apps/shell/app/messages/en.ts's own comment for why these are duplicated per app
-  // and why a formatter function itself can't live in this file.
-  newTabLabel: "Open new tab",
-  openNavigationLabel: "Open navigation",
-  productsMenuLabel: "Products",
-  quickSearchLabel: "Quick search",
-  quickSearchPlaceholder: "Quick search…",
-  searchFieldLabel: "Search",
-  resultsLabel: "Results",
-  paletteEmptyMessage: "Nothing matches.",
-  escapeHint: "Esc",
-  tabsAriaLabel: "Open tabs",
-  scrollTabsLeftLabel: "Scroll tabs left",
-  scrollTabsRightLabel: "Scroll tabs right",
-  breadcrumbAriaLabel: "Breadcrumb",
-  backLabel: "Back",
-  forwardLabel: "Forward",
-  unreadSuffix: "unread",
-  markAllReadLabel: "Mark all as read",
-  unreadDotLabel: "Unread",
-  pinnedHeading: "Pinned",
-  pinnedSectionAriaLabel: "Pinned pages",
-  pinnedEmptyMessage: "Nothing pinned yet. Right-click a tab to pin it.",
-  pinnedEditLabel: "Edit",
-  pinnedDoneEditingLabel: "Done",
-  pinnedMoveUpPrefix: "Move up",
-  pinnedMoveDownPrefix: "Move down",
-  pinnedUnpinPrefix: "Unpin",
-  recentsLabel: "Recents",
-  pinToSidebarLabel: "Pin to sidebar",
-  unpinFromSidebarLabel: "Unpin from sidebar",
-  newTabDialogAriaLabel: "New tab",
-  newTabSearchPlaceholder: "Search pages…",
-  areasLabel: "Business areas",
-  pagesAriaLabel: "Pages",
-  noMatchesPrefix: "No pages match",
-  noPagesInAreaMessage: "No pages in this area.",
-  noAreasMessage: "Nothing to show yet.",
-  pagesHeadingPrefix: "Pages",
-  actionsHeadingPrefix: "Actions",
-  plannedLabel: "Planned",
-  openInNewTabLabel: "Open in a new tab",
-  keyCapabilitiesHeading: "Key capabilities",
-  plannedCapabilitiesHeading: "Planned capabilities",
-  moreCapabilitiesPrefix: "and",
-  viewAllActionsPrefix: "View all",
-  hideActionsLabel: "Hide the full action list",
-  closeLabel: "Close",
-  openAPageTitle: "Open a page",
-  sidebarAriaLabel: "Primary navigation",
-  homePageDescription: "The Archetype Group intranet portal",
-  itTicketPageDescription: "Create and track IT support tickets",
 });

@@ -9,7 +9,12 @@ import { configureStore } from "@reduxjs/toolkit";
 import { authReducer } from "./authSlice";
 import type { AuthState } from "./authSlice";
 import { sessionApi } from "./authSession";
-import { usePasswordSignIn, useRedirectWhenSignedIn, useSsoCallback } from "./signInHooks";
+import {
+  usePasswordSignIn,
+  useRedirectWhenSignedIn,
+  useRedirectWhenSignedOut,
+  useSsoCallback,
+} from "./signInHooks";
 import { navigateAfterSignIn } from "./signInNavigation";
 import { makeAuthState, makeErrorEnvelope, makeSessionPayload } from "./testing/fixtures";
 
@@ -136,5 +141,35 @@ describe("useSsoCallback", () => {
       expect(result.current).toEqual({ status: "error", reason: "invalidCredentials" }),
     );
     expect(navigateAfterSignIn).not.toHaveBeenCalled();
+  });
+});
+
+describe("useRedirectWhenSignedOut", () => {
+  function stubLocation(pathname: string, search = "") {
+    const replace = vi.fn();
+    vi.stubGlobal("location", { ...window.location, pathname, search, replace });
+    return replace;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends an anonymous visitor to the login page, coming back to the same URL", () => {
+    const replace = stubLocation("/it-ticket/reports", "?page=2");
+
+    const { wrapper } = makeWrapper(makeAuthState({ sessionStatus: "anonymous" }));
+    renderHook(() => useRedirectWhenSignedOut(), { wrapper });
+
+    expect(replace).toHaveBeenCalledWith("/login?returnTo=%2Fit-ticket%2Freports%3Fpage%3D2");
+  });
+
+  it.each(["unknown", "authenticated"] as const)("stays put while the session is %s", (status) => {
+    const replace = stubLocation("/");
+
+    const { wrapper } = makeWrapper(makeAuthState({ sessionStatus: status }));
+    renderHook(() => useRedirectWhenSignedOut(), { wrapper });
+
+    expect(replace).not.toHaveBeenCalled();
   });
 });

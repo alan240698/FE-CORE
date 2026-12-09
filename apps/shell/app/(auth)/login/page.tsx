@@ -9,9 +9,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.signInTitle };
 }
 
-// `returnTo` is untrusted input (anyone can craft a login link) - sanitized here, on the
-// server, before it ever reaches the client (`resolveReturnTo()`: same-origin relative
-// paths only, never a sign-in page).
+// `returnTo` is untrusted: sanitized server-side (same-origin relative paths only,
+// never a sign-in page).
 export default async function LoginPage({
   searchParams,
 }: {

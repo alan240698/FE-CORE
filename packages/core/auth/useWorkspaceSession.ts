@@ -1,0 +1,34 @@
+"use client";
+
+import { useCallback } from "react";
+import { useGrantedMenuPaths } from "../menu/useMenu";
+import { useLogoutMutation } from "./authSession";
+import { useRedirectWhenSignedOut } from "./signInHooks";
+import { useAuth } from "./useAuth";
+
+export interface WorkspaceSession {
+  /** The signed-in user's display name, if any. */
+  accountName: string | undefined;
+  /** Paths the user's menu grants, or `null` while unknown (deny by default). */
+  grantedPaths: ReadonlySet<string> | null;
+  /** Ends the session here and in every other tab (`useLogoutMutation`). */
+  onSignOut: () => void;
+}
+
+/**
+ * Everything a zone's workspace chrome needs from the session, in one hook - so wiring a
+ * zone stays a few lines. Also sends the visitor to the login page once the session is
+ * gone (`useRedirectWhenSignedOut()`).
+ */
+export function useWorkspaceSession(): WorkspaceSession {
+  useRedirectWhenSignedOut();
+  const { user } = useAuth();
+  const grantedPaths = useGrantedMenuPaths();
+  const [logout] = useLogoutMutation();
+
+  const onSignOut = useCallback(() => {
+    void logout();
+  }, [logout]);
+
+  return { accountName: user?.displayName, grantedPaths, onSignOut };
+}

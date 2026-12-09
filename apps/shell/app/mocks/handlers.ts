@@ -1,9 +1,6 @@
 import { http, HttpResponse } from "msw";
 
-// Moved out of Nav.test.tsx into its own file, matching the established convention
-// (see apps/it-ticket/modules/it-ticket/mocks/handlers.ts) - MSW handlers always live in
-// a dedicated mocks/ file, never inline in a test, so they stay reusable and the test
-// file itself only reads as test logic.
+// MSW handlers live in mocks/, never inline in tests.
 export const handlers = [
   http.get("*/me/menu", () =>
     HttpResponse.json([
@@ -13,8 +10,8 @@ export const handlers = [
   ),
 ];
 
-/** The only password the mocked login accepts - anything else gets the backend's real
- * "invalid credentials" answer (422 + an `apiError()` body). */
+/** The only password the mock accepts; others get the backend's 422
+ * "invalid credentials" response. */
 export const MOCK_VALID_PASSWORD = "correct-password";
 /** The only SSO code the mocked exchange accepts. */
 export const MOCK_VALID_SSO_CODE = "valid-sso-code";
@@ -39,8 +36,7 @@ function rejected(code: string, status: number) {
   );
 }
 
-/** This app's own same-origin session routes (`/api/session/*`), as the sign-in pages see
- * them - shapes from `packages/core/auth/sessionContract.ts`. */
+/** Same-origin `/api/session/*` routes; shapes from `packages/core/auth/sessionContract.ts`. */
 export const sessionHandlers = [
   http.post("*/api/session/login", async ({ request }) => {
     const body = (await request.json()) as { password?: string };

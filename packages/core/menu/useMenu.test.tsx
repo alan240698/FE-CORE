@@ -2,9 +2,10 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { StoreProvider } from "../store/Provider";
-import { keepSafeMenuItems, useGetMenuQuery } from "./useMenu";
+import { keepSafeMenuItems, useGetMenuQuery, useGrantedMenuPaths } from "./useMenu";
 
 /** Proves useMenu's Zod validation rejects malformed data. */
 const server = setupServer();
@@ -78,6 +79,43 @@ describe("keepSafeMenuItems", () => {
         children: [{ label: "Docs", path: "https://docs.example.com" }],
       },
     ]);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("useGrantedMenuPaths", () => {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <StoreProvider>{children}</StoreProvider>
+  );
+
+  it("is null until the menu loads, then every path including nested ones", async () => {
+    server.use(
+      http.get("*/me/menu", () =>
+        HttpResponse.json([
+          {
+            label: "IT Ticket",
+            path: "/it-ticket",
+            children: [{ label: "SLA", path: "/it-ticket/sla" }],
+          },
+        ]),
+      ),
+    );
+
+    const { result } = renderHook(() => useGrantedMenuPaths(), { wrapper });
+    expect(result.current).toBeNull();
+
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect([...(result.current ?? [])]).toEqual(["/it-ticket", "/it-ticket/sla"]);
+  });
+
+  it("stays null when the menu fails (nothing granted by default)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server.use(http.get("*/me/menu", () => new HttpResponse(null, { status: 500 })));
+
+    const { result } = renderHook(() => useGrantedMenuPaths(), { wrapper });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(result.current).toBeNull();
     vi.restoreAllMocks();
   });
 });

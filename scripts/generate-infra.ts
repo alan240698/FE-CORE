@@ -128,7 +128,8 @@ async function main() {
 
   for (const app of appDirs()) {
     drift =
-      (await writeIfChanged(join(ROOT, `apps/${app}/.env.example`), generateEnvExample())) || drift;
+      (await writeIfChanged(join(ROOT, `apps/${app}/.env.example`), generateEnvExample(app))) ||
+      drift;
 
     // "shell" (and any other app that's never a business module) has no modules.config.ts
     // entry, so it has no basePath - its health check lives at the plain root.

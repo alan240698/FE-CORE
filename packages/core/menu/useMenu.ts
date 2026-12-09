@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { z } from "zod";
 import { baseApi } from "../store/baseApi";
 import { parseApiResponse } from "../api-client/parseApiResponse";
@@ -46,3 +47,18 @@ const menuApi = baseApi.injectEndpoints({
 });
 
 export const { useGetMenuQuery } = menuApi;
+
+function collectPaths(items: MenuItem[], into: Set<string>): Set<string> {
+  for (const item of items) {
+    into.add(item.path);
+    if (item.children) collectPaths(item.children, into);
+  }
+  return into;
+}
+
+/** Every path the signed-in user's menu grants (nested items included), or `null` while
+ * the menu is loading or failed - callers treat `null` as "nothing granted yet". */
+export function useGrantedMenuPaths(): ReadonlySet<string> | null {
+  const { data } = useGetMenuQuery();
+  return useMemo(() => (data ? collectPaths(data, new Set()) : null), [data]);
+}

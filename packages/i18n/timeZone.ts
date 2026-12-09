@@ -2,7 +2,10 @@
 
 /** The viewer's IANA time zone, so Server Components render dates in the browser's zone
  * (`getRequestTimeZone()` in @archetype/core/server). Host-only, like the locale cookie. */
-export const TIME_ZONE_COOKIE_NAME = "timezone";
+export const TIME_ZONE_COOKIE_NAME = "archetype-timezone";
+
+/** Pre-prefix name - read as a fallback, removed on the next write (see constants.ts). */
+export const LEGACY_TIME_ZONE_COOKIE_NAME = "timezone";
 
 /** The longest real IANA name is ~32 characters; anything longer is not one. */
 const MAX_TIME_ZONE_LENGTH = 64;

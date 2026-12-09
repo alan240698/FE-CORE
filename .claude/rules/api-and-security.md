@@ -48,9 +48,18 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
      security review.
 8. **0 secrets in the bundle.** Only `NEXT_PUBLIC_*` values that are genuinely public
    may exist client-side; anything else belongs server-side only.
-9. **CSP/HSTS/Permissions-Policy/Referrer-Policy/`X-Powered-By: off`** are configured
-   once in `packages/next-config` — don't add per-app header overrides without a
-   documented reason.
+9. **Security headers are configured once, never per app.** HSTS/Permissions-Policy/
+   Referrer-Policy/COOP/`X-Powered-By: off` live in `packages/next-config` (an app's
+   `headers()` that redefines one fails the build). The **CSP** is nonce-based and set
+   per request by each app's `proxy.ts` through `createAppProxy()` from
+   `@archetype/core/proxy` — scripts run only with that request's nonce (no
+   `'unsafe-inline'`). Extra image hosts go in the `CSP_IMG_SRC` runtime env, nowhere
+   else.
+   9b. **Every app has a `proxy.ts` built on `createAppProxy()`**: it also sends an
+   anonymous visitor of a non-public page to `/login?returnTo=...` (an optimistic
+   session-cookie check; `useWorkspaceSession()` catches a session that ends later).
+   This is UX, not authorization — the backend still checks every call (#6). New public
+   paths (a health route, a webhook) go in that app's `publicPaths`, explicitly.
 10. A finding that needs the **backend or infrastructure team to confirm or act**
     (CORS config, cookie `SameSite`, rate limiting, route existence, deploy pipeline)
     gets a ticket in `archetype-intranet-new/docs/tasks/`, never a guess coded around
@@ -77,7 +86,6 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
     genuinely sensitive value with that prefix on the assumption "it's fine, nobody
     will look"; treat the prefix itself as the one-way decision that it's public.
 15. **Don't add a third-party script, font, or analytics tag** without checking it
-    against the CSP (`packages/next-config`'s `script-src`/`connect-src`/`font-src`
-    allowlist) first — a tag that needs a new origin requires a deliberate CSP change
+    against the CSP (`buildContentSecurityPolicy()` in `packages/core/proxy`) first — a tag that needs a new origin requires a deliberate CSP change
     and a documented reason, not a silent addition that would otherwise just fail
     silently in the browser console.

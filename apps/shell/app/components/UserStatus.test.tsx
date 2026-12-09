@@ -6,12 +6,8 @@ import { renderWithProviders } from "@archetype/test-utils";
 import { setCredentials } from "@archetype/core";
 import { UserStatus } from "./UserStatus";
 
-// renderWithProviders always creates a real, empty store - it has no preloadedState
-// mechanism (see its own doc comment: every other test in this codebase only ever
-// needed the guest/empty state). This wrapper dispatches the SAME setCredentials
-// action the real login flow will eventually use, in an effect right after mount, to
-// exercise UserStatus's logged-in branch without inventing a 2nd, parallel way to seed
-// auth state.
+// renderWithProviders has no preloadedState, so seed auth with the real
+// setCredentials action after mount.
 function LoggedInProbe() {
   const dispatch = useDispatch();
   useEffect(() => {

@@ -3,25 +3,17 @@
 # feature-flags.config.ts - DO NOT EDIT BY HAND. Re-run "pnpm run generate-infra" after
 # changing any of those files.
 
-# Build context MUST be the monorepo root (docker build -f apps/it-ticket/Dockerfile .)
-# - this image needs the whole workspace visible to prune/install correctly, exactly
-# like `turbo run build` itself needs the repo root as its working directory.
+# Build context MUST be the monorepo root: docker build -f apps/it-ticket/Dockerfile .
 
-# Pinned to an exact patch (not a floating "24-alpine" tag) for reproducible production
-# artifacts - override with --build-arg for a deliberate, reviewable bump only.
+# Exact patch for reproducible images; bump deliberately with --build-arg.
 ARG NODE_VERSION=24.22.3
 
 # ---- Stage 1: prune the monorepo down to just what @archetype/it-ticket needs ----
-# `turbo prune` reads package.json/pnpm-lock.yaml directly - it needs 0 node_modules
-# installed to run, so this stage never runs `pnpm install` at all (confirmed
-# empirically against a clean `git archive` checkout before this generator was written).
+# turbo prune reads package.json/pnpm-lock.yaml only - no install needed here.
 FROM node:${NODE_VERSION}-alpine AS pruner
 WORKDIR /app
 RUN apk add --no-cache curl
-# Checksum-verified binary download (the same approach as Turborepo's own official
-# Docker guide, not `npm install -g turbo`) - detects the real build architecture via
-# `uname -m`, not a Docker buildx platform arg, so this works correctly even for a
-# locally-run `docker build` with no buildx platform specified.
+# Checksum-verified turbo binary for the build machine's architecture (uname -m).
 ARG TURBO_VERSION=2.11.13
 RUN set -eu; \
   case "$(uname -m)" in \
@@ -47,42 +39,30 @@ RUN turbo prune @archetype/it-ticket --docker
 # ---- Stage 2: install deps (cached by lockfile) + build ----
 FROM node:${NODE_VERSION}-alpine AS installer
 WORKDIR /app
-# libc6-compat: required for Next.js's native deps (sharp, etc.) on Alpine - this is
-# Next.js's own official Docker example's fix for musl-libc compatibility gaps, not
-# specific to this repo.
+# libc6-compat: Next.js's native deps (sharp...) on musl - from Next.js's Docker example.
 RUN apk add --no-cache libc6-compat
 RUN corepack enable
-# json/ first (just package.json + the lockfile) - Docker layer cache for `pnpm install`
-# only invalidates when a dependency actually changes, not on every source edit.
+# Manifests + lockfile first: the install layer is rebuilt only when dependencies change.
 COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN HUSKY=0 pnpm install --frozen-lockfile
-# full/ second (the real pruned source) - overwrites nothing `pnpm install` needs again.
+# Then the pruned source.
 COPY --from=pruner /app/out/full/ .
-# `turbo prune` only copies files belonging to a workspace package (apps/*, packages/*)
-# - it does NOT trace arbitrary relative imports reaching outside that boundary, so the
-# 3 root-level SSOT config files (environments.config.ts/feature-flags.config.ts/
-# modules.config.ts - see root CLAUDE.md) are invisible to it. Copied unconditionally for
-# every app, even one that doesn't import any of them directly today - a no-op cost that
-# avoids a silent future build failure the moment an app's code starts importing one
-# (confirmed real for @archetype/it-ticket's featureFlags.ts, see
-# docker-implementation-2026-11-30.md, repo archetype-intranet-new).
+# turbo prune copies workspace packages only, not the root config files apps import.
 COPY environments.config.ts feature-flags.config.ts modules.config.ts ./
 
-# Build-time NEXT_PUBLIC_* values get baked into the client JS bundle - these are NOT
-# secrets, but they ARE fixed at build time, not swappable at container start like a
-# normal runtime env var (see audit-devops-deployment-2026-11-30.md finding #3, repo
-# archetype-intranet-new, for why "which value the real build pipeline uses" matters).
-# Defaults below come from environments.config.ts/feature-flags.config.ts - the same
-# SSOT apps/it-ticket/.env.example is generated from; override with --build-arg for a
-# different environment (staging, etc.).
+# NEXT_PUBLIC_* values are baked into the client bundle at build time (public, not
+# secrets; not changeable at container start). Defaults from environments.config.ts /
+# feature-flags.config.ts; override with --build-arg per environment.
 ARG NEXT_PUBLIC_API_BASE_URL=https://api.archetype-group.com
 ARG NEXT_PUBLIC_DEFAULT_TIME_ZONE=Asia/Ho_Chi_Minh
 ARG NEXT_PUBLIC_AUTH_METHODS=sso,password
+ARG NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN=true
 ARG NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER=true
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
 ENV NEXT_PUBLIC_DEFAULT_TIME_ZONE=${NEXT_PUBLIC_DEFAULT_TIME_ZONE}
 ENV NEXT_PUBLIC_AUTH_METHODS=${NEXT_PUBLIC_AUTH_METHODS}
+ENV NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN=${NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN}
 ENV NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER=${NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER}
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -90,32 +70,16 @@ ENV TURBO_TELEMETRY_DISABLED=1
 RUN pnpm exec turbo run build --filter=@archetype/it-ticket
 
 # ---- Stage 3: minimal runtime image ----
-# `output: "standalone"` (packages/next-config/index.js) traces only the files actually
-# needed at runtime into .next/standalone - but it does NOT copy .next/static or
-# public/ (a known Next.js standalone-output gap, not a mistake in this Dockerfile - the
-# exact same manual-copy step is also needed when running
-# `node .next/standalone/.../server.js` directly, outside Docker). Both are copied in
-# explicitly below.
+# output "standalone" doesn't include .next/static or public/ - copied explicitly below.
 FROM node:${NODE_VERSION}-alpine AS runner
 WORKDIR /app
-# Pulls the latest patch-level packages from this image's own Alpine release branch
-# (3.24.x here) - the base tag above is pinned to an exact Node patch for reproducible
-# builds, but that freezes whatever OS packages (openssl, etc.) happened to be in it at
-# bake time too. A real Trivy scan (2026-12-02) found HIGH CVEs in libcrypto3/libssl3
-# fixed by Alpine upstream after this base image was built; `apk upgrade` re-resolves
-# against the branch's repo at build time instead of waiting on a NODE_VERSION bump.
+# OS security patches (openssl...) newer than the pinned base image.
 RUN apk upgrade --no-cache
 RUN apk add --no-cache libc6-compat
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# This stage only ever runs `node apps/it-ticket/server.js` - it never invokes npm,
-# npx, or corepack, but the base node:${NODE_VERSION}-alpine image bundles all 3 anyway.
-# Confirmed by a real Trivy scan (2026-11-30): 0 vulnerabilities in Alpine's own OS
-# packages and 0 in this app's actual dependency tree, but 6 HIGH CVEs in npm's OWN
-# vendored node_modules (bundled inside the base image, unrelated to anything this app
-# depends on) - removed here since they're dead weight AND unnecessary attack surface,
-# not because any vulnerable code here is ever executed.
+# The runtime only runs node: drop npm/npx/corepack (unused attack surface with known CVEs).
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
@@ -124,29 +88,17 @@ COPY --from=installer --chown=nextjs:nodejs /app/apps/it-ticket/.next/static ./a
 COPY --from=installer --chown=nextjs:nodejs /app/apps/it-ticket/public ./apps/it-ticket/public
 
 USER nextjs
-# Matches infra/swarm/it-ticket.yml's Traefik loadbalancer.server.port label, if this
-# app has one (every business module does; "shell" doesn't yet - see finding INFRA-1 in
-# audit-devops-deployment-2026-11-30.md, repo archetype-intranet-new) - keep these in
-# sync if either one ever changes.
+# Keep in sync with infra/swarm/it-ticket.yml's Traefik loadbalancer.server.port.
 EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-# "127.0.0.1", NOT "localhost" - confirmed by a real Alpine container test (2026-11-30):
-# musl's getaddrinfo resolves "localhost" to ::1 first (this image's /etc/hosts lists it
-# before 127.0.0.1), but the Next.js standalone server only binds 0.0.0.0 (IPv4), so
-# "wget http://localhost:..." gets "Connection refused" even though the server is
-# healthy - same fix applied to infra/swarm/<module>.yml's healthcheck (see this file's
-# generateSwarmStack()). This HEALTHCHECK is for plain `docker run`/`docker ps` - Swarm
-# uses its own `healthcheck:` block in that generated file instead.
+# 127.0.0.1, not localhost: musl resolves localhost to ::1 first, but the server binds
+# IPv4 only. For plain docker run; Swarm uses its own healthcheck block.
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 --start-period=15s \
   CMD wget --spider -q http://127.0.0.1:3000/it-ticket/api/health || exit 1
 
-# If this app has its own apps/it-ticket/proxy.ts (Next.js Proxy, formerly "Middleware")
-# that reads a runtime env var (e.g. apps/shell/proxy.ts's ZONE_URL_<MODULE> - see that
-# file's doc comment for why this must stay a runtime value, not a build arg), pass it
-# with `docker run -e ...` / the Swarm stack file's env - a value baked in at build time
-# would never reach it either way (see docker-implementation-2026-11-30.md, repo
-# archetype-intranet-new).
+# Runtime-only settings (ZONE_URL_<MODULE> for the shell's proxy, AUTH_* incl. the
+# AUTH_COOKIE_SECRET secret) are passed at container start, never baked into the image.
 
 CMD ["node", "apps/it-ticket/server.js"]

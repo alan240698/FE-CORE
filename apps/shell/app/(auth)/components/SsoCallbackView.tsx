@@ -14,9 +14,8 @@ export interface SsoCallbackViewProps {
   returnTo: string;
 }
 
-/** The page the SSO flow comes back to: exchanges the one-time code for a session, then
- * leaves for `returnTo` (`useSsoCallback`). On failure, explains why and links back to
- * the login page, keeping `returnTo`. */
+/** SSO return page: exchanges the one-time code, then redirects to `returnTo`.
+ * On failure, explains why and links back to login (keeping `returnTo`). */
 export function SsoCallbackView({ code, returnTo }: SsoCallbackViewProps) {
   const t = useShellMessages();
   const state = useSsoCallback(code, returnTo);

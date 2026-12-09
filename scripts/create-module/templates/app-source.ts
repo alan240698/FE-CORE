@@ -16,64 +16,87 @@ body {
 `;
 }
 
-export function providersTemplate(): string {
+/**
+ * `basePathImport`: how the zone reads its basePath - the generated file for an internal
+ * module, an empty string for a standalone one (no basePath).
+ */
+export function providersTemplate(name: string, isInternal: boolean): string {
+  const basePathLine = isInternal
+    ? 'import basePath from "../base-path.generated.js";'
+    : 'const basePath = "";';
   return `"use client";
 
-import { SessionBootstrap, StoreProvider, TimeZoneSync } from "@archetype/core";
+import { useRouter } from "next/navigation";
+import { SessionBootstrap, StoreProvider, TimeZoneSync, useWorkspaceSession } from "@archetype/core";
 import { LocaleProvider } from "@archetype/i18n";
 import type { Locale } from "@archetype/i18n";
-import { LanguageSwitcher } from "@archetype/shared";
+import { WorkspaceChrome } from "@archetype/shared";
+${basePathLine}
 
-// No extraReducers yet - this module has no state of its own. When it gets its first
-// real Redux slice, import the reducer HERE (never in layout.tsx - see root
-// CLAUDE.md rule 4) and pass it as extraReducers={{ <key>: <reducer> }}.
-//
-// \`locale\`, \`timeZone\` and \`languageLabel\` (plain strings, serializable) are safe
-// to pass down from layout.tsx - see apps/it-ticket/app/providers.tsx's own doc comment
-// for why a reducer FUNCTION cannot make that same Server->Client crossing.
-//
-// <SessionBootstrap/> restores the sign-in session on every load of this zone (each
-// cross-zone navigation is a full page load); <TimeZoneSync/> moves dates to the
-// user's own time zone - both mounted once, inside <StoreProvider>, exactly like
-// apps/shell/app/providers.tsx and apps/it-ticket/app/providers.tsx.
+/**
+ * Client context for the whole app. Its own "use client" module: layout.tsx (a Server
+ * Component) can't pass functions - such as reducers - to a Client Component. When the
+ * module gets its first Redux slice, pass it as <StoreProvider extraReducers={...}>.
+ */
 export function Providers({
   locale,
   timeZone,
-  languageLabel,
   children,
 }: {
   locale: Locale;
   /** Already resolved server-side (\`getRequestTimeZone()\`). */
   timeZone: string;
-  languageLabel: string;
   children: React.ReactNode;
 }) {
   return (
     <LocaleProvider initialLocale={locale} initialTimeZone={timeZone}>
-      <div className="flex justify-end p-2">
-        <LanguageSwitcher ariaLabel={languageLabel} />
-      </div>
       <StoreProvider>
         <SessionBootstrap />
         <TimeZoneSync />
-        {children}
+        <ModuleWorkspace>{children}</ModuleWorkspace>
       </StoreProvider>
     </LocaleProvider>
+  );
+}
+
+/** This zone's side of the shared workspace chrome (one page today: "${name}"). */
+function ModuleWorkspace({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const session = useWorkspaceSession();
+
+  return (
+    <WorkspaceChrome
+      zone="${name}"
+      basePath={basePath}
+      currentPageId="${name}"
+      router={router}
+      {...session}
+    >
+      {children}
+    </WorkspaceChrome>
   );
 }
 `;
 }
 
+/** The zone's Next.js Proxy: sign-in check + nonce-based CSP (createAppProxy()). */
+export function proxyTemplate(): string {
+  return `import { createAppProxy } from "@archetype/core/proxy";
+
+// Paths are inside the basePath. Everything else needs a session.
+export const proxy = createAppProxy({ publicPaths: ["/api/health", "/robots.txt"] });
+
+// Must be a static literal (Next.js reads it at build time). Next.js prefixes the basePath;
+// "/" is listed on its own because the basePath root has no segment after the prefix.
+export const config = {
+  matcher: ["/", "/((?!_next/static|_next/image|favicon.ico).*)"],
+};
+`;
+}
+
 /**
- * `next/font/google` (part of `next` itself, no new dependency) - self-hosts the real
- * Questrial/Cal Sans brand fonts (the Archetype Group Design System's pairing, ported
- * 2026-12-01 from /home/luong/new-intranet-mockup) at build time. Without this,
- * `theme.css`'s `--font-sans`/`--font-display` only ever declare the font NAME as a
- * plain CSS font-stack - every page silently falls back to the system sans the whole
- * time. Not centralized into packages/shared - that package is deliberately kept
- * Next.js-free for its Storybook build, and the generated font files aren't actually
- * shared across Multi-Zones apps regardless of where the TS call site lives, so there
- * is no real DRY benefit to extracting it, only a Next.js-dependency leak to avoid.
+ * Self-hosted brand fonts (next/font). Per app, not in packages/shared: that package
+ * stays Next.js-free, and each zone serves its own font files anyway.
  */
 export function fontsTemplate(): string {
   return `import { Cal_Sans, Questrial } from "next/font/google";
@@ -98,35 +121,28 @@ export const fontVariables = \`\${questrial.variable} \${calSans.variable}\`;
 export function layoutTemplate(name: string, pascalName: string): string {
   return `import type { Metadata } from "next";
 import { getRequestLocale, getRequestTimeZone } from "@archetype/core/server";
-import { DEFAULT_LOCALE, isLocale, pickMessages } from "@archetype/i18n";
+import { DEFAULT_LOCALE, isLocale } from "@archetype/i18n";
 import { Providers } from "./providers";
 import { fontVariables } from "./fonts";
-import { en } from "./messages/en";
-import { vi } from "./messages/vi";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "${pascalName} | Archetype Group",
   description: "Module ${name}",
-  // Internal, behind-auth dashboard - never meant to be search-indexed. Defense-in-depth
-  // (public/robots.txt already disallows everything) - see
-  // audit-seo-web-standards-2026-11-27.md.
+  // Behind sign-in: never indexed (robots.txt disallows everything too).
   robots: { index: false, follow: false },
 };
 
-// Async Server Component - reads the locale and time-zone cookies so <html lang> and
-// this module's own Server Components start in the right locale and zone on the first
-// response (English default, no cookie yet = English; no zone yet = the org default -
-// see apps/it-ticket/app/layout.tsx and packages/core/CLAUDE.md section 4c).
+// Reads the locale and time-zone cookies server-side, so <html lang> and the first render
+// are already right (see packages/core/CLAUDE.md section 4c).
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [rawLocale, timeZone] = await Promise.all([getRequestLocale(), getRequestTimeZone()]);
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
-  const t = pickMessages(locale, { en, vi });
 
   return (
     <html lang={locale} className={\`h-full antialiased \${fontVariables}\`}>
       <body className="min-h-full flex flex-col">
-        <Providers locale={locale} timeZone={timeZone} languageLabel={t.languageLabel}>
+        <Providers locale={locale} timeZone={timeZone}>
           {children}
         </Providers>
       </body>
@@ -157,9 +173,7 @@ import { pickMessages } from "@archetype/i18n";
 import { en } from "./messages/en";
 import { vi } from "./messages/vi";
 
-// Next.js App Router's not-found convention (app/not-found.tsx) - without this file, a
-// bad URL falls through to Next.js's own unbranded default 404 page instead of this
-// app's shared error UI. No reset prop passed - a missing route has nothing to retry.
+// Branded 404 in the request's locale. No \`reset\`: a missing route has nothing to retry.
 export default async function NotFound() {
   const t = pickMessages(await getRequestLocale(), { en, vi });
 
@@ -171,19 +185,19 @@ export default async function NotFound() {
 export function messagesEnTemplate(): string {
   return `import { createMessages } from "@archetype/i18n";
 
+// The workspace chrome's wording lives in @archetype/shared.
 export const en = createMessages({
   notFoundTitle: "Page not found",
-  languageLabel: "Language",
 });
 `;
 }
 
 export function messagesViTemplate(): string {
   return `import { createMessages } from "@archetype/i18n";
+import type { en } from "./en";
 
-export const vi = createMessages({
-  notFoundTitle: "Không tìm thấy trang",
-  languageLabel: "Ngôn ngữ",
+export const vi: typeof en = createMessages({
+  notFoundTitle: "Không tìm thấy trang này",
 });
 `;
 }
@@ -195,13 +209,8 @@ Disallow: /
 }
 
 export function healthRouteTemplate(): string {
-  return `// Health check for Docker Swarm - ONLY reports liveness, does NOT call any
-// database/API (see trien-khai-docker-swarm-cho-fe.md section 3 - liveness should not
-// depend on other systems).
-//
-// \`version\` is read from a RUNTIME env var, set by whichever pipeline builds the real
-// Docker image (outside this repo - see Shared/009, repo archetype-intranet-new) -
-// defaults to "unknown" until that pipeline sets RELEASE_SHA.
+  return `// Liveness only: never calls a database or API, so a backend outage doesn't restart this
+// container. \`version\` comes from RELEASE_SHA, set at runtime by the image pipeline.
 export async function GET() {
   return Response.json(
     { status: "ok", version: process.env.RELEASE_SHA ?? "unknown" },

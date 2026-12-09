@@ -1,15 +1,12 @@
 # shell
 
-The "host" zone — serves `domain.com`, owns the top-level navigation/menu, and routes
-requests for each business module to that module's own zone via Next.js's Proxy
-convention (`apps/shell/proxy.ts`, hand-written — called "Middleware" prior to
-Next.js 16, same mechanism; see the file's own doc comment for why this is Proxy and
-not `next.config.ts`'s `rewrites()`), reading a routing table generated from
-`modules.config.ts` by `scripts/generate-infra.ts` (see
-`apps/shell/zone-routes.generated.js` — do not edit that file by hand).
+The host zone: serves the domain root, the sign-in pages (`app/(auth)`), the session
+route (`app/api/session/[action]`), and routes `/<module>/*` to each module's own zone
+through Next.js Proxy (`proxy.ts`, reading `zone-routes.generated.js`, generated from
+`modules.config.ts` - see `proxy.ts` for why it isn't `rewrites()`).
 
-This app intentionally has no business logic of its own — only `core/menu` (nav data)
-and whatever cross-module chrome (header, sidebar) every module shares.
+Signed-in pages (`app/(workspace)`) render inside `@archetype/shared`'s
+`WorkspaceChrome`. No business logic lives here.
 
 ## Commands
 

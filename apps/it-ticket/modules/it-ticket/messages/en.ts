@@ -9,4 +9,9 @@ export const en = createMessages({
   columnTitle: "Title",
   columnStatus: "Status",
   columnCreated: "Created",
+  statusAll: "All",
+  statusOpen: "Open",
+  statusInProgress: "In progress",
+  statusResolved: "Resolved",
+  statusClosed: "Closed",
 });

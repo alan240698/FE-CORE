@@ -2,21 +2,13 @@
 
 import Link from "next/link";
 import { useGetMenuQuery } from "@archetype/core";
-import { pickMessages, useLocale } from "@archetype/i18n";
-import { en } from "../messages/en";
-import { vi } from "../messages/vi";
+import { useShellMessages } from "../messages/useShellMessages";
 
-/**
- * Real navigation for the shell (host zone) - the actual entry point into each
- * business module's Multi-Zones path (e.g. /it-ticket). Reads the logged-in user's
- * menu from the Laravel backend ("/me/menu", already permission-filtered server-side)
- * rather than hardcoding a module list here, so a module hidden by permissions never
- * shows up - see packages/core/menu/useMenu.ts.
- */
+/** The signed-in user's modules, from the backend's permission-filtered `/me/menu`
+ * (unsafe links are already dropped by `useGetMenuQuery`). */
 export function Nav() {
   const { data: menu, isLoading, isError } = useGetMenuQuery();
-  const { locale } = useLocale();
-  const t = pickMessages(locale, { en, vi });
+  const t = useShellMessages();
 
   if (isLoading) return <p role="status">{t.navLoading}</p>;
   if (isError || !menu) return <p role="alert">{t.navError}</p>;

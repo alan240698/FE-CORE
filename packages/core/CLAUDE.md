@@ -134,6 +134,16 @@ SameSite=Strict; Path=/`) — no JavaScript can read it, never in Redux or a JSO
 - **First load from another site** (link in an email, Teams, another domain):
   `SameSite=Strict` cookies aren't sent on that navigation, so the first server render
   uses `fallback` and the client-side hook loads the data. Expected, not a bug.
+- **`NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN`** (build-time, default `true`): whether signed-in
+  pages send an anonymous visitor to `/login`. `false` only for local UI work without a
+  backend; the backend authorizes every call either way.
+- **`CSP_IMG_SRC`** (runtime): extra https origins images may load from (e.g. the avatar
+  host). Without it, an avatar from another host is blocked by the CSP.
+- **`ZONE_URL_<MODULE>`** (shell, runtime): REQUIRED in production - a missing one makes
+  the shell answer 503 for that module instead of routing to localhost.
+- **Backend outage = sign-in page**: a refresh that can't reach the backend leaves the
+  session `anonymous`, so the page goes to `/login`; the refresh cookie is kept, and the
+  next load after recovery restores the session and returns to the page.
 - **Not yet verified end to end** against a real backend (login -> sealed cookie ->
   SSR with Bearer): the Laravel `/api/auth/*` routes are still unconfirmed (IAM/002,
   IAM/003). Covered by unit tests only — verify on staging once the backend is live.
@@ -190,7 +200,7 @@ Right now there's exactly 1 implementation (`jwtBearerStrategy`, used by the sha
 `baseApi`) — no module needs a different strategy yet, write this part when it's
 ACTUALLY needed, not ahead of time.
 
-## Public surface — 2 entry points, not 1
+## Public surface — 3 entry points
 
 - **`@archetype/core`** (`index.ts`) — the surface for EVERYWHERE (both Client and
   Server Components).
@@ -198,8 +208,11 @@ ACTUALLY needed, not ahead of time.
   `serverFetch()`, `getRequestLocale()`, `getRequestTimeZone()`, the session route
   handler. Guarded by `import "server-only"`: importing it from a Client Component
   fails the build.
+- **`@archetype/core/proxy`** (`proxy.ts`) — for each app's `proxy.ts` (Next.js Proxy):
+  `createAppProxy({ publicPaths })` = the optimistic sign-in redirect + the per-request
+  nonce CSP; `checkSignIn()` for a proxy that also routes elsewhere (the shell).
 
-**Why split into 2, instead of merging into `index.ts`:** `serverFetch()` imports
+**Why split, instead of merging into `index.ts`:** `serverFetch()` imports
 `next/headers` (only usable in a Server Component). `index.ts` is also imported by
 Client Components (`StoreProvider`, `useAuth`... in `apps/*/app/providers.tsx`, which
 have `"use client"`). Next.js's bundler STATICALLY analyzes a Client Component's entire
@@ -210,7 +223,7 @@ A single barrel export mixing server-only code with client-usable code only work
 long as NONE of its exports need a server-only API — the moment one does, splitting
 becomes mandatory.
 
-Both are declared in `package.json`'s `exports` map, so they are the ONLY paths that
+All three are declared in `package.json`'s `exports` map, so they are the ONLY paths that
 resolve at all: a deep import (`@archetype/core/auth/authSlice`...) fails module
 resolution, not just ESLint (`noDeepImportArchetype` in
 `packages/eslint-config/boundaries.js` stays as the earlier, clearer error). Every

@@ -1,11 +1,7 @@
-import { getServerMessages } from "../messages/server";
-import { WorkspaceChrome } from "./workspace-chrome";
+import { ShellWorkspace } from "./shell-workspace";
 
-// The `(workspace)` route group (a folder in parentheses adds NO segment to the URL -
-// `(workspace)/page.tsx` is still `/`): every signed-in page of the shell, wrapped in
-// the workspace chrome. The sign-in pages live in the sibling `(auth)` group instead.
-export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  const messages = await getServerMessages();
-
-  return <WorkspaceChrome messages={messages}>{children}</WorkspaceChrome>;
+// `(workspace)` (no URL segment): every signed-in page, inside the workspace chrome. The
+// sign-in pages live in the sibling `(auth)` group, without it.
+export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
+  return <ShellWorkspace>{children}</ShellWorkspace>;
 }

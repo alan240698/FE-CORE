@@ -13,9 +13,8 @@ export function AuthAlert({ message }: { message: string }) {
   );
 }
 
-/** Work in progress (checking the session, signing in) - announced politely
- * (`role="status"`). The spinner animates a wrapper, not the `<svg>` itself (an svg
- * isn't reliably GPU-animated across browsers). */
+/** In-progress status, announced politely (`role="status"`). The spinner animates a
+ * wrapper, not the `<svg>` (svg isn't reliably GPU-animated). */
 export function AuthStatus({ message }: { message: string }) {
   return (
     <Box role="status" className={AUTH_STYLES.status}>

@@ -18,6 +18,7 @@ import {
 import {
   globalsCssTemplate,
   providersTemplate,
+  proxyTemplate,
   fontsTemplate,
   layoutTemplate,
   pageTemplate,
@@ -101,6 +102,42 @@ function parseArgs(): { name: string; zone: "internal" | "standalone"; domain?: 
   return { name, zone, domain };
 }
 
+const WORKSPACE_DIR = join(ROOT, "packages/shared/ui/layout/workspace");
+
+/** Inserts `text` before every `anchor` in `file`; fails loudly when the anchor is gone. */
+async function insertBeforeAnchor(file: string, anchor: string, text: string): Promise<void> {
+  const source = readFileSync(file, "utf8");
+  if (!source.includes(anchor)) {
+    throw new Error(`Anchor "${anchor.trim()}" not found in ${file} - add the entry by hand.`);
+  }
+  writeFileSync(file, await format(file, source.split(anchor).join(text + anchor)));
+}
+
+/**
+ * Adds the module to the shared workspace chrome: its zone, one page (`path`: its
+ * basePath, or its domain for a standalone module) and two message keys per locale.
+ * Without it the generated providers.tsx doesn't type-check (unknown zone).
+ */
+async function registerWorkspacePage(name: string, pascalName: string, path: string) {
+  const camelName = pascalName.charAt(0).toLowerCase() + pascalName.slice(1);
+  await insertBeforeAnchor(
+    join(WORKSPACE_DIR, "pages.ts"),
+    "  // create-module inserts new zones above this line.",
+    `  "${name}",\n`,
+  );
+  await insertBeforeAnchor(
+    join(WORKSPACE_DIR, "pages.ts"),
+    "  // create-module inserts new pages above this line.",
+    `  {\n    id: "${name}",\n    zone: "${name}",\n    path: "${path}",\n    icon: House,\n    labelKey: "nav${pascalName}",\n    descriptionKey: "${camelName}PageDescription",\n  },\n`,
+  );
+  await insertBeforeAnchor(
+    join(WORKSPACE_DIR, "messages.ts"),
+    "  // create-module inserts new page labels above this line.",
+    `  nav${pascalName}: "${pascalName}",\n  ${camelName}PageDescription: "${pascalName}",\n`,
+  );
+  console.log(`  registered the page in packages/shared/ui/layout/workspace`);
+}
+
 function pascalCase(name: string): string {
   return name
     .split("-")
@@ -172,7 +209,8 @@ async function main() {
   await write(join(appDir, "app/page.tsx"), pageTemplate(pascalName));
   await write(join(appDir, "app/not-found.tsx"), notFoundTemplate());
   await write(join(appDir, "app/globals.css"), globalsCssTemplate());
-  await write(join(appDir, "app/providers.tsx"), providersTemplate());
+  await write(join(appDir, "app/providers.tsx"), providersTemplate(name, zone === "internal"));
+  await write(join(appDir, "proxy.ts"), proxyTemplate());
   await write(join(appDir, "app/messages/en.ts"), messagesEnTemplate());
   await write(join(appDir, "app/messages/vi.ts"), messagesViTemplate());
   await write(join(appDir, "public/robots.txt"), robotsTxtTemplate());
@@ -207,8 +245,15 @@ async function main() {
     console.log(`  updated modules.config.ts`);
   }
 
+  await registerWorkspacePage(
+    name,
+    pascalName,
+    zone === "internal" ? `/${name}` : `https://${domain}/`,
+  );
+
   console.log(`\nDone. Next steps (not automated - review before running):`);
-  console.log(`  1. Check the modules.config.ts diff is correct`);
+  console.log(`  1. Check the modules.config.ts and packages/shared/ui/layout/workspace diffs`);
+  console.log(`     (give the page a real icon, description and Vietnamese label there)`);
   console.log(`  2. pnpm install`);
   console.log(`  3. pnpm run generate-infra`);
   console.log(`  4. pnpm --filter @archetype/${name} run build   # should pass immediately`);

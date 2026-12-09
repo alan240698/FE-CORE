@@ -8,8 +8,8 @@
 const ARCHITECTURE_RULES = ".claude/rules/architecture.md";
 
 const noDeepImportArchetype = {
-  // @archetype/core/server is core's second, server-only public entry point.
-  group: ["@archetype/*/*", "!@archetype/core/server"],
+  // @archetype/core/server and /proxy are core's other public entry points.
+  group: ["@archetype/*/*", "!@archetype/core/server", "!@archetype/core/proxy"],
   message:
     "Only import from a package's public surface (e.g. '@archetype/core', not '@archetype/core/auth/authSlice').",
 };

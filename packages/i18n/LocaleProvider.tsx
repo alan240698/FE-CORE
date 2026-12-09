@@ -2,9 +2,14 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { LOCALE_COOKIE_NAME, PREFERENCE_COOKIE_MAX_AGE_SECONDS, isLocale } from "./constants";
+import {
+  LEGACY_LOCALE_COOKIE_NAME,
+  LOCALE_COOKIE_NAME,
+  PREFERENCE_COOKIE_MAX_AGE_SECONDS,
+  isLocale,
+} from "./constants";
 import type { Locale } from "./constants";
-import { TIME_ZONE_COOKIE_NAME, isTimeZone } from "./timeZone";
+import { LEGACY_TIME_ZONE_COOKIE_NAME, TIME_ZONE_COOKIE_NAME, isTimeZone } from "./timeZone";
 
 interface LocaleContextValue {
   locale: Locale;
@@ -22,11 +27,12 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
  * UI preferences, not secrets, so readable by JS (no HttpOnly). `Path=/` so every zone
  * gets them; `Secure` whenever the page itself is HTTPS.
  */
-function writePreferenceCookie(name: string, value: string) {
+function writePreferenceCookie(name: string, legacyName: string, value: string) {
   const secure = window.location.protocol === "https:" ? "; secure" : "";
   document.cookie =
     `${name}=${encodeURIComponent(value)}; path=/; ` +
     `max-age=${PREFERENCE_COOKIE_MAX_AGE_SECONDS}; samesite=lax${secure}`;
+  document.cookie = `${legacyName}=; path=/; max-age=0; samesite=lax${secure}`;
 }
 
 /**
@@ -55,7 +61,7 @@ export function LocaleProvider({
       return;
     }
     setLocaleState(next);
-    writePreferenceCookie(LOCALE_COOKIE_NAME, next);
+    writePreferenceCookie(LOCALE_COOKIE_NAME, LEGACY_LOCALE_COOKIE_NAME, next);
     document.documentElement.lang = next;
   }, []);
 
@@ -64,7 +70,7 @@ export function LocaleProvider({
       return;
     }
     setTimeZoneState(next);
-    writePreferenceCookie(TIME_ZONE_COOKIE_NAME, next);
+    writePreferenceCookie(TIME_ZONE_COOKIE_NAME, LEGACY_TIME_ZONE_COOKIE_NAME, next);
   }, []);
 
   const value = useMemo(
