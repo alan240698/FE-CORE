@@ -7,6 +7,7 @@ const SELECTORS = [
   ...require("./no-hardcoded-env-fallback"),
   ...require("./no-unsafe-html"),
   ...require("./no-raw-date-schema"),
+  ...require("./no-spacing-size-class"),
 ];
 
 // ESLint accepts only { selector, message } - drop the local `allowInTests` flag.

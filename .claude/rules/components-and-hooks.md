@@ -120,13 +120,13 @@ new-tab-dialog.tsx}` is (pure search logic, shared presentational pieces, deskto
       check) — never a raw possibly-`0`/possibly-`""` value - same as rule 2's ternary
       preference, just inside a helper now instead of inline.
 
-14. **Never use `max-w-`/`w-`/`h-`/`size-` with `xs`, `sm` or `md`** (e.g. `max-w-sm`).
-    `packages/tailwind-config/theme.css` defines custom spacing tokens `--spacing-xs/sm/md`
-    (0.25/0.5/1rem), and Tailwind v4 resolves those size utilities from them instead of
-    the usual container sizes - `max-w-sm` compiles to `max-width: 0.5rem`, silently
-    collapsing the element. Use the numeric scale (`max-w-96` =
-    24rem) or an explicit value (`max-w-[24rem]`). `gap-`/`p-`/`m-` with these names are
-    fine - that IS the intended use of those tokens.
+14. **Never use `w-`/`h-`/`size-`/`max-w-`/`min-w-` with `xs`..`2xl`** (e.g. `max-w-lg`).
+    `packages/tailwind-config/theme.css` defines spacing tokens `--spacing-xs`..`--spacing-2xl`
+    (0.25-3rem), and Tailwind v4 resolves those size utilities from them instead of the
+    usual container sizes - `max-w-lg` compiles to `max-width: 1.5rem`, silently
+    collapsing the element. Use the numeric scale (`max-w-128` = 32rem) or an explicit
+    value (`max-w-[32rem]`). ESLint enforces this (`no-spacing-size-class.js`).
+    `gap-`/`p-`/`m-` with these names are fine - that IS the intended use of those tokens.
 
 ## Hooks
 

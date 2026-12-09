@@ -219,7 +219,7 @@ function CommandPalettePanel({
         tabIndex={-1}
         className={cn(
           uiOverlayPanel,
-          "motion-switcher-pop relative flex max-h-[min(32rem,70vh)] w-full max-w-lg flex-col overflow-hidden rounded-lg border focus:outline-none",
+          "motion-switcher-pop relative flex max-h-[min(32rem,70vh)] w-full max-w-128 flex-col overflow-hidden rounded-lg border focus:outline-none",
         )}
       >
         <PanelSearchField
