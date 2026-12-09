@@ -26,7 +26,7 @@ export function packageJsonTemplate(params: {
         build: "next build",
         start: "next start",
         lint: "eslint --max-warnings=0",
-        "type-check": "tsc --noEmit",
+        "type-check": "next typegen && tsc --noEmit",
         test: "vitest run",
         e2e: "playwright test",
       },
