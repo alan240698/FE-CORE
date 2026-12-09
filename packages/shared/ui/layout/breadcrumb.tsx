@@ -11,12 +11,15 @@ import { Typography } from "../atoms/typography";
 const BREADCRUMB_STYLES = {
   container:
     "flex h-10 shrink-0 items-center gap-1 rounded-frame border border-line bg-surface-main pl-1.5 pr-3 shadow-float",
-  navigation: "ml-2 flex min-w-0 items-center gap-1",
+  navigation: "ml-2 flex min-w-0",
+  list: "flex min-w-0 items-center gap-1",
   item: "flex min-w-0 items-center gap-1",
-  separator: "/",
   navigationButton: "h-7 w-7 text-neutral-500",
-  linkButton: "h-6 px-1 font-normal text-neutral-500",
+  linkButton: "h-6 min-w-0 px-1 font-normal text-neutral-500",
+  linkLabel: "truncate",
 } as const;
+
+const BREADCRUMB_SEPARATOR = "/";
 
 const BREADCRUMB_BUTTON_VARIANT = "ghost" as const;
 
@@ -58,6 +61,8 @@ interface BreadcrumbItemConfig {
   isLast: boolean;
 }
 
+type AriaCurrent = "page" | undefined;
+
 // -----------------------------------------------------------------------------
 // Render helpers
 // -----------------------------------------------------------------------------
@@ -78,23 +83,30 @@ function renderNavigationButton({ onClick, label, icon, disabled }: NavigationBu
   );
 }
 
+/** Decorative: the list already tells assistive tech where each crumb ends. */
 function renderSeparator() {
   return (
-    <Typography as="span" size={BREADCRUMB_SIZE} tone="muted">
-      {BREADCRUMB_STYLES.separator}
+    <Typography as="span" size={BREADCRUMB_SIZE} tone="muted" aria-hidden>
+      {BREADCRUMB_SEPARATOR}
     </Typography>
   );
 }
 
+// Labels truncate, so each carries its full text as a tooltip.
 function renderBreadcrumbLabel({ item, isLast }: Pick<BreadcrumbItemConfig, "item" | "isLast">) {
+  // The last crumb is the current place whether or not it is also clickable.
+  const ariaCurrent: AriaCurrent = isLast ? "page" : undefined;
+
   if (item.onSelect) {
     return (
       <Button
         variant={BREADCRUMB_BUTTON_VARIANT}
+        title={item.label}
+        aria-current={ariaCurrent}
         className={BREADCRUMB_STYLES.linkButton}
         onClick={item.onSelect}
       >
-        {item.label}
+        <span className={BREADCRUMB_STYLES.linkLabel}>{item.label}</span>
       </Button>
     );
   }
@@ -106,19 +118,21 @@ function renderBreadcrumbLabel({ item, isLast }: Pick<BreadcrumbItemConfig, "ite
       tone={isLast ? "default" : "muted"}
       weight={isLast ? "medium" : "normal"}
       truncate
-      aria-current={isLast ? "page" : undefined}
+      title={item.label}
+      aria-current={ariaCurrent}
     >
       {item.label}
     </Typography>
   );
 }
 
+// Key falls back to the position: a crumb's place in the trail is its identity.
 function renderBreadcrumbItem({ item, index, isLast }: BreadcrumbItemConfig) {
   return (
-    <Box key={item.id ?? `${item.label}-${index}`} as="span" className={BREADCRUMB_STYLES.item}>
+    <li key={item.id ?? `${index}-${item.label}`} className={BREADCRUMB_STYLES.item}>
       {index > 0 && renderSeparator()}
       {renderBreadcrumbLabel({ item, isLast })}
-    </Box>
+    </li>
   );
 }
 
@@ -147,30 +161,29 @@ export function Breadcrumb({
   canGoBack = true,
   canGoForward = true,
 }: BreadcrumbProps) {
-  const navigationButtons: NavigationButtonConfig[] = [
-    {
-      onClick: onBack,
-      label: backLabel,
-      icon: <ChevronLeft />,
-      disabled: !canGoBack,
-    },
-    {
-      onClick: onForward,
-      label: forwardLabel,
-      icon: <ChevronRight />,
-      disabled: !canGoForward,
-    },
-  ];
+  const hasItems = items.length > 0;
 
   return (
     <Box className={BREADCRUMB_STYLES.container}>
-      {navigationButtons.map((button, index) => (
-        <Box key={index}>{renderNavigationButton(button)}</Box>
-      ))}
+      {renderNavigationButton({
+        onClick: onBack,
+        label: backLabel,
+        icon: <ChevronLeft />,
+        disabled: !canGoBack,
+      })}
 
-      <Box as="nav" aria-label={ariaLabel} className={BREADCRUMB_STYLES.navigation}>
-        {renderBreadcrumbItems(items)}
-      </Box>
+      {renderNavigationButton({
+        onClick: onForward,
+        label: forwardLabel,
+        icon: <ChevronRight />,
+        disabled: !canGoForward,
+      })}
+
+      {hasItems && (
+        <Box as="nav" aria-label={ariaLabel} className={BREADCRUMB_STYLES.navigation}>
+          <ol className={BREADCRUMB_STYLES.list}>{renderBreadcrumbItems(items)}</ol>
+        </Box>
+      )}
     </Box>
   );
 }

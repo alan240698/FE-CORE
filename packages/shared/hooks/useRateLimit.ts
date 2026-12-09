@@ -2,6 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+const MS_PER_SECOND = 1000;
+
+/** A non-negative integer header value, or `null` when absent or malformed. */
+function parseCount(value: string | null): number | null {
+  if (value === null) return null;
+  const trimmed = value.trim();
+  // `Number("")` is 0 and `Number("1e3")` is 1000: accept digits only.
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 export interface RateLimitInfo {
   limit: number | null;
   remaining: number | null;
@@ -9,52 +21,34 @@ export interface RateLimitInfo {
 }
 
 /**
- * Reads Laravel's own throttle-middleware response headers
- * (`X-RateLimit-Limit`/`X-RateLimit-Remaining`/`Retry-After`) - the REAL headers the
- * backend's throttle middleware (`ThrottleRequestsWithRedis`, aliased `throttle.atomic`
- * - see `app/Modules/ApiGateway/Providers/ApiGatewayServiceProvider.php`) already
- * emits on every request, confirmed by reading that backend repo directly (not the
- * newer, still-Internet-Draft `RateLimit`/`RateLimit-Policy` header names - this repo's
- * backend does not use those).
+ * Reads Laravel throttle headers (`X-RateLimit-Limit`, `X-RateLimit-Remaining`,
+ * `Retry-After`), not the draft `RateLimit`/`RateLimit-Policy` ones the backend doesn't send.
+ * Malformed values become `null`, including an HTTP-date `Retry-After` (Laravel sends
+ * seconds).
  */
 export function parseRateLimitHeaders(headers: Headers): RateLimitInfo {
-  const limit = headers.get("x-ratelimit-limit");
-  const remaining = headers.get("x-ratelimit-remaining");
-  const retryAfter = headers.get("retry-after");
-
   return {
-    limit: limit !== null ? Number(limit) : null,
-    remaining: remaining !== null ? Number(remaining) : null,
-    retryAfterSeconds: retryAfter !== null ? Number(retryAfter) : null,
+    limit: parseCount(headers.get("x-ratelimit-limit")),
+    remaining: parseCount(headers.get("x-ratelimit-remaining")),
+    retryAfterSeconds: parseCount(headers.get("retry-after")),
   };
 }
 
 export interface UseRateLimitResult {
   info: RateLimitInfo;
-  /** Seconds left in an active cooldown, ticking down to 0 once per second; `0` when
-   * there is none. */
+  /** Seconds left in the cooldown, ticking each second; `0` when none. */
   cooldownSeconds: number;
+  /** `true` during a `Retry-After` cooldown. `info.remaining === 0` alone doesn't count:
+   * Laravel only sends `Retry-After` on the 429, so the UI would stay locked with no
+   * request left to unlock it. */
   isLimited: boolean;
-  /** Feed a fetch `Response` (or its `Headers`) in after every relevant call - this
-   * hook never calls `fetch` itself (see
-   * `.claude/rules/components-and-hooks.md` Hooks #5), it only reads headers the
-   * caller's own request already produced. */
+  /** Pass each relevant fetch `Response` (or its `Headers`) here. */
   report: (input: Headers | Response) => void;
 }
 
 /**
- * A UX hint for the backend's REAL rate limiting, never the limiting mechanism itself
- * - the server (Redis-backed throttle middleware) is the only real enforcement point;
- * this hook can only read what it already decided and surface a cooldown/"you're
- * limited" state so the UI can, say, disable a submit button early. Never build this
- * as if it replaces server-side throttling.
- *
- * STATUS (2026-12-07): 0 real consumer in apps/ yet - only this file's own test. See
- * usePagination.ts's own doc comment for the full rationale behind this round of
- * common hooks; this one specifically was verified against the real backend repo
- * (archetype-intranet-new) before being built, not guessed. TRIGGER to wire up a real
- * consumer: a form/action that can realistically hit a throttled endpoint (a login-
- * adjacent action, a bulk action) wants to show a cooldown instead of a raw 429 error.
+ * Surfaces the server's rate limit as UI state (e.g. disable submit during a cooldown).
+ * A UX hint only: the server is the sole enforcement point.
  */
 export function useRateLimit(): UseRateLimitResult {
   const [info, setInfo] = useState<RateLimitInfo>({
@@ -66,13 +60,13 @@ export function useRateLimit(): UseRateLimitResult {
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
   const report = useCallback((input: Headers | Response) => {
-    const headers = input instanceof Response ? input.headers : input;
+    const headers = input instanceof Headers ? input : input.headers;
     const parsed = parseRateLimitHeaders(headers);
 
     setInfo(parsed);
 
     if (parsed.retryAfterSeconds !== null && parsed.retryAfterSeconds > 0) {
-      setCooldownUntil(Date.now() + parsed.retryAfterSeconds * 1000);
+      setCooldownUntil(Date.now() + parsed.retryAfterSeconds * MS_PER_SECOND);
     }
   }, []);
 
@@ -83,17 +77,17 @@ export function useRateLimit(): UseRateLimitResult {
     }
 
     const tick = () => {
-      const remainingSeconds = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+      const remainingSeconds = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / MS_PER_SECOND));
       setCooldownSeconds(remainingSeconds);
       if (remainingSeconds <= 0) setCooldownUntil(null);
     };
 
     tick();
-    const timer = setInterval(tick, 1000);
+    const timer = setInterval(tick, MS_PER_SECOND);
     return () => clearInterval(timer);
   }, [cooldownUntil]);
 
-  const isLimited = cooldownSeconds > 0 || info.remaining === 0;
+  const isLimited = cooldownSeconds > 0;
 
   return { info, cooldownSeconds, isLimited, report };
 }

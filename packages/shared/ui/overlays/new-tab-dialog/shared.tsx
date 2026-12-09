@@ -5,6 +5,7 @@ import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
 import { Typography } from "../../atoms/typography";
 import { uiMutedIcon, uiSubtleIcon } from "../../utils/ui-surface";
+import { findFoldedRange } from "../search-text";
 import { isAvailable } from "./search";
 import type { NewTabDialogLabels, NewTabPage } from "./types";
 
@@ -13,30 +14,33 @@ import type { NewTabDialogLabels, NewTabPage } from "./types";
 // -----------------------------------------------------------------------------
 
 const CAPABILITIES_SHOWN = 4;
+const PAGE_ICON_SIZE = 20;
+const CRUMB_SEPARATOR_SIZE = 12;
 
 // -----------------------------------------------------------------------------
 // Shared presentational components (used by both the desktop and mobile layouts)
 // -----------------------------------------------------------------------------
 
+/** Marks where the query occurs, ignoring case and diacritics ("chu" marks "chủ"). */
 export function Highlighted({ text, query }: { text: string; query: string }) {
-  const index = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+  const range = findFoldedRange(text, query);
 
-  if (index === -1) {
+  if (!range) {
     return <>{text}</>;
   }
 
   return (
     <>
-      {text.slice(0, index)}
+      {text.slice(0, range.start)}
       <Typography
         as="mark"
         tone="inherit"
         weight="semibold"
         className="bg-transparent text-neutral-900"
       >
-        {text.slice(index, index + query.length)}
+        {text.slice(range.start, range.end)}
       </Typography>
-      {text.slice(index + query.length)}
+      {text.slice(range.end)}
     </>
   );
 }
@@ -46,7 +50,9 @@ export function Crumbs({ segments }: { segments: string[] }) {
     <Box className="flex min-w-0 items-center gap-1">
       {segments.map((segment, index) => (
         <Box key={`${index}-${segment}`} className="flex min-w-0 items-center gap-1">
-          {index > 0 ? <ChevronRight size={12} aria-hidden className={uiSubtleIcon} /> : null}
+          {index > 0 ? (
+            <ChevronRight size={CRUMB_SEPARATOR_SIZE} aria-hidden className={uiSubtleIcon} />
+          ) : null}
 
           <Typography size="xs" tone="muted" truncate>
             {segment}
@@ -83,7 +89,7 @@ export function PageTitle({
         aria-hidden
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-neutral-100"
       >
-        <Icon size={20} strokeWidth={1.75} aria-hidden className={uiMutedIcon} />
+        <Icon size={PAGE_ICON_SIZE} strokeWidth={1.75} aria-hidden className={uiMutedIcon} />
       </Box>
 
       <Box className="flex min-w-0 flex-wrap items-center gap-2">

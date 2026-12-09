@@ -15,13 +15,13 @@ function renderPageHeader(title?: ReactNode, subtitle?: ReactNode) {
 
   return (
     <Box className="flex flex-col gap-1">
-      {title && (
+      {Boolean(title) && (
         <Typography as="h1" size="xl" weight="semibold">
           {title}
         </Typography>
       )}
 
-      {subtitle && (
+      {Boolean(subtitle) && (
         <Typography size="sm" tone="muted">
           {subtitle}
         </Typography>

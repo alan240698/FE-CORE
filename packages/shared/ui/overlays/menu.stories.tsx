@@ -32,7 +32,12 @@ export const AnchoredMenu: Story = {
 
     return (
       <div ref={anchorRef}>
-        <Button variant="outline" onClick={() => setOpen((value) => !value)}>
+        <Button
+          variant="outline"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
           Open menu
         </Button>
 
@@ -57,7 +62,12 @@ export const WithDisabledItem: Story = {
 
     return (
       <div ref={anchorRef}>
-        <Button variant="outline" onClick={() => setOpen((value) => !value)}>
+        <Button
+          variant="outline"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
           Open menu
         </Button>
 

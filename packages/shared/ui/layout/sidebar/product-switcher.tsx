@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, ChevronsUpDown } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
 import { Typography } from "../../atoms/typography";
@@ -29,6 +30,9 @@ const SWITCH_ICON_SIZE = 14;
 const MENU_MIN_WIDTH = 224;
 
 const MENU_PLACEMENT = "bottom-start" as const;
+
+// APG menu button: the arrow keys open the menu too (Enter/Space are the native click).
+const OPEN_MENU_KEYS = new Set(["ArrowDown", "ArrowUp"]);
 
 // -----------------------------------------------------------------------------
 // Types
@@ -114,20 +118,25 @@ function ProductIdentity({ brand, productName, logoSrc }: ProductIdentityProps) 
       {renderProductLogo(logoSrc)}
 
       <Box as="span" className={PRODUCT_SWITCHER_STYLES.text}>
-        <Typography
-          as="span"
-          size="xs"
-          tone="muted"
-          className={PRODUCT_SWITCHER_STYLES.productName}
-        >
-          {productName}
-        </Typography>
+        {productName ? (
+          <Typography
+            as="span"
+            size="xs"
+            tone="muted"
+            truncate
+            title={productName}
+            className={PRODUCT_SWITCHER_STYLES.productName}
+          >
+            {productName}
+          </Typography>
+        ) : null}
 
         <Typography
           as="span"
           size="sm"
           weight="semibold"
           truncate
+          title={brand}
           className={PRODUCT_SWITCHER_STYLES.brand}
         >
           {brand}
@@ -144,6 +153,7 @@ function ProductMenuItems({ products, currentId, onChange }: ProductMenuItemsPro
         <MenuItem
           key={item.id}
           onSelect={() => onChange(item.id)}
+          checked={item.id === currentId}
           icon={renderProductIcon(item.id === currentId)}
         >
           {item.name}
@@ -171,6 +181,7 @@ export function ProductSwitcher({
 }: ProductSwitcherProps) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
 
   const product = getCurrentProduct(products, currentId);
   const canSwitch = products.length > 0;
@@ -184,13 +195,21 @@ export function ProductSwitcher({
     setOpen(false);
   };
 
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (!canSwitch || !OPEN_MENU_KEYS.has(event.key)) return;
+    event.preventDefault();
+    setOpen(true);
+  };
+
   return (
     <Box ref={anchorRef} className={PRODUCT_SWITCHER_STYLES.container}>
       <Button
         variant="ghost"
         aria-haspopup={canSwitch ? "menu" : undefined}
         aria-expanded={canSwitch ? open : undefined}
+        aria-controls={canSwitch && open ? menuId : undefined}
         onClick={canSwitch ? handleToggle : undefined}
+        onKeyDown={handleKeyDown}
         className={PRODUCT_SWITCHER_STYLES.button}
       >
         <ProductIdentity brand={brand} productName={product?.name} logoSrc={logoSrc} />
@@ -199,6 +218,7 @@ export function ProductSwitcher({
       </Button>
 
       <Menu
+        id={menuId}
         open={canSwitch && open}
         onClose={handleClose}
         anchorRef={anchorRef}

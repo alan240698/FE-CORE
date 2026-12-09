@@ -3,7 +3,8 @@ import { NextRequest } from "next/server";
 import {
   buildContentSecurityPolicy,
   createNonce,
-  parseImageSources,
+  parseCspSources,
+  readCspExtraSources,
 } from "./contentSecurityPolicy";
 import { createAppProxy } from "./createAppProxy";
 import { hasSessionCookie, isPublicPath } from "./sessionGuard";
@@ -34,10 +35,23 @@ describe("buildContentSecurityPolicy", () => {
     );
   });
 
-  it("adds the configured image origins", () => {
-    expect(
-      buildContentSecurityPolicy({ ...BASE, imageSources: ["https://cdn.example.com"] }),
-    ).toContain("img-src 'self' data: blob: https://cdn.example.com");
+  it("adds the configured extra origins to their own directive only", () => {
+    const policy = buildContentSecurityPolicy({
+      ...BASE,
+      extraSources: {
+        img: ["https://cdn.example.com"],
+        connect: ["wss://ws.example.com"],
+        frame: ["https://challenges.cloudflare.com"],
+      },
+    });
+
+    expect(policy).toContain("img-src 'self' data: blob: https://cdn.example.com");
+    expect(policy).toContain("connect-src 'self' https://api.example.com wss://ws.example.com");
+    expect(policy).toContain("frame-src 'self' https://challenges.cloudflare.com");
+  });
+
+  it("allows frames from this origin only by default", () => {
+    expect(buildContentSecurityPolicy(BASE)).toContain("frame-src 'self';");
   });
 });
 
@@ -49,22 +63,41 @@ describe("createNonce", () => {
   });
 });
 
-describe("parseImageSources", () => {
-  it("accepts https origins", () => {
-    expect(parseImageSources(" https://a.example.com  https://b.example.com/ ")).toEqual([
+describe("parseCspSources", () => {
+  it("accepts origins with the directive's protocols", () => {
+    expect(parseCspSources("img", " https://a.example.com  https://b.example.com/ ")).toEqual([
       "https://a.example.com",
       "https://b.example.com",
     ]);
-    expect(parseImageSources(undefined)).toEqual([]);
+    expect(parseCspSources("connect", "wss://ws.example.com https://api2.example.com")).toEqual([
+      "wss://ws.example.com",
+      "https://api2.example.com",
+    ]);
+    expect(parseCspSources("frame", undefined)).toEqual([]);
   });
 
   it.each([
-    "http://a.example.com",
-    "https://a.example.com/path",
-    "*",
-    "https://a.com;script-src *",
-  ])("refuses %s", (value) => {
-    expect(() => parseImageSources(value)).toThrow(/CSP_IMG_SRC/);
+    ["img", "http://a.example.com"],
+    ["img", "wss://a.example.com"],
+    ["img", "https://a.example.com/path"],
+    ["frame", "*"],
+    ["connect", "https://a.com;script-src *"],
+    ["connect", "ws://insecure.example.com"],
+  ] as const)("refuses %s %s", (directive, value) => {
+    expect(() => parseCspSources(directive, value)).toThrow(/CSP_/);
+  });
+
+  it("reads every CSP_*_SRC variable", () => {
+    expect(
+      readCspExtraSources({
+        CSP_IMG_SRC: "https://img.example.com",
+        CSP_FRAME_SRC: "https://challenges.cloudflare.com",
+      }),
+    ).toEqual({
+      img: ["https://img.example.com"],
+      connect: [],
+      frame: ["https://challenges.cloudflare.com"],
+    });
   });
 });
 

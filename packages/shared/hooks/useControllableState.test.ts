@@ -45,12 +45,9 @@ describe("useControllableState", () => {
 
       act(() => result.current[1]("attempted-change"));
 
-      // onChange fires (the parent is responsible for deciding whether to re-pass a
-      // new `value`) ...
+      // onChange fires (the parent decides whether to pass a new `value`) ...
       expect(onChange).toHaveBeenCalledWith("attempted-change");
-      // ... but without the parent re-rendering with a new `value`, the hook's own
-      // output must NOT have silently changed - that would make it behave as
-      // uncontrolled, defeating the entire point of this hook.
+      // ... but without a new `value` from the parent, the output must not change.
       expect(result.current[0]).toBe("controlled");
 
       rerender({ value: "controlled" });

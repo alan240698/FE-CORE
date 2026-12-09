@@ -12,6 +12,14 @@ export const LINK_VARIANTS = ["default", "primary", "muted", "underline"] as con
 
 export const LINK_SIZES = ["sm", "md", "lg"] as const;
 
+// Schemes that run script when followed (browsers already block top-level `data:`).
+const UNSAFE_SCHEMES = new Set(["javascript", "vbscript"]);
+
+// Only resolves relative hrefs; never fetched.
+const URL_PARSE_BASE = "https://base.invalid";
+
+const NEW_TAB_REL = ["noopener", "noreferrer"];
+
 // -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------
@@ -51,6 +59,28 @@ const linkSizes = {
 } satisfies Record<LinkSize, string>;
 
 // -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+/**
+ * Drops an href with a script-running scheme. Parsed by the URL parser, as the browser
+ * does, so `java\tscript:` or a leading space can't slip past a plain prefix check.
+ */
+function getSafeHref(href: string | undefined): string | undefined {
+  if (href === undefined || !URL.canParse(href, URL_PARSE_BASE)) return undefined;
+  // `protocol` ends with ":".
+  const scheme = new URL(href, URL_PARSE_BASE).protocol.slice(0, -1);
+  return UNSAFE_SCHEMES.has(scheme) ? undefined : href;
+}
+
+/** A new tab must not get `window.opener` or the referrer, whatever `rel` the caller set. */
+function getNewTabRel(rel: string | undefined): string {
+  const tokens = new Set(rel?.split(/\s+/).filter(Boolean));
+  for (const token of NEW_TAB_REL) tokens.add(token);
+  return [...tokens].join(" ");
+}
+
+// -----------------------------------------------------------------------------
 // Component
 // -----------------------------------------------------------------------------
 
@@ -65,20 +95,25 @@ export const Link = forwardPolymorphicRef<"a", LinkOwnProps>(
       className,
       children,
       href,
+      target,
+      rel,
       ...props
-    }: LinkProps<C> & { href?: string },
+    }: LinkProps<C> & { href?: string; target?: string; rel?: string },
     ref: PolymorphicRef<C>,
   ) => {
     const Component: React.ElementType = as ?? "a";
     const isButton = Component === "button";
     const isAnchor = Component === "a";
     const isExternalLink = external && isAnchor && !disabled;
+    const linkTarget = isExternalLink ? "_blank" : target;
 
     return (
       <Component
         {...props}
         ref={ref}
-        href={disabled ? undefined : href}
+        href={disabled ? undefined : getSafeHref(href)}
+        target={linkTarget}
+        rel={linkTarget === "_blank" ? getNewTabRel(rel) : rel}
         aria-disabled={disabled || undefined}
         className={cn(
           "inline-flex items-center gap-xs",
@@ -90,7 +125,6 @@ export const Link = forwardPolymorphicRef<"a", LinkOwnProps>(
           disabled && "pointer-events-none cursor-not-allowed opacity-50",
           className,
         )}
-        {...(isExternalLink ? { target: "_blank", rel: "noopener noreferrer" } : {})}
         {...(isButton ? { type: "button", disabled } : {})}
       >
         {children}

@@ -1,13 +1,7 @@
-// THE ONLY public surface of @archetype/shared - named exports only, never "export *"
-// (see nguyen-tac-code-fe-va-tai-lieu-cho-ai.md section 2.1).
-// renderWithProviders moved to @archetype/test-utils - this package is UI-only and
-// must not depend on @archetype/core (state/business) just for a test helper.
-//
-// `ui/` is organized into atoms/layout/overlays/data-display/feedback/utils
-// subfolders (2026-12-01) - each entry below still re-exports from the component's
-// OWN file directly (never through a per-subfolder index.ts), so this file stays the
-// single real barrel and tree-shaking is unaffected - see
-// .claude/rules/components-and-hooks.md #4 for the full reasoning.
+// The only public surface of @archetype/shared. Named exports only, never "export *".
+// Re-export from each component's own file, never a per-folder index.ts, so this stays
+// the single barrel and tree-shaking keeps working.
+// UI-only: must not depend on @archetype/core.
 
 export { Button } from "./ui/atoms/button";
 export type {
@@ -49,11 +43,6 @@ export type {
 } from "./ui/atoms/badge";
 export { Link } from "./ui/atoms/link";
 export type { LinkOwnProps, LinkProps, LinkVariant, LinkSize } from "./ui/atoms/link";
-// Divider and Menu/MenuItem were ported from the mockup alongside the atoms above,
-// deleted for having 0 real consumer (rule-of-2, see .claude/rules/general.md #1),
-// and re-added 2026-12-01 together with the full layout-system port below, which
-// gives both a real consumer (ShellSidebar's section divider, ProductSwitcher's
-// dropdown).
 export { Divider } from "./ui/atoms/divider";
 export type { DividerProps, DividerOrientation, DividerVariant } from "./ui/atoms/divider";
 export { TextField } from "./ui/atoms/text-field";
@@ -93,9 +82,7 @@ export type {
   NewTabPage,
 } from "./ui/overlays/new-tab-dialog/new-tab-dialog";
 
-// The full layout system (AppFrame/TabStrip/Breadcrumb/ShellSidebar/CommandPalette/
-// NewTabDialog/...), ported from /home/luong/streamlined-intranet-layout (2026-12-01),
-// replacing the previous static AppShell/AppSidebar/AppHeader skeleton.
+// Layout system
 export { AppFrame, useAppFrame } from "./ui/layout/frame/app-frame";
 export type { AppFrameProps } from "./ui/layout/frame/app-frame";
 export { AppSidebar } from "./ui/layout/frame/app-sidebar";
@@ -148,12 +135,9 @@ export { useBreakpoint } from "./hooks/useBreakpoint";
 export type { Breakpoint } from "./hooks/useBreakpoint";
 export { useStoredFlag } from "./hooks/useStoredFlag";
 export { useMediaQuery, DESKTOP_QUERY } from "./hooks/useMediaQuery";
-export { useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
+export { clearWorkspaceTabs, useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
 
-// Common/cross-cutting hooks (2026-12-07) - researched against both the real backend
-// contract (archetype-intranet-new) and established library patterns before being
-// built; see usePagination.ts's own doc comment for the full rationale, and each
-// individual hook's own doc comment for what it is/isn't built against.
+// Common hooks
 export { usePagination } from "./hooks/usePagination";
 export type { UsePaginationOptions, UsePaginationResult } from "./hooks/usePagination";
 export { useSort } from "./hooks/useSort";
@@ -165,7 +149,7 @@ export { useLazyLoad } from "./hooks/useLazyLoad";
 export type { UseLazyLoadOptions, UseLazyLoadResult } from "./hooks/useLazyLoad";
 export { usePrefetch } from "./hooks/usePrefetch";
 export type { UsePrefetchOptions, UsePrefetchHandlers } from "./hooks/usePrefetch";
-export { useWebSocket } from "./hooks/useWebSocket";
+export { isAllowedWebSocketUrl, useWebSocket } from "./hooks/useWebSocket";
 export type {
   WebSocketReadyState,
   UseWebSocketOptions,
@@ -173,20 +157,26 @@ export type {
 } from "./hooks/useWebSocket";
 export { useRateLimit, parseRateLimitHeaders } from "./hooks/useRateLimit";
 export type { RateLimitInfo, UseRateLimitResult } from "./hooks/useRateLimit";
-export { useCaptcha } from "./hooks/useCaptcha";
+export { TURNSTILE_ORIGIN, useCaptcha } from "./hooks/useCaptcha";
 export type { UseCaptchaOptions, UseCaptchaResult } from "./hooks/useCaptcha";
 export { useSessionMonitor } from "./hooks/useSessionMonitor";
 export type { UseSessionMonitorOptions, UseSessionMonitorResult } from "./hooks/useSessionMonitor";
 export { useInputSanitizer } from "./hooks/useInputSanitizer";
 export type { UseInputSanitizerOptions, UseInputSanitizerResult } from "./hooks/useInputSanitizer";
-export { useFileUpload, validateFile } from "./hooks/useFileUpload";
+export { FileValidationError, useFileUpload, validateFile } from "./hooks/useFileUpload";
 export type {
   UploadStatus,
+  FileValidationErrorCode,
   FileValidationOptions,
   UseFileUploadOptions,
   UseFileUploadResult,
 } from "./hooks/useFileUpload";
-export { useImageUpload, resizeImage } from "./hooks/useImageUpload";
+export {
+  DEFAULT_IMAGE_EXTENSIONS,
+  DEFAULT_IMAGE_MIME_TYPES,
+  useImageUpload,
+  resizeImage,
+} from "./hooks/useImageUpload";
 export type { ImageResizeOptions, UseImageUploadOptions } from "./hooks/useImageUpload";
 export { useDocumentUpload, DEFAULT_DOCUMENT_EXTENSIONS } from "./hooks/useDocumentUpload";
 export type { UseDocumentUploadOptions } from "./hooks/useDocumentUpload";

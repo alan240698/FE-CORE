@@ -30,6 +30,26 @@ describe("parseRateLimitHeaders", () => {
     expect(parseRateLimitHeaders(headers).retryAfterSeconds).toBe(30);
   });
 
+  it("returns null for malformed values instead of 0 or NaN", () => {
+    const headers = new Headers({
+      "X-RateLimit-Limit": "",
+      "X-RateLimit-Remaining": "abc",
+      "Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT",
+    });
+
+    expect(parseRateLimitHeaders(headers)).toEqual({
+      limit: null,
+      remaining: null,
+      retryAfterSeconds: null,
+    });
+    expect(parseRateLimitHeaders(new Headers({ "Retry-After": "-5" })).retryAfterSeconds).toBe(
+      null,
+    );
+    expect(parseRateLimitHeaders(new Headers({ "Retry-After": "1e3" })).retryAfterSeconds).toBe(
+      null,
+    );
+  });
+
   it("returns null for every field when no rate-limit headers are present", () => {
     expect(parseRateLimitHeaders(new Headers())).toEqual({
       limit: null,
@@ -48,7 +68,7 @@ describe("useRateLimit", () => {
     expect(result.current.isLimited).toBe(false);
   });
 
-  it("reports isLimited once remaining hits 0, even with no Retry-After", () => {
+  it("does not lock on remaining 0 alone, which has no expiry to unlock it", () => {
     const { result } = renderHook(() => useRateLimit());
 
     act(() => {
@@ -57,7 +77,8 @@ describe("useRateLimit", () => {
       );
     });
 
-    expect(result.current.isLimited).toBe(true);
+    expect(result.current.info.remaining).toBe(0);
+    expect(result.current.isLimited).toBe(false);
     expect(result.current.cooldownSeconds).toBe(0);
   });
 

@@ -4,7 +4,7 @@ import { apiBaseUrl } from "../api-client/apiBaseUrl";
 import {
   buildContentSecurityPolicy,
   createNonce,
-  parseImageSources,
+  readCspExtraSources,
 } from "./contentSecurityPolicy";
 import { checkSignIn } from "./sessionGuard";
 
@@ -28,7 +28,7 @@ function isHttps(request: NextRequest): boolean {
  */
 export function createAppProxy({ publicPaths }: AppProxyOptions) {
   // Parsed once per server start: a bad value fails every request loudly.
-  const imageSources = parseImageSources(process.env.CSP_IMG_SRC);
+  const extraSources = readCspExtraSources();
 
   return function proxy(request: NextRequest): Response {
     const signIn = checkSignIn(request, publicPaths);
@@ -39,7 +39,7 @@ export function createAppProxy({ publicPaths }: AppProxyOptions) {
       apiOrigin: API_ORIGIN,
       isDevelopment: process.env.NODE_ENV === "development",
       upgradeInsecureRequests: isHttps(request),
-      imageSources,
+      extraSources,
     });
 
     const requestHeaders = new Headers(request.headers);

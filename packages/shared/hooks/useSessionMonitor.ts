@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 const DEFAULT_EVENTS: (keyof WindowEventMap)[] = [
   "mousemove",
@@ -11,12 +11,12 @@ const DEFAULT_EVENTS: (keyof WindowEventMap)[] = [
 ];
 
 const TICK_MS = 1000;
+const MS_PER_MINUTE = 60_000;
 
 export interface UseSessionMonitorOptions {
   /** Minutes of inactivity before `onIdle` fires. */
   idleMinutes: number;
-  /** Minutes before the idle cutoff that `onWarning` fires (a "still there?" window).
-   * `0` (default) disables the warning stage entirely. */
+  /** Minutes before the idle cutoff to fire `onWarning`. `0` (default) disables it. */
   warningMinutes?: number;
   onIdle: () => void;
   onWarning?: () => void;
@@ -29,25 +29,13 @@ export interface UseSessionMonitorOptions {
 export interface UseSessionMonitorResult {
   isIdle: boolean;
   isWarning: boolean;
-  /** Manually marks activity now - for an action the listened DOM events wouldn't
-   * catch (a background save succeeding, a WebSocket message arriving). */
+  /** Marks activity now, for actions the DOM events miss (e.g. a WebSocket message). */
   reset: () => void;
 }
 
 /**
- * A purely client-side idle timer - there is no real backend idle-activity/auto-logout
- * mechanism to integrate with today (checked directly against the backend repo:
- * `config/session.php` only has a plain session LIFETIME, no activity tracking), so
- * this can only ever be a UX nicety (show a warning, redirect to login) layered on top
- * of whatever the server's own session timeout already enforces independently - the
- * server must still expire the session/token on its own schedule regardless of
- * whether this hook ever runs, since a client-side timer is trivially bypassable.
- *
- * STATUS (2026-12-07): 0 real consumer in apps/ yet - only this file's own test. See
- * usePagination.ts's own doc comment for the full rationale behind this round of
- * common hooks. TRIGGER to wire up a real consumer: a product decision to warn/log out
- * an idle user client-side (none made yet - today's session simply expires silently
- * server-side per `SESSION_LIFETIME`).
+ * Client-side idle timer for UX (warn, redirect to login). Not a security control: a
+ * client timer is trivially bypassed, so the server must still expire sessions itself.
  */
 export function useSessionMonitor({
   idleMinutes,
@@ -57,8 +45,8 @@ export function useSessionMonitor({
   onActive,
   events = DEFAULT_EVENTS,
 }: UseSessionMonitorOptions): UseSessionMonitorResult {
-  const idleMs = idleMinutes * 60_000;
-  const warningMs = warningMinutes * 60_000;
+  const idleMs = idleMinutes * MS_PER_MINUTE;
+  const warningMs = warningMinutes * MS_PER_MINUTE;
 
   const lastActivityRef = useRef(Date.now());
   const isIdleRef = useRef(false);
@@ -80,6 +68,12 @@ export function useSessionMonitor({
     };
   }, [events, reset]);
 
+  // Effect events: inline callbacks would otherwise restart the interval on every render,
+  // and a parent re-rendering faster than TICK_MS would keep it from ever ticking.
+  const fireIdle = useEffectEvent(() => onIdle());
+  const fireActive = useEffectEvent(() => onActive?.());
+  const fireWarning = useEffectEvent(() => onWarning?.());
+
   useEffect(() => {
     const timer = setInterval(() => {
       const elapsed = Date.now() - lastActivityRef.current;
@@ -89,19 +83,19 @@ export function useSessionMonitor({
       if (nextIdle !== isIdleRef.current) {
         isIdleRef.current = nextIdle;
         setIsIdle(nextIdle);
-        if (nextIdle) onIdle();
-        else onActive?.();
+        if (nextIdle) fireIdle();
+        else fireActive();
       }
 
       if (nextWarning !== isWarningRef.current) {
         isWarningRef.current = nextWarning;
         setIsWarning(nextWarning);
-        if (nextWarning) onWarning?.();
+        if (nextWarning) fireWarning();
       }
     }, TICK_MS);
 
     return () => clearInterval(timer);
-  }, [idleMs, warningMs, onIdle, onWarning, onActive]);
+  }, [idleMs, warningMs]);
 
   return { isIdle, isWarning, reset };
 }

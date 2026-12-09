@@ -2,13 +2,14 @@
 
 import { Bell } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
 import { uiOverlayPanel } from "../utils/ui-surface";
-import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { useModalDialog } from "./use-modal-dialog";
 
 // -----------------------------------------------------------------------------
 // Types
@@ -28,9 +29,10 @@ export interface NotificationsMenuLabels {
   dialogLabel: string;
   /** Accessible label of the bell when there are no unread notifications. */
   bellLabel: string;
-  /** Accessible label of the bell given the unread count. */
+  /** Accessible label of the bell given the unread count; also announced when it changes. */
   unreadAriaLabel: (count: number) => string;
   markAllReadLabel: string;
+  /** Screen-reader text for an unread notification's dot. */
   unreadDotLabel: string;
   /** Optional empty state message. */
   emptyLabel?: string;
@@ -49,20 +51,21 @@ export interface NotificationsMenuProps {
 // Constants
 // -----------------------------------------------------------------------------
 
+/** Above this the badge shows "99+". */
 const MAX_SHOWN = 99;
 const PANEL_GAP = 4;
 const VIEWPORT_MARGIN = 8;
 const PANEL_WIDTH = 384;
+const ITEM_ICON_SIZE = 16;
 
 // -----------------------------------------------------------------------------
 // Component
 // -----------------------------------------------------------------------------
 
 /**
- * Notification trigger and modal notification panel.
- *
- * The component keeps a local record of notifications marked as read.
- * The caller remains responsible for persisting read state through onRead.
+ * Bell trigger and modal notification panel (WAI-ARIA dialog pattern, not a menu: the
+ * panel holds a header action and rich entries). Tracks read state locally; the caller
+ * persists it via onRead.
  */
 export function NotificationsMenu({ items, labels, onSelect, onRead }: NotificationsMenuProps) {
   const [open, setOpen] = useState(false);
@@ -82,71 +85,36 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
 
   const isUnread = (item: NotificationItem) => item.unread && !readIds.has(item.id);
 
-  const unreadCount = items.filter(isUnread).length;
+  const unreadIds = items.filter(isUnread).map((item) => item.id);
+  const unreadCount = unreadIds.length;
+  const hasUnread = unreadCount > 0;
 
   const markRead = (ids: string[]) => {
-    const nextIds = [...new Set(ids)].filter((id) => {
-      const item = items.find((notification) => notification.id === id);
-      return item ? isUnread(item) : false;
-    });
+    const nextIds = [...new Set(ids)].filter((id) => unreadIds.includes(id));
 
     if (nextIds.length === 0) return;
 
-    setReadIds((current) => {
-      const next = new Set(current);
-      nextIds.forEach((id) => next.add(id));
-      return next;
-    });
+    setReadIds((current) => new Set([...current, ...nextIds]));
 
     onRead?.(nextIds);
-  };
-
-  const markAllRead = () => {
-    markRead(items.filter(isUnread).map((item) => item.id));
   };
 
   // ---------------------------------------------------------------------------
   // Open / close
   // ---------------------------------------------------------------------------
 
-  const closeMenu = () => {
-    setOpen(false);
-    triggerRef.current?.focus();
+  const closeMenu = () => setOpen(false);
+
+  // Trap, inert page, scroll lock; focus returns to the bell on close.
+  useModalDialog(panelRef, { active: open, returnFocusRef: triggerRef });
+
+  const handlePanelKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+
+    // Marked handled: an enclosing drawer must not close on the same press.
+    event.preventDefault();
+    closeMenu();
   };
-
-  const toggleMenu = () => {
-    if (open) {
-      closeMenu();
-      return;
-    }
-
-    setOpen(true);
-  };
-
-  // ---------------------------------------------------------------------------
-  // Keyboard and focus management
-  // ---------------------------------------------------------------------------
-
-  useFocusTrap(panelRef, open);
-
-  useEffect(() => {
-    if (!open) return;
-
-    panelRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-
-      event.preventDefault();
-      closeMenu();
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
 
   // ---------------------------------------------------------------------------
   // Panel positioning
@@ -203,21 +171,25 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
 
   return (
     <Box className="relative shrink-0">
-      {unreadCount > 0 ? (
-        <Button
-          ref={triggerRef}
-          variant="outline"
-          icon={<Bell />}
-          aria-label={labels.unreadAriaLabel(unreadCount)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls={panelId}
-          className={cn(
-            "gap-2 rounded-full pl-2.5 pr-1.5 text-neutral-700",
-            open && "bg-neutral-100",
-          )}
-          onClick={toggleMenu}
-        >
+      {/* One element whatever the count: swapping buttons would drop focus from the bell. */}
+      <Button
+        ref={triggerRef}
+        variant={hasUnread ? "outline" : "ghost"}
+        icon={<Bell />}
+        {...(hasUnread
+          ? { iconOnly: false as const, "aria-label": labels.unreadAriaLabel(unreadCount) }
+          : { iconOnly: true as const, "aria-label": labels.bellLabel })}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        className={
+          hasUnread
+            ? cn("gap-2 rounded-full pl-2.5 pr-1.5 text-neutral-700", open && "bg-neutral-100")
+            : cn("rounded-full text-neutral-500", open && "bg-neutral-100 text-neutral-900")
+        }
+        onClick={() => setOpen((current) => !current)}
+      >
+        {hasUnread ? (
           <Typography
             as="span"
             size="xs"
@@ -227,21 +199,13 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
           >
             {displayedCount}
           </Typography>
-        </Button>
-      ) : (
-        <Button
-          ref={triggerRef}
-          variant="ghost"
-          iconOnly
-          icon={<Bell />}
-          aria-label={labels.bellLabel}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls={panelId}
-          className={cn("rounded-full text-neutral-500", open && "bg-neutral-100 text-neutral-900")}
-          onClick={toggleMenu}
-        />
-      )}
+        ) : null}
+      </Button>
+
+      {/* Announces a changed unread count; the bell's label only reads on focus. */}
+      <span role="status" className="sr-only">
+        {hasUnread ? labels.unreadAriaLabel(unreadCount) : null}
+      </span>
 
       {open ? (
         <>
@@ -263,17 +227,18 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
               uiOverlayPanel,
               "fixed z-50 flex max-h-[70vh] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border focus:outline-none",
             )}
+            onKeyDown={handlePanelKeyDown}
           >
-            <Box className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-4 py-2">
-              <Typography as="span" size="sm" weight="semibold">
+            <Box className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 px-4 py-2">
+              <Typography as="span" size="sm" weight="semibold" truncate>
                 {labels.dialogLabel}
               </Typography>
 
               <Button
                 variant="ghost"
-                disabled={unreadCount === 0}
-                className="h-7 rounded-lg px-2 font-normal text-neutral-600"
-                onClick={markAllRead}
+                disabled={!hasUnread}
+                className="h-7 shrink-0 rounded-lg px-2 font-normal text-neutral-600"
+                onClick={() => markRead(unreadIds)}
               >
                 {labels.markAllReadLabel}
               </Button>
@@ -316,7 +281,11 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
                           aria-hidden="true"
                           className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100"
                         >
-                          <Icon size={16} strokeWidth={1.75} className="text-neutral-500" />
+                          <Icon
+                            size={ITEM_ICON_SIZE}
+                            strokeWidth={1.75}
+                            className="text-neutral-500"
+                          />
                         </Box>
 
                         <Box as="span" className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -335,17 +304,21 @@ export function NotificationsMenu({ items, labels, onSelect, onRead }: Notificat
                             </Typography>
                           </Box>
 
-                          <Typography as="span" size="xs" tone="muted">
+                          <Typography as="span" size="xs" tone="muted" className="break-words">
                             {item.body}
                           </Typography>
                         </Box>
 
                         {unread ? (
-                          <Box
-                            as="span"
-                            aria-label={labels.unreadDotLabel}
-                            className="mt-2 h-2 w-2 shrink-0 rounded-full bg-error"
-                          />
+                          <>
+                            <Box
+                              as="span"
+                              aria-hidden="true"
+                              className="mt-2 h-2 w-2 shrink-0 rounded-full bg-error"
+                            />
+                            {/* aria-label on a plain span is ignored: real text instead. */}
+                            <span className="sr-only">{labels.unreadDotLabel}</span>
+                          </>
                         ) : null}
                       </Button>
                     </Box>

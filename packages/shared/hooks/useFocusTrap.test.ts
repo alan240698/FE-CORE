@@ -4,11 +4,8 @@ import type { RefObject } from "react";
 import { useFocusTrap } from "./useFocusTrap";
 
 /**
- * jsdom never computes layout, so `getClientRects()` is always empty for every
- * element regardless of its real markup/CSS - `isFocusable()` (useFocusTrap.ts's own
- * helper) treats that as "not rendered" and would reject every element unconditionally
- * without this stub. This is a jsdom environment limitation, not behavior under test,
- * so it's stubbed once for the whole file rather than per test.
+ * jsdom has no layout, so `getClientRects()` is always empty and `isFocusable()` would
+ * reject everything. Stubbed once for the file.
  */
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([
@@ -23,10 +20,7 @@ afterEach(() => {
 
 function buildContainer(innerHTML: string): HTMLDivElement {
   const container = document.createElement("div");
-  // Same contract every real dialog in this package already relies on (AppFrame's
-  // drawer, CommandPalette, NotificationsMenu, NewTabDialog all give their own
-  // container `tabIndex={-1}`) - lets `focusContainer()` receive focus even though a
-  // `<div>` isn't naturally focusable.
+  // `tabIndex={-1}` like the real dialogs, so `focusContainer()` can focus the `<div>`.
   container.tabIndex = -1;
   container.innerHTML = innerHTML;
   document.body.appendChild(container);
@@ -140,7 +134,7 @@ describe("useFocusTrap", () => {
     last.focus();
     pressTab(last);
 
-    // Wraps straight to the real first element, never the hidden/disabled ones in between.
+    // Wraps to the first focusable element, skipping hidden/disabled ones.
     expect(document.activeElement).toBe(first);
   });
 
@@ -235,5 +229,60 @@ describe("useFocusTrap", () => {
     last.focus();
     expect(pressTab(last).defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(first);
+  });
+
+  it("skips elements inside an aria-hidden or inert ancestor", () => {
+    const container = buildContainer(
+      '<button id="first">First</button>' +
+        '<div aria-hidden="true"><button>Hidden</button></div>' +
+        "<div inert><button>Inert</button></div>",
+    );
+    const first = container.querySelector<HTMLElement>("#first")!;
+
+    renderHook(() => useFocusTrap(refOf(container), true));
+
+    first.focus();
+    const event = pressTab(first);
+
+    // `first` is the only focusable element, so Tab wraps onto itself.
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("counts a details summary as focusable", () => {
+    const container = buildContainer(
+      '<button id="first">First</button><details><summary id="summary">More</summary></details>',
+    );
+    const first = container.querySelector<HTMLElement>("#first")!;
+    const summary = container.querySelector<HTMLElement>("#summary")!;
+
+    renderHook(() => useFocusTrap(refOf(container), true));
+
+    first.focus();
+    pressTab(first, { shiftKey: true });
+
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it("lets a nested trap handle Tab without the outer trap moving focus too", () => {
+    const outer = buildContainer('<div id="inner"></div><button id="outer-last">Outer</button>');
+    const inner = outer.querySelector<HTMLElement>("#inner")!;
+    inner.tabIndex = -1;
+    inner.innerHTML = '<button id="inner-only">Inner</button>';
+    const innerOnly = inner.querySelector<HTMLElement>("#inner-only")!;
+    const outerLast = outer.querySelector<HTMLElement>("#outer-last")!;
+    const outerLastFocus = vi.fn();
+    outerLast.addEventListener("focus", outerLastFocus);
+
+    renderHook(() => useFocusTrap(refOf(outer), true));
+    renderHook(() => useFocusTrap(refOf(inner), true));
+
+    // `inner-only` is also the outer trap's first element: without the guard the outer
+    // trap would send Shift+Tab to `outer-last`, out of the inner dialog.
+    innerOnly.focus();
+    pressTab(innerOnly, { shiftKey: true });
+
+    expect(outerLastFocus).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(innerOnly);
   });
 });

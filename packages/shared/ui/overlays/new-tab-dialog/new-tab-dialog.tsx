@@ -1,19 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { DESKTOP_QUERY, useMediaQuery } from "../../../hooks/useMediaQuery";
 import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
 import { Typography } from "../../atoms/typography";
 import { cn } from "../../utils/cn";
 import { uiOverlayPanel, uiScrimBackdrop } from "../../utils/ui-surface";
+import { getNextListIndex } from "../list-navigation";
 import { PanelSearchField } from "../panel-search-field";
-import { DesktopPagesColumn, Preview } from "./desktop";
+import { useModalDialog } from "../use-modal-dialog";
+import { DesktopPagesColumn, Preview, SELECT_KEY_ATTRIBUTE } from "./desktop";
 import { NewTabSheet } from "./mobile";
 import { actionKey, groupPages, isAvailable, pageIdOfKey, pageKey, searchPages } from "./search";
-import type { NewTabDialogProps, NewTabPage, Section } from "./types";
+import type {
+  NewTabArea,
+  NewTabDialogLabels,
+  NewTabDialogProps,
+  NewTabPage,
+  Section,
+} from "./types";
 
 export type {
   NewTabArea,
@@ -22,6 +29,82 @@ export type {
   NewTabDialogProps,
   NewTabPage,
 } from "./types";
+
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const AREA_ICON_SIZE = 15;
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+function findPageIn(areas: NewTabArea[], pageId: string) {
+  for (const area of areas) {
+    const page = area.pages.find((item) => item.id === pageId);
+
+    if (page) {
+      return { page, area };
+    }
+  }
+
+  return undefined;
+}
+
+/** Escape closes, marked handled so an enclosing drawer stays open. */
+function handleEscape(event: KeyboardEvent, onClose: () => void) {
+  if (event.key !== "Escape") return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  onClose();
+}
+
+// -----------------------------------------------------------------------------
+// Sub-components
+// -----------------------------------------------------------------------------
+
+function EmptyCatalogDialog({
+  labels,
+  onClose,
+}: {
+  labels: NewTabDialogLabels;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useModalDialog(dialogRef);
+
+  return (
+    <Box
+      className="fixed inset-0 z-[300] flex items-center justify-center px-4"
+      onKeyDown={(event: KeyboardEvent) => handleEscape(event, onClose)}
+    >
+      <Box className={cn("absolute", uiScrimBackdrop)} aria-hidden onClick={onClose} />
+
+      <Box
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={labels.dialogAriaLabel}
+        tabIndex={-1}
+        className={cn(
+          uiOverlayPanel,
+          "motion-switcher-pop relative flex w-full max-w-96 flex-col items-center gap-3 rounded-xl border p-6 focus:outline-none",
+        )}
+      >
+        <Typography size="sm" tone="muted" className="text-center">
+          {labels.noAreasMessage}
+        </Typography>
+
+        <Button variant="ghost" onClick={onClose}>
+          {labels.closeLabel}
+        </Button>
+      </Box>
+    </Box>
+  );
+}
 
 // -----------------------------------------------------------------------------
 // Main component
@@ -35,30 +118,11 @@ export function NewTabDialog({
   onClose,
   showPlanned = false,
 }: NewTabDialogProps) {
-  const isListed = useCallback(
-    (page: NewTabPage) => showPlanned || isAvailable(page),
-    [showPlanned],
-  );
+  const isListed = (page: NewTabPage) => showPlanned || isAvailable(page);
 
-  const listedAreas = useMemo(
-    () => areas.filter((area) => area.pages.some(isListed)),
-    [areas, isListed],
-  );
+  const listedAreas = areas.filter((area) => area.pages.some(isListed));
 
-  const findPage = useCallback(
-    (pageId: string) => {
-      for (const area of areas) {
-        const page = area.pages.find((item) => item.id === pageId);
-
-        if (page) {
-          return { page, area };
-        }
-      }
-
-      return undefined;
-    },
-    [areas],
-  );
+  const findPage = (pageId: string) => findPageIn(areas, pageId);
 
   const [areaId, setAreaId] = useState(
     () => (initialPageId ? findPage(initialPageId)?.area.id : undefined) ?? listedAreas[0]?.id,
@@ -73,24 +137,17 @@ export function NewTabDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const desktop = useMediaQuery(DESKTOP_QUERY);
+  const isEmpty = listedAreas.length === 0;
 
-  useFocusTrap(dialogRef, desktop || listedAreas.length === 0);
-
-  useEffect(() => {
-    if (desktop) {
-      input.current?.focus();
-    }
-  }, [desktop]);
+  // The mobile sheet and the empty state are dialogs of their own, with their own hook.
+  useModalDialog(dialogRef, { active: desktop && !isEmpty, initialFocusRef: input });
 
   const current = listedAreas.find((area) => area.id === areaId) ?? listedAreas[0];
 
   const trimmedQuery = query.trim();
   const searching = trimmedQuery.length > 0;
 
-  const { pages: pageResults, actions: actionResults } = useMemo(
-    () => searchPages(listedAreas, query, isListed),
-    [listedAreas, query, isListed],
-  );
+  const { pages: pageResults, actions: actionResults } = searchPages(listedAreas, query, isListed);
 
   const browsedPages = current ? current.pages.filter(isListed) : [];
 
@@ -117,6 +174,10 @@ export function NewTabDialog({
 
   const chosen = chosenKey ? findPage(pageIdOfKey(chosenKey)) : undefined;
 
+  const chosenActionName = actionResults.find(
+    (result) => actionKey(result.page.id, result.actionName) === chosenKey,
+  )?.actionName;
+
   const openPage = (pageId: string) => {
     const entry = findPage(pageId);
 
@@ -125,44 +186,44 @@ export function NewTabDialog({
     }
   };
 
-  const moveSelection = (delta: 1 | -1) => {
-    if (selectableKeys.length === 0) {
+  const scrollKeyIntoView = (key: string) => {
+    const rows = dialogRef.current?.querySelectorAll<HTMLElement>(`[${SELECT_KEY_ATTRIBUTE}]`);
+    const row = Array.from(rows ?? []).find(
+      (element) => element.getAttribute(SELECT_KEY_ATTRIBUTE) === key,
+    );
+
+    row?.scrollIntoView({ block: "nearest" });
+  };
+
+  // Arrows/Enter only from the search field: elsewhere they belong to the focused button.
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Keys confirming an IME composition (Vietnamese Telex/VNI) are not commands.
+    if (event.nativeEvent.isComposing) return;
+
+    if (event.key === "Enter") {
+      if (!chosen) return;
+
+      event.preventDefault();
+      openPage(chosen.page.id);
       return;
     }
 
-    // Use the effective selection, not a stale selectedKey.
-    const currentIndex = selectableKeys.indexOf(chosenKey ?? "");
+    // Home/End stay with the text field (caret).
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
 
-    const nextIndex = (currentIndex + delta + selectableKeys.length) % selectableKeys.length;
+    event.preventDefault();
 
-    const nextKey = selectableKeys[nextIndex];
+    // From the effective selection, not a stale selectedKey.
+    const next = getNextListIndex(
+      event.key,
+      selectableKeys.indexOf(chosenKey ?? ""),
+      selectableKeys.length,
+    );
+    const nextKey = next === null ? undefined : selectableKeys[next];
 
     if (nextKey) {
       setSelectedKey(nextKey);
-    }
-  };
-
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      onClose();
-      return;
-    }
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      moveSelection(1);
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      moveSelection(-1);
-      return;
-    }
-
-    if (event.key === "Enter" && chosen) {
-      event.preventDefault();
-      openPage(chosen.page.id);
+      scrollKeyIntoView(nextKey);
     }
   };
 
@@ -184,38 +245,8 @@ export function NewTabDialog({
   // Empty catalog
   // ---------------------------------------------------------------------------
 
-  if (listedAreas.length === 0) {
-    return (
-      <Box
-        className="fixed inset-0 z-[300] flex items-center justify-center px-4"
-        onKeyDown={(event: KeyboardEvent) => {
-          if (event.key === "Escape") {
-            onClose();
-          }
-        }}
-      >
-        <Box className={cn("absolute", uiScrimBackdrop)} aria-hidden onClick={onClose} />
-
-        <Box
-          ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={labels.dialogAriaLabel}
-          className={cn(
-            uiOverlayPanel,
-            "motion-switcher-pop relative flex w-full max-w-96 flex-col items-center gap-3 rounded-xl border p-6",
-          )}
-        >
-          <Typography size="sm" tone="muted" className="text-center">
-            {labels.noAreasMessage}
-          </Typography>
-
-          <Button variant="ghost" onClick={onClose}>
-            {labels.closeLabel}
-          </Button>
-        </Box>
-      </Box>
-    );
+  if (isEmpty) {
+    return <EmptyCatalogDialog labels={labels} onClose={onClose} />;
   }
 
   // ---------------------------------------------------------------------------
@@ -243,10 +274,12 @@ export function NewTabDialog({
   // Desktop layout
   // ---------------------------------------------------------------------------
 
+  const hasNoMatches = searching && pageResults.length === 0 && actionResults.length === 0;
+
   return (
     <Box
       className="fixed inset-0 z-[300] flex items-start justify-center px-4 pt-[8vh]"
-      onKeyDown={handleKeyDown}
+      onKeyDown={(event: KeyboardEvent) => handleEscape(event, onClose)}
     >
       <Box className={cn("absolute", uiScrimBackdrop)} aria-hidden onClick={onClose} />
 
@@ -255,9 +288,10 @@ export function NewTabDialog({
         role="dialog"
         aria-modal="true"
         aria-label={labels.dialogAriaLabel}
+        tabIndex={-1}
         className={cn(
           uiOverlayPanel,
-          "motion-switcher-pop relative flex h-[min(34rem,76vh)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border",
+          "motion-switcher-pop relative flex h-[min(34rem,76vh)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border focus:outline-none",
         )}
       >
         <PanelSearchField
@@ -267,8 +301,17 @@ export function NewTabDialog({
           shortcut={[labels.escapeHint]}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={handleSearchKeyDown}
           className="px-4 py-3"
         />
+
+        {/* What arrows select (or that nothing matches), for screen readers: focus stays
+            in the search field. */}
+        <Box role="status" className="sr-only">
+          {hasNoMatches
+            ? labels.noMatchesMessage(trimmedQuery)
+            : (chosenActionName ?? chosen?.page.label)}
+        </Box>
 
         <Box className="flex min-h-0 flex-1">
           <Box
@@ -284,7 +327,7 @@ export function NewTabDialog({
                 <Button
                   key={area.id}
                   variant="ghost"
-                  aria-current={selected ? "location" : undefined}
+                  aria-current={selected ? "true" : undefined}
                   title={area.description}
                   className={cn(
                     "h-8 justify-start gap-2 px-2 font-normal no-underline",
@@ -298,7 +341,7 @@ export function NewTabDialog({
                     setSelectedKey(firstPage ? pageKey(firstPage.id) : "");
                   }}
                 >
-                  <Icon size={15} strokeWidth={1.7} aria-hidden className="shrink-0" />
+                  <Icon size={AREA_ICON_SIZE} strokeWidth={1.7} aria-hidden className="shrink-0" />
 
                   <Typography as="span" size="sm" tone="inherit" truncate>
                     {area.label}

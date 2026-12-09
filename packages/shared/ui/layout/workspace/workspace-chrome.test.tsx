@@ -145,4 +145,17 @@ describe("WorkspaceChrome", () => {
     renderChrome();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
+
+  it("sign-out also removes the signed-in user's stored workspace", () => {
+    localStorage.setItem("archetype.workspace.v2:user-a", "{}");
+    localStorage.setItem("archetype.workspace.v2:user-b", "{}");
+    renderChrome({ onSignOut: vi.fn(), accountId: "user-a" });
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    });
+
+    expect(localStorage.getItem("archetype.workspace.v2:user-a")).toBeNull();
+    expect(localStorage.getItem("archetype.workspace.v2:user-b")).toBe("{}");
+  });
 });

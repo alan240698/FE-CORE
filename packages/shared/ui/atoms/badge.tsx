@@ -2,6 +2,7 @@ import type React from "react";
 import { cn } from "../utils/cn";
 import { forwardPolymorphicRef } from "../utils/polymorphic";
 import type { PolymorphicComponentPropWithRef, PolymorphicRef } from "../utils/polymorphic";
+import { uiTransitionColors } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
 // Constants & Types
@@ -52,28 +53,34 @@ export type BadgeProps<C extends React.ElementType = "span"> = PolymorphicCompon
 // Styles
 // -----------------------------------------------------------------------------
 
+const badgeVariantBase = {
+  solid: "font-medium text-on-accent",
+  outline: "border-2 bg-transparent",
+  soft: "",
+} satisfies Record<BadgeVariant, string>;
+
 const badgeVariants = {
   solid: {
-    default: "bg-neutral-900 text-white",
-    primary: "bg-primary text-white",
-    secondary: "bg-secondary text-white",
-    success: "bg-success text-white",
-    warning: "bg-warning text-white",
-    error: "bg-error text-white",
-    info: "bg-info text-white",
-    progress: "bg-progress text-white",
-    neutral: "bg-neutral-500 text-white",
+    default: "bg-neutral-900",
+    primary: "bg-primary",
+    secondary: "bg-secondary",
+    success: "bg-success",
+    warning: "bg-warning",
+    error: "bg-error",
+    info: "bg-info",
+    progress: "bg-progress",
+    neutral: "bg-neutral-500",
   },
   outline: {
-    default: "border-2 border-neutral-900 text-neutral-900 bg-transparent",
-    primary: "border-2 border-primary text-primary bg-transparent",
-    secondary: "border-2 border-secondary text-secondary bg-transparent",
-    success: "border-2 border-success text-success bg-transparent",
-    warning: "border-2 border-warning text-warning bg-transparent",
-    error: "border-2 border-error text-error bg-transparent",
-    info: "border-2 border-info text-info bg-transparent",
-    progress: "border-2 border-progress text-progress bg-transparent",
-    neutral: "border-2 border-neutral-500 text-neutral-600 bg-transparent",
+    default: "border-neutral-900 text-neutral-900",
+    primary: "border-primary text-primary",
+    secondary: "border-secondary text-secondary",
+    success: "border-success text-success",
+    warning: "border-warning text-warning",
+    error: "border-error text-error",
+    info: "border-info text-info",
+    progress: "border-progress text-progress",
+    neutral: "border-neutral-500 text-neutral-600",
   },
   soft: {
     default: "bg-neutral-100 text-neutral-900",
@@ -106,6 +113,12 @@ const dotSizes = {
   lg: "h-2.5 w-2.5",
 } satisfies Record<BadgeSize, string>;
 
+const dotColors = {
+  solid: "bg-on-accent",
+  outline: "bg-current",
+  soft: "bg-current",
+} satisfies Record<BadgeVariant, string>;
+
 // -----------------------------------------------------------------------------
 // Internal Components
 // -----------------------------------------------------------------------------
@@ -116,12 +129,6 @@ interface BadgeDotProps {
 }
 
 function BadgeDot({ size, variant }: BadgeDotProps) {
-  const dotColors = {
-    solid: "bg-white",
-    outline: "bg-current",
-    soft: "bg-current",
-  } satisfies Record<BadgeVariant, string>;
-
   return (
     <span
       aria-hidden="true"
@@ -156,9 +163,9 @@ export const Badge = forwardPolymorphicRef<"span", BadgeOwnProps>(
         ref={ref}
         className={cn(
           "inline-flex items-center gap-xs",
-          "transition-[color,background-color,border-color] duration-200",
+          uiTransitionColors,
+          badgeVariantBase[variant],
           badgeVariants[variant][tone],
-          variant === "solid" && "font-medium",
           badgeSizes[size],
           badgeShapes[shape],
           className,

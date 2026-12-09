@@ -5,7 +5,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,23 +14,12 @@ import { Box } from "../../atoms/box";
 import { cn } from "../../utils/cn";
 import { uiScrimBackdrop } from "../../utils/ui-surface";
 import { FOCUSABLE_SELECTOR, useFocusTrap } from "../../../hooks/useFocusTrap";
+import { DESKTOP_QUERY, useMediaQuery } from "../../../hooks/useMediaQuery";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01), replacing the
-// previous static AppShell (see packages/shared/index.ts's own comment on why). This
-// is the slot-based frame every real page is built on: sidebar | (header → subheader
-// → page → footer) | aside, with the sidebar becoming a drawer below the `md` width.
-//
-// Declarative-rendering pass (2026-12-02): the mobile drawer is a real `aria-modal`
-// dialog (accessible name, focus trap, initial focus with a container fallback, focus
-// restoration with a disconnected-node fallback, body scroll lock) - the same contract
-// every other overlay in this package already has. `isDesktop` is tracked explicitly
-// via `matchMedia` on Tailwind's `md` (packages/tailwind-config/theme.css has no
-// `--breakpoint-*` override, so this is still the framework default 768px) instead of
-// trusting `sidebarOpen` alone - without it, opening the drawer on a phone and then
-// resizing past `md` left the dialog role/aria-modal/focus-trap/scroll-lock stuck on
-// over what's now the static desktop sidebar, a real "accidental desktop modal state"
-// bug an audit caught. `DrawerBackdrop`/`MainColumn` are split out below only for
-// readability; neither is exported, so the rule-of-2 doesn't apply to them.
+// Slot-based page frame: sidebar | (header → subheader → page → footer) | aside.
+// Below `md` the sidebar is an `aria-modal` drawer (focus trap, focus restore, scroll
+// lock). `isDesktop` is tracked separately so resizing past `md` with the drawer open
+// never leaves modal behaviour stuck on the static desktop sidebar.
 
 export interface AppFrameProps {
   /** The left column, usually `AppSidebar`. Below the `md` width it becomes a drawer opened from the header. */
@@ -46,10 +34,8 @@ export interface AppFrameProps {
   footer?: ReactNode;
   /** Overlays that sit above everything (search, the new-tab dialog). */
   overlays?: ReactNode;
-  /** Accessible name for the sidebar drawer dialog on a phone (its `aria-label` - never
-   * shown as visible text, and unused at/above `md`, where the sidebar is a static
-   * landmark rather than a dialog). Reuse whatever string already names `sidebar`
-   * itself (e.g. `AppSidebar`'s own `ariaLabel`) - it's the same navigation either way. */
+  /** `aria-label` of the phone drawer dialog (unused at/above `md`). Reuse the sidebar's
+   * own label, e.g. `AppSidebar`'s `ariaLabel`. */
   sidebarDialogLabel: string;
   /** The page itself, usually wrapped in `PageBody`; it is drawn straight on the background, not in a card. */
   children: ReactNode;
@@ -69,24 +55,21 @@ export function useAppFrame(): AppFrameContextValue | null {
   return useContext(AppFrameContext);
 }
 
-/** A press that leads somewhere (a page in the navigation), as opposed to one that opens a group or a menu.
- * Only `nav button` - every real nav row in this package is an `onSelect` button, not
- * an `<a>` (see shell-sidebar.tsx's own doc comment on why `href`/`next/link` support
- * was dropped); re-add `nav a` here too if that ever comes back. The `aria-expanded`
- * exclusion is a real contract, not a guess: shell-sidebar.tsx's group-toggle button is
- * the only nav button that ever carries it - a real leaf `onSelect` button never does. */
+// A nav row or a menu entry (e.g. ProductSwitcher's, portalled but still a React child
+// of the drawer). Nav rows are buttons, not links (add `nav a` if links return).
+const NAVIGATION_SELECTOR = 'nav button, [role="menuitem"]';
+
+/** A press that navigates, as opposed to one that opens a group or menu (only those
+ * toggles carry `aria-expanded`). */
 function isNavigation(target: EventTarget): boolean {
   if (!(target instanceof Element)) return false;
-  const control = target.closest("nav button");
+  const control = target.closest(NAVIGATION_SELECTOR);
   return Boolean(control && !control.hasAttribute("aria-expanded"));
 }
 
-// Tailwind v4's default (packages/tailwind-config/theme.css has no `--breakpoint-*`
-// override) - keep this in sync with the `md:` classes below if that ever changes.
-const DESKTOP_QUERY = "(min-width: 768px)";
-
+// `md:` classes below must match DESKTOP_QUERY (Tailwind's `md`).
 const DRAWER_CLASS =
-  "fixed inset-y-0 left-0 z-50 flex p-2 transition-transform duration-200 md:static md:z-auto md:translate-x-0 md:p-0 md:transition-none";
+  "fixed inset-y-0 left-0 z-50 flex p-2 transition-transform duration-200 motion-reduce:transition-none md:static md:z-auto md:translate-x-0 md:p-0 md:transition-none";
 
 /** Sidebar | (header → subheader → page → footer) | aside. On a phone the sidebar slides in over the page. */
 export function AppFrame({
@@ -100,28 +83,14 @@ export function AppFrame({
   children,
 }: AppFrameProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
+  // `false` on the server and during hydration; the `md:` classes already draw the
+  // desktop sidebar before that.
+  const isDesktop = useMediaQuery(DESKTOP_QUERY, false);
 
-  // Runs before paint (same convention as shell-sidebar.tsx/menu.tsx/
-  // notifications-menu.tsx's own useLayoutEffect) so there's never a visible frame
-  // where the sidebar is wrongly treated as a closed mobile drawer on a desktop load.
-  // Also the single source of truth that resets `sidebarOpen` the moment the viewport
-  // crosses into desktop - without this, shrinking back below `md` later would make
-  // the drawer silently reappear open, from state nobody asked for anymore.
-  useLayoutEffect(() => {
-    const query = window.matchMedia(DESKTOP_QUERY);
-    const sync = () => {
-      setIsDesktop(query.matches);
-      if (query.matches) setSidebarOpen(false);
-    };
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
+  // Entering desktop closes the drawer, so shrinking back doesn't reopen it.
+  if (isDesktop && sidebarOpen) setSidebarOpen(false);
 
-  // Stable regardless of `sidebarOpen`/`isDesktop` (the setter React gives us never
-  // changes), so `context` below only ever produces a new object when `sidebarOpen`
-  // itself flips.
+  // Stable callbacks: `context` only changes when `sidebarOpen` flips.
   const openSidebar = useCallback(() => setSidebarOpen(true), []);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   const context = useMemo<AppFrameContextValue>(
@@ -129,15 +98,9 @@ export function AppFrame({
     [sidebarOpen, openSidebar, closeSidebar],
   );
 
-  // The one flag everything below actually cares about: "is the sidebar currently
-  // acting as an open modal drawer" - always false at/above `md` even if `sidebarOpen`
-  // is momentarily stale, so nothing downstream can ever show dialog/focus-trap/
-  // scroll-lock behavior over the static desktop sidebar.
+  // Always false at/above `md`, even if `sidebarOpen` is briefly stale.
   const isDrawerOpen = sidebarOpen && !isDesktop;
-  // Only true below `md` while closed - the real off-screen (`-translate-x-full`)
-  // state, where the drawer's content must drop out of the tab order so a keyboard
-  // user can never Tab into something invisible. Never true at/above `md`, where the
-  // same DOM is the real, visible, always-interactive static sidebar.
+  // Closed off-screen drawer: drop it from the tab order so Tab never lands on hidden content.
   const drawerInert = !isDesktop && !isDrawerOpen;
 
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -149,17 +112,12 @@ export function AppFrame({
     if (!isDrawerOpen) return;
     previouslyFocused.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    // Falls back to the dialog container itself (it has `tabIndex={-1}` below) when
-    // `sidebar` happens to render nothing focusable - otherwise focus would stay on
-    // whatever opened the drawer, behind the backdrop, and Tab would escape the trap
-    // entirely (the trap only intercepts keydowns bubbling through this container).
+    // Fall back to the container (`tabIndex={-1}`): focus left behind the backdrop
+    // would let Tab escape the trap.
     const target = drawerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
     (target ?? drawerRef.current)?.focus();
     return () => {
-      // No-ops (rather than silently focusing <body>) if whatever opened the drawer
-      // is no longer in the document by the time it closes - `.focus()` on a
-      // disconnected node already does nothing in every real browser, this just makes
-      // that fallback explicit instead of accidental.
+      // Skip if the opener was removed from the document meanwhile.
       const node = previouslyFocused.current;
       if (node?.isConnected) node.focus();
     };
@@ -167,9 +125,7 @@ export function AppFrame({
 
   useEffect(() => {
     if (!isDrawerOpen) return;
-    // Scrollbar-width compensation, same technique as command-palette.tsx - without
-    // it, a page with a visible vertical scrollbar shifts right by that width for as
-    // long as the drawer (and its backdrop) are covering it.
+    // Pad by the scrollbar width so the page doesn't shift when scrolling is locked.
     const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
     const previousOverflow = document.body.style.overflow;
     const previousPaddingRight = document.body.style.paddingRight;
@@ -185,17 +141,18 @@ export function AppFrame({
 
   useEffect(() => {
     if (!isDrawerOpen) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && closeSidebar();
+    // Window = last in the bubble path: an open menu/palette inside handles Escape first
+    // (and marks it handled), so one Escape closes only that.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) closeSidebar();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [isDrawerOpen, closeSidebar]);
 
-  const onDrawerClickCapture = useCallback(
-    (event: MouseEvent) => {
-      if (isNavigation(event.target)) closeSidebar();
-    },
-    [closeSidebar],
-  );
+  const onDrawerClickCapture = (event: MouseEvent) => {
+    if (isNavigation(event.target)) closeSidebar();
+  };
 
   return (
     <AppFrameContext.Provider value={context}>
@@ -213,10 +170,16 @@ export function AppFrame({
         >
           {sidebar}
         </Box>
-        <MainColumn header={header} subheader={subheader} footer={footer}>
+        {/* Behind the modal drawer: out of reach of Tab and screen readers. Overlays stay
+            reachable - one can be opened from inside the drawer. */}
+        <MainColumn header={header} subheader={subheader} footer={footer} inert={isDrawerOpen}>
           {children}
         </MainColumn>
-        {aside}
+        {aside ? (
+          <Box className="contents" inert={isDrawerOpen}>
+            {aside}
+          </Box>
+        ) : null}
         {overlays}
       </Box>
     </AppFrameContext.Provider>
@@ -227,8 +190,7 @@ interface DrawerBackdropProps {
   onClose: () => void;
 }
 
-/** The dimmed scrim behind the mobile drawer (`md:hidden` - the desktop column has
- * none); pressing it closes the drawer, same as Escape or picking a destination inside it. */
+/** Scrim behind the mobile drawer; pressing it closes the drawer. */
 function DrawerBackdrop({ onClose }: DrawerBackdropProps) {
   return (
     <Box aria-hidden className={cn("fixed z-40 md:hidden", uiScrimBackdrop)} onClick={onClose} />
@@ -239,16 +201,20 @@ interface MainColumnProps {
   header?: ReactNode;
   subheader?: ReactNode;
   footer?: ReactNode;
+  inert: boolean;
   children: ReactNode;
 }
 
-/** header → subheader → page → footer: the main column beside the sidebar. */
-function MainColumn({ header, subheader, footer, children }: MainColumnProps) {
+/** header → subheader → page → footer: the main column beside the sidebar. Only the page
+ * is `<main>`, so the header stays a banner landmark and the tabs aren't main content. */
+function MainColumn({ header, subheader, footer, inert, children }: MainColumnProps) {
   return (
-    <Box as="main" className="relative z-20 flex min-w-0 flex-1 flex-col gap-2">
+    <Box inert={inert} className="relative z-20 flex min-w-0 flex-1 flex-col gap-2">
       {header}
       {subheader}
-      {children}
+      <Box as="main" className="flex min-h-0 flex-1 flex-col gap-2">
+        {children}
+      </Box>
       {footer}
     </Box>
   );

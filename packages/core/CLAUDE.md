@@ -151,8 +151,11 @@ SameSite=Strict; Path=/`) — no JavaScript can read it, never in Redux or a JSO
   network - the backend has no `/me/menu` yet, IAM/002) = every page. Hiding a link is UX
   only; the backend authorizes every call, and a module shows its own "no access"
   message on a 403 (`getApiErrorKind()` -> `"forbidden"`).
-- **`CSP_IMG_SRC`** (runtime): extra https origins images may load from (e.g. the avatar
-  host). Without it, an avatar from another host is blocked by the CSP.
+- **`CSP_IMG_SRC` / `CSP_CONNECT_SRC` / `CSP_FRAME_SRC`** (runtime, space-separated
+  origins): the only way to widen the CSP per deployment - e.g. the avatar host (img,
+  https), a WebSocket endpoint (connect, https/wss), Cloudflare Turnstile (`frame`,
+  `https://challenges.cloudflare.com`, needed by `useCaptcha`). A path, wildcard, `http:`
+  or `;` fails every request loudly (`parseCspSources()`).
 - **`ZONE_URL_<MODULE>`** (shell, runtime): REQUIRED in production - a missing one makes
   the shell answer 503 for that module instead of routing to localhost.
 - **Backend outage = sign-in page**: a refresh that can't reach the backend leaves the

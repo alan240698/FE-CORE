@@ -34,19 +34,20 @@ export interface SidebarAccountProps {
 /** The signed-in person at the bottom of the sidebar. */
 export function SidebarAccount({ name, subtitle, avatarSrc, actions }: SidebarAccountProps) {
   const hasSubtitle = Boolean(subtitle);
-  const avatarFallback = name.charAt(0);
+  // First character, not UTF-16 unit: an emoji or astral letter stays whole.
+  const avatarFallback = Array.from(name.trim())[0] ?? "";
 
   return (
     <Box className={ACCOUNT_STYLES.container}>
       <Avatar src={avatarSrc} fallback={avatarFallback} size={ACCOUNT_AVATAR_SIZE} />
 
       <Box as="span" className={ACCOUNT_STYLES.information}>
-        <Typography as="span" size="sm" weight="medium" truncate>
+        <Typography as="span" size="sm" weight="medium" truncate title={name}>
           {name}
         </Typography>
 
         {hasSubtitle && (
-          <Typography as="span" size="xs" tone="muted" truncate>
+          <Typography as="span" size="xs" tone="muted" truncate title={subtitle}>
             {subtitle}
           </Typography>
         )}

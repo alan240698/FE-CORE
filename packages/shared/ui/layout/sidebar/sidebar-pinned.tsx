@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
 import { Typography } from "../../atoms/typography";
@@ -30,6 +30,15 @@ const EDIT_ICON_STROKE_WIDTH = 1.75;
 
 const MOVE_UP = -1 as const;
 const MOVE_DOWN = 1 as const;
+
+type PinAction = "up" | "down" | "unpin";
+
+/** After a move the pressed button may be disabled (top/bottom row); focus goes to the other one. */
+const FOCUS_FALLBACK: Record<PinAction, PinAction> = {
+  up: "down",
+  down: "up",
+  unpin: "unpin",
+};
 
 const EDIT_ACTIONS = {
   edit: { icon: Pencil },
@@ -77,9 +86,26 @@ export interface SidebarPinnedProps {
   labels: SidebarPinnedLabels;
 }
 
+interface PendingFocus {
+  id: string;
+  action: PinAction;
+}
+
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
+
+function findActionButton(
+  list: HTMLElement | null,
+  id: string,
+  action: PinAction,
+): HTMLButtonElement | undefined {
+  const row = Array.from(list?.children ?? []).find(
+    (element) => element instanceof HTMLElement && element.dataset.pinId === id,
+  );
+  const button = row?.querySelector<HTMLButtonElement>(`[data-pin-action="${action}"]`);
+  return button && !button.disabled ? button : undefined;
+}
 
 function renderEditRowIcon(Icon: LucideIcon | undefined) {
   if (!Icon) return null;
@@ -139,14 +165,33 @@ function toSidebarItems(items: SidebarPinnedItem[]): ShellSidebarItem[] {
 // Component
 // -----------------------------------------------------------------------------
 
-/** The pinned pages with their own heading; the Edit button lets a pin be moved or removed. */
+/** The pinned pages with their own heading; the Edit button lets a pin be moved or removed.
+ * The Edit/Done button changes its name instead of using `aria-pressed` (APG: never both). */
 export function SidebarPinned({ items, onMove, onUnpin, labels }: SidebarPinnedProps) {
   const [editing, setEditing] = useState(false);
+  const editListRef = useRef<HTMLUListElement>(null);
+  // Where focus goes once the list re-renders: the pressed button moved or disappeared.
+  const pendingFocus = useRef<PendingFocus | null>(null);
 
   // State
   const hasItems = items.length > 0;
   const editable = hasItems && Boolean(onMove ?? onUnpin);
+  // Leave edit mode once nothing is editable (last pin removed), so a new pin doesn't
+  // reopen it.
+  if (editing && !editable) setEditing(false);
   const inEditMode = editing && editable;
+
+  useEffect(() => {
+    const pending = pendingFocus.current;
+    if (!pending) return;
+    pendingFocus.current = null;
+
+    const list = editListRef.current;
+    const target =
+      findActionButton(list, pending.id, pending.action) ??
+      findActionButton(list, pending.id, FOCUS_FALLBACK[pending.action]);
+    target?.focus();
+  }, [items]);
 
   // Derived data
   const editAction = inEditMode ? EDIT_ACTIONS.done : EDIT_ACTIONS.edit;
@@ -157,9 +202,20 @@ export function SidebarPinned({ items, onMove, onUnpin, labels }: SidebarPinnedP
 
   const toggleEditing = () => setEditing((current) => !current);
 
-  const handleMoveUp = (id: string) => onMove?.(id, MOVE_UP);
-  const handleMoveDown = (id: string) => onMove?.(id, MOVE_DOWN);
-  const handleUnpin = (id: string) => onUnpin?.(id);
+  const handleMoveUp = (id: string) => {
+    pendingFocus.current = { id, action: "up" };
+    onMove?.(id, MOVE_UP);
+  };
+  const handleMoveDown = (id: string) => {
+    pendingFocus.current = { id, action: "down" };
+    onMove?.(id, MOVE_DOWN);
+  };
+  const handleUnpin = (id: string, index: number) => {
+    // The row disappears: continue on the next row (or the previous one at the end).
+    const neighbour = items[index + 1] ?? items[index - 1];
+    pendingFocus.current = neighbour ? { id: neighbour.id, action: "unpin" } : null;
+    onUnpin?.(id);
+  };
 
   return (
     <Box as="section" aria-label={labels.sectionAriaLabel}>
@@ -175,7 +231,6 @@ export function SidebarPinned({ items, onMove, onUnpin, labels }: SidebarPinnedP
             icon={<EditIcon />}
             aria-label={inEditMode ? labels.doneEditingLabel : labels.editLabel}
             title={inEditMode ? labels.doneEditingLabel : labels.editLabel}
-            aria-pressed={inEditMode}
             className={PINNED_STYLES.editButton}
             onClick={toggleEditing}
           />
@@ -189,23 +244,23 @@ export function SidebarPinned({ items, onMove, onUnpin, labels }: SidebarPinnedP
       )}
 
       {hasItems && inEditMode && (
-        <Box as="ul" className={PINNED_STYLES.editList}>
+        <Box as="ul" ref={editListRef} className={PINNED_STYLES.editList}>
           {items.map((item, index) => {
             const isFirst = index === 0;
             const isLast = index === items.length - 1;
             const caption = item.caption ?? item.group?.label;
 
             return (
-              <Box as="li" key={item.id} className={PINNED_STYLES.editRow}>
+              <Box as="li" key={item.id} data-pin-id={item.id} className={PINNED_STYLES.editRow}>
                 {renderEditRowIcon(item.icon)}
 
                 <Box as="span" className={PINNED_STYLES.editRowContent}>
-                  <Typography as="span" size="sm" truncate>
+                  <Typography as="span" size="sm" truncate title={item.label}>
                     {item.label}
                   </Typography>
 
-                  {caption && (
-                    <Typography as="span" size="xs" tone="muted" truncate>
+                  {Boolean(caption) && (
+                    <Typography as="span" size="xs" tone="muted" truncate title={caption}>
                       {caption}
                     </Typography>
                   )}
@@ -218,6 +273,7 @@ export function SidebarPinned({ items, onMove, onUnpin, labels }: SidebarPinnedP
                       iconOnly
                       icon={<ChevronUp />}
                       aria-label={labels.moveUpLabel(item.label)}
+                      data-pin-action="up"
                       disabled={isFirst}
                       className={PINNED_STYLES.actionButton}
                       onClick={() => handleMoveUp(item.id)}
@@ -228,6 +284,7 @@ export function SidebarPinned({ items, onMove, onUnpin, labels }: SidebarPinnedP
                       iconOnly
                       icon={<ChevronDown />}
                       aria-label={labels.moveDownLabel(item.label)}
+                      data-pin-action="down"
                       disabled={isLast}
                       className={PINNED_STYLES.actionButton}
                       onClick={() => handleMoveDown(item.id)}
@@ -241,8 +298,9 @@ export function SidebarPinned({ items, onMove, onUnpin, labels }: SidebarPinnedP
                     iconOnly
                     icon={<X />}
                     aria-label={labels.unpinLabel(item.label)}
+                    data-pin-action="unpin"
                     className={PINNED_STYLES.actionButton}
-                    onClick={() => handleUnpin(item.id)}
+                    onClick={() => handleUnpin(item.id, index)}
                   />
                 )}
               </Box>

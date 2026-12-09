@@ -69,6 +69,10 @@ const ServerEnvironmentSchema = z.object({
   // Extra image origins allowed by the CSP img-src (each app's proxy), space-separated
   // https origins - e.g. the host serving user avatars. Empty = this origin + data: only.
   CSP_IMG_SRC: z.string(),
+  // Same, for connect-src (https/wss - e.g. a WebSocket endpoint) and frame-src (https -
+  // e.g. https://challenges.cloudflare.com for the Turnstile captcha).
+  CSP_CONNECT_SRC: z.string(),
+  CSP_FRAME_SRC: z.string(),
 });
 
 /**
@@ -91,4 +95,6 @@ export const serverEnvironment: ServerEnvironment = ServerEnvironmentSchema.pars
   AUTH_REFRESH_TOKEN_TTL_SECONDS: 7200,
   AUTH_TRUSTED_PROXY_HOPS: 1,
   CSP_IMG_SRC: "",
+  CSP_CONNECT_SRC: "",
+  CSP_FRAME_SRC: "",
 });

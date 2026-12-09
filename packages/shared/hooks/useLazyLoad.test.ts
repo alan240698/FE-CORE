@@ -3,10 +3,8 @@ import { renderHook, act } from "@testing-library/react";
 import { useLazyLoad } from "./useLazyLoad";
 
 /**
- * jsdom does not implement IntersectionObserver at all - this is a real, minimal,
- * controllable fake (not a loose stub): it records every observed element and lets a
- * test fire an intersection change on demand, the same "exercise the real wiring, not
- * just the initial read" approach as useBreakpoint.test.ts's own matchMedia mock.
+ * jsdom lacks IntersectionObserver: a controllable fake that records observed elements
+ * and fires intersection changes on demand.
  */
 class FakeIntersectionObserver {
   static instances: FakeIntersectionObserver[] = [];
@@ -117,5 +115,28 @@ describe("useLazyLoad", () => {
     unmount();
 
     expect(observer?.disconnected).toBe(true);
+  });
+
+  it("keeps one observer when an inline threshold array is passed each render", () => {
+    const { result, rerender } = renderHook(() => useLazyLoad({ threshold: [0, 0.5] }));
+    act(() => result.current.ref(document.createElement("div")));
+
+    rerender();
+    rerender();
+
+    expect(FakeIntersectionObserver.instances).toHaveLength(1);
+  });
+
+  it("does not observe again after becoming visible with once: true", () => {
+    const { result, rerender } = renderHook(({ rootMargin }) => useLazyLoad({ rootMargin }), {
+      initialProps: { rootMargin: "0px" },
+    });
+    act(() => result.current.ref(document.createElement("div")));
+    act(() => FakeIntersectionObserver.instances[0]?.fire(true));
+
+    rerender({ rootMargin: "100px" });
+
+    expect(FakeIntersectionObserver.instances).toHaveLength(1);
+    expect(result.current.isVisible).toBe(true);
   });
 });

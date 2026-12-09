@@ -28,14 +28,15 @@ export interface AvatarOwnProps {
   size?: AvatarSize;
   shape?: AvatarShape;
   src?: string;
+  /**
+   * Accessible name (the person's name), for the image and the initials alike. Omit it
+   * when the name is already shown next to the avatar: it is then decorative.
+   */
   alt?: string;
   /** Initials shown when there is no `src` or the image fails to load. */
   fallback?: string;
   status?: AvatarStatus;
-  /**
-   * Accessible label for the status indicator.
-   * No label is rendered when this callback is omitted.
-   */
+  /** Accessible label for the status indicator; omit to render none. */
   statusLabel?: (status: AvatarStatus) => string;
 }
 
@@ -82,23 +83,6 @@ const statusSizes = {
 // Internal Components
 // -----------------------------------------------------------------------------
 
-interface AvatarImageProps {
-  src: string;
-  alt?: string;
-  onError: (src: string) => void;
-}
-
-function AvatarImage({ src, alt, onError }: AvatarImageProps) {
-  return (
-    <img
-      src={src}
-      alt={alt ?? ""}
-      className="h-full w-full object-cover"
-      onError={() => onError(src)}
-    />
-  );
-}
-
 interface AvatarFallbackProps {
   fallback?: string;
   alt?: string;
@@ -106,10 +90,12 @@ interface AvatarFallbackProps {
 
 function AvatarFallback({ fallback, alt }: AvatarFallbackProps) {
   if (fallback) {
-    return (
-      <span role="img" aria-label={alt === undefined ? fallback : alt || undefined}>
+    return alt ? (
+      <span role="img" aria-label={alt}>
         {fallback}
       </span>
+    ) : (
+      <span aria-hidden="true">{fallback}</span>
     );
   }
 
@@ -118,7 +104,7 @@ function AvatarFallback({ fallback, alt }: AvatarFallbackProps) {
       className="h-full w-full text-neutral-400"
       fill="currentColor"
       viewBox="0 0 24 24"
-      aria-hidden="true"
+      {...(alt ? { role: "img" as const, "aria-label": alt } : { "aria-hidden": true as const })}
     >
       <path d="M24 20.993V24H0v-2.996A14.977 14.977 0 0112.004 15c4.904 0 9.26 2.354 11.996 5.993zM16.002 8.999a4 4 0 11-8 0 4 4 0 018 0z" />
     </svg>
@@ -142,36 +128,13 @@ function AvatarStatusIndicator({ status, size, statusLabel }: AvatarStatusIndica
         ? { role: "img" as const, "aria-label": label }
         : { "aria-hidden": true as const })}
       className={cn(
-        "absolute bottom-0 right-0 rounded-full border-2 border-white",
+        "absolute bottom-0 right-0 rounded-full border-2 border-surface-card",
         statusColors[status],
         statusSizes[size],
       )}
     />
   );
 }
-
-// -----------------------------------------------------------------------------
-// Avatar Content Mapping
-// -----------------------------------------------------------------------------
-
-interface AvatarContentProps {
-  imageSrc?: string;
-  alt?: string;
-  fallback?: string;
-  onImageError: (src: string) => void;
-}
-
-type AvatarContentType = "image" | "fallback";
-
-const avatarContent = {
-  image: ({ imageSrc, alt, onImageError }: AvatarContentProps) => (
-    <AvatarImage src={imageSrc!} alt={alt} onError={onImageError} />
-  ),
-
-  fallback: ({ fallback, alt }: AvatarContentProps) => (
-    <AvatarFallback fallback={fallback} alt={alt} />
-  ),
-} satisfies Record<AvatarContentType, (props: AvatarContentProps) => React.ReactNode>;
 
 // -----------------------------------------------------------------------------
 // Component
@@ -200,10 +163,6 @@ export const Avatar = forwardPolymorphicRef<"div", AvatarOwnProps>(
     // Remember the failed URL so a different src can still load.
     const imageSrc = src && failedSrc !== src ? src : undefined;
 
-    const contentType: AvatarContentType = imageSrc ? "image" : "fallback";
-
-    const Content = avatarContent[contentType];
-
     return (
       <Component ref={ref} className={cn("relative inline-flex", className)} {...props}>
         <div
@@ -213,7 +172,16 @@ export const Avatar = forwardPolymorphicRef<"div", AvatarOwnProps>(
             avatarShapes[shape],
           )}
         >
-          <Content imageSrc={imageSrc} alt={alt} fallback={fallback} onImageError={setFailedSrc} />
+          {imageSrc ? (
+            <img
+              src={imageSrc}
+              alt={alt ?? ""}
+              className="h-full w-full object-cover"
+              onError={() => setFailedSrc(imageSrc)}
+            />
+          ) : (
+            <AvatarFallback fallback={fallback} alt={alt} />
+          )}
         </div>
 
         <AvatarStatusIndicator status={status} size={size} statusLabel={statusLabel} />

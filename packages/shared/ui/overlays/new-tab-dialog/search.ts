@@ -1,3 +1,4 @@
+import { foldSearchText, includesEveryWord, toSearchWords } from "../search-text";
 import type { ActionResult, NewTabArea, NewTabPage, PageResult, Section } from "./types";
 
 // -----------------------------------------------------------------------------
@@ -6,60 +7,81 @@ import type { ActionResult, NewTabArea, NewTabPage, PageResult, Section } from "
 
 const ACTIONS_SHOWN = 12;
 
+const PAGE_PREFIX = "page:";
+const ACTION_PREFIX = "action:";
+
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
 
 export const isAvailable = (page: NewTabPage) => page.available !== false;
 
-export const pageKey = (pageId: string) => `page:${pageId}`;
+// Ids are encoded so one holding ":" can't be confused with the separator.
+export const pageKey = (pageId: string) => `${PAGE_PREFIX}${encodeURIComponent(pageId)}`;
 
-export const actionKey = (pageId: string, actionName: string) => `action:${pageId}:${actionName}`;
+export const actionKey = (pageId: string, actionName: string) =>
+  `${ACTION_PREFIX}${encodeURIComponent(pageId)}:${actionName}`;
 
 export const pageIdOfKey = (key: string) => {
-  if (key.startsWith("page:")) {
-    return key.slice("page:".length);
+  if (key.startsWith(PAGE_PREFIX)) {
+    return decodeURIComponent(key.slice(PAGE_PREFIX.length));
   }
 
-  if (key.startsWith("action:")) {
-    const actionSeparator = key.indexOf(":", "action:".length);
+  if (key.startsWith(ACTION_PREFIX)) {
+    const rest = key.slice(ACTION_PREFIX.length);
+    const separator = rest.indexOf(":");
 
-    return actionSeparator === -1
-      ? key.slice("action:".length)
-      : key.slice("action:".length, actionSeparator);
+    return decodeURIComponent(separator === -1 ? rest : rest.slice(0, separator));
   }
 
   return "";
 };
 
+interface FoldedPage {
+  title: string;
+  keywords: string;
+  searchable: string;
+  actions: Map<string, string>;
+}
+
+// Folded once per page object, not on every keystroke.
+const foldedByPage = new WeakMap<NewTabPage, FoldedPage>();
+
+function getFoldedPage(page: NewTabPage): FoldedPage {
+  let folded = foldedByPage.get(page);
+
+  if (!folded) {
+    const title = foldSearchText(page.label);
+    const keywords = foldSearchText((page.keywords ?? []).join(" "));
+
+    folded = {
+      title,
+      keywords,
+      searchable: `${title} ${keywords} ${foldSearchText(page.description)}`,
+      actions: new Map((page.actions ?? []).map((name) => [name, foldSearchText(name)])),
+    };
+    foldedByPage.set(page, folded);
+  }
+
+  return folded;
+}
+
 /** Ranks a page by title, keywords and description. */
-function rankPage(page: NewTabPage, query: string, words: string[]): PageResult["tier"] | null {
-  const title = page.label.toLowerCase();
-  const keywordText = (page.keywords ?? []).join(" ").toLowerCase();
-  const descText = page.description.toLowerCase();
-
-  const searchableText = `${title} ${keywordText} ${descText}`;
-
-  if (!words.every((word) => searchableText.includes(word))) {
+function rankPage(folded: FoldedPage, query: string, words: string[]): PageResult["tier"] | null {
+  if (!includesEveryWord(folded.searchable, words)) {
     return null;
   }
 
-  if (title === query) return 0;
-  if (title.includes(query)) return 1;
-  if (words.every((word) => keywordText.includes(word))) return 2;
+  if (folded.title === query) return 0;
+  if (folded.title.includes(query)) return 1;
+  if (includesEveryWord(folded.keywords, words)) return 2;
 
   return 3;
 }
 
 /** Ranks an action independently from its owning page. */
-function rankAction(
-  actionName: string,
-  query: string,
-  words: string[],
-): ActionResult["tier"] | null {
-  const text = actionName.toLowerCase();
-
-  if (!words.every((word) => text.includes(word))) {
+function rankAction(text: string, query: string, words: string[]): ActionResult["tier"] | null {
+  if (!includesEveryWord(text, words)) {
     return null;
   }
 
@@ -75,8 +97,9 @@ export function searchPages(
   query: string,
   isListed: (page: NewTabPage) => boolean,
 ) {
-  const normalized = query.trim().toLowerCase();
-  const words = normalized.split(/\s+/).filter(Boolean);
+  const words = toSearchWords(query);
+  // Whole-phrase form for the exact/contains tiers.
+  const normalized = words.join(" ");
 
   if (words.length === 0) {
     return {
@@ -92,7 +115,8 @@ export function searchPages(
     for (const page of area.pages) {
       if (!isListed(page)) continue;
 
-      const pageTier = rankPage(page, normalized, words);
+      const folded = getFoldedPage(page);
+      const pageTier = rankPage(folded, normalized, words);
 
       if (pageTier !== null) {
         pages.push({
@@ -103,7 +127,11 @@ export function searchPages(
       }
 
       for (const actionName of page.actions ?? []) {
-        const actionTier = rankAction(actionName, normalized, words);
+        const actionTier = rankAction(
+          folded.actions.get(actionName) ?? foldSearchText(actionName),
+          normalized,
+          words,
+        );
 
         if (actionTier !== null) {
           actions.push({

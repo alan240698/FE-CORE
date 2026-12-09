@@ -1,17 +1,24 @@
 import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { Box } from "../../atoms/box";
 import { Button } from "../../atoms/button";
 import { Typography } from "../../atoms/typography";
 import { cn } from "../../utils/cn";
 import { uiOverlayPanel, uiSubtleIcon } from "../../utils/ui-surface";
 import { PanelSearchField } from "../panel-search-field";
+import { useModalDialog } from "../use-modal-dialog";
 import { actionKey, groupPages, isAvailable } from "./search";
 import { Crumbs, Highlighted, PageDetails, PageTitle, PlannedBadge, SheetHeading } from "./shared";
 import type { ActionResult, NewTabArea, NewTabDialogLabels, NewTabPage, PageResult } from "./types";
+
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const ROW_ICON_SIZE = 18;
+const ROW_CHEVRON_SIZE = 16;
 
 // -----------------------------------------------------------------------------
 // Internal types
@@ -65,7 +72,7 @@ export function SheetRow({
         aria-hidden
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100"
       >
-        <Icon size={18} strokeWidth={1.75} className="text-neutral-500" />
+        <Icon size={ROW_ICON_SIZE} strokeWidth={1.75} className="text-neutral-500" />
       </Box>
 
       <Box as="span" className="flex min-w-0 flex-1 flex-col">
@@ -80,7 +87,7 @@ export function SheetRow({
 
       {planned ? <PlannedBadge label={plannedLabel} /> : null}
 
-      <ChevronRight size={16} aria-hidden className={uiSubtleIcon} />
+      <ChevronRight size={ROW_CHEVRON_SIZE} aria-hidden className={uiSubtleIcon} />
     </Button>
   );
 }
@@ -211,7 +218,14 @@ export function NewTabSheet({
 
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useFocusTrap(dialogRef, true);
+  // Focus goes to the sheet, not the search field: no on-screen keyboard popping up.
+  useModalDialog(dialogRef);
+
+  // A layer change unmounts the pressed row: bring focus back into the sheet.
+  const depth = stack.length;
+  useEffect(() => {
+    dialogRef.current?.focus({ preventScroll: true });
+  }, [depth]);
 
   const area = layer.kind === "pages" ? areas.find((item) => item.id === layer.areaId) : undefined;
 
@@ -223,11 +237,13 @@ export function NewTabSheet({
     page: entry?.page.label ?? "",
   };
 
-  const title = titleByLayer[layer.kind];
+  const title = titleByLayer[layer.kind] || labels.dialogAriaLabel;
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
 
+    // Marked handled: an enclosing drawer must not close on the same press.
+    event.preventDefault();
     event.stopPropagation();
 
     if (stack.length > 1) {
@@ -250,9 +266,10 @@ export function NewTabSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
         className={cn(
           uiOverlayPanel,
-          "motion-sheet-up relative flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)]",
+          "motion-sheet-up relative flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)] focus:outline-none",
         )}
       >
         <Box aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-neutral-300" />

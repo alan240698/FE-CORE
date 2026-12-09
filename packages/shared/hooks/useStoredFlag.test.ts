@@ -1,8 +1,9 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useStoredFlag } from "./useStoredFlag";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -49,5 +50,52 @@ describe("useStoredFlag", () => {
 
     expect(a.result.current[0]).toBe(true);
     expect(b.result.current[0]).toBe(false);
+  });
+
+  it("reads any stored value other than the marker as false", () => {
+    localStorage.setItem("test.garbage", "true");
+    const { result } = renderHook(() => useStoredFlag("test.garbage"));
+
+    expect(result.current[0]).toBe(false);
+  });
+
+  it("still toggles in memory when storage refuses the write", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const { result } = renderHook(() => useStoredFlag("test.blocked"));
+
+    act(() => result.current[1](true));
+
+    expect(result.current[0]).toBe(true);
+  });
+
+  it("picks up a change made in another tab", () => {
+    const { result } = renderHook(() => useStoredFlag("test.cross-tab"));
+    expect(result.current[0]).toBe(false);
+
+    act(() => {
+      localStorage.setItem("test.cross-tab", "1");
+      window.dispatchEvent(new StorageEvent("storage", { key: "test.cross-tab" }));
+    });
+
+    expect(result.current[0]).toBe(true);
+  });
+
+  it("shares one storage listener across every instance", () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+
+    const a = renderHook(() => useStoredFlag("test.one"));
+    const b = renderHook(() => useStoredFlag("test.two"));
+
+    const storageAdds = () => add.mock.calls.filter(([type]) => type === "storage").length;
+    const storageRemoves = () => remove.mock.calls.filter(([type]) => type === "storage").length;
+    expect(storageAdds()).toBe(1);
+
+    a.unmount();
+    expect(storageRemoves()).toBe(0);
+    b.unmount();
+    expect(storageRemoves()).toBe(1);
   });
 });

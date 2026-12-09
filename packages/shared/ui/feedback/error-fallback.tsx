@@ -7,9 +7,8 @@ import { Button } from "../atoms/button";
 // -----------------------------------------------------------------------------
 
 /**
- * A message, plus a retry button when there is something to retry. Both texts come from
- * the caller's message catalog - a retry button without its label is a type error, so no
- * hardcoded fallback text can slip in.
+ * A message, plus an optional retry button. Texts come from the caller's catalog; a
+ * retry without a label is a type error, so no hardcoded fallback can slip in.
  */
 export type ErrorFallbackProps =
   | {
@@ -33,7 +32,7 @@ export type ErrorFallbackProps =
 
 export function ErrorFallback({ reset, title, retryLabel }: ErrorFallbackProps) {
   return (
-    <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-4 p-16">
+    <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-md p-16">
       <p className="text-neutral-900">{title}</p>
 
       {reset ? <Button onClick={reset}>{retryLabel}</Button> : null}

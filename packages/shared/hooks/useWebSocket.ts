@@ -5,28 +5,28 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type WebSocketReadyState = "connecting" | "open" | "closing" | "closed";
 
 export interface UseWebSocketOptions {
-  /** `null` - don't connect yet (e.g. waiting for an auth token to be ready). */
+  /** `null` - don't connect yet (e.g. waiting for an auth token). Must be `wss:` when the
+   * page is HTTPS (`ws:` only for local development). Never put a long-lived token in it:
+   * URLs end up in server logs - use a short-lived, single-use ticket. */
   url: string | null;
   onMessage?: (event: MessageEvent) => void;
   onOpen?: () => void;
   onClose?: (event: CloseEvent) => void;
   onError?: (event: Event) => void;
-  /** Auto-reconnect on an unclean close (server restart, network drop) - never on a
-   * clean one (`close(1000)`, this hook's own `close()` or the server's own normal
-   * shutdown). Default `true`. */
+  /** Reconnect after an unclean close (server restart, network drop), never after a clean
+   * one. Default `true`. */
   shouldReconnect?: boolean;
-  /** Base delay for exponential backoff - doubles every attempt, capped at
+  /** Base backoff delay; doubles per attempt (with jitter), capped at
    * `maxReconnectDelayMs`. Default `1000`. */
   reconnectDelayMs?: number;
   maxReconnectDelayMs?: number;
-  /** Stop retrying after this many consecutive failed attempts. Default `10`. */
+  /** Stop after this many consecutive failed attempts. Default `10`. */
   maxReconnectAttempts?: number;
 }
 
 export interface UseWebSocketResult {
   readyState: WebSocketReadyState;
-  /** No-ops (silently) while not `open` - the same safety a real socket's own
-   * `bufferedAmount`/`readyState` check would require the caller to do manually. */
+  /** Silently ignored while not `open`. */
   send: (data: Parameters<WebSocket["send"]>[0]) => void;
   /** A clean, caller-initiated close - never triggers a reconnect. */
   close: () => void;
@@ -35,27 +35,40 @@ export interface UseWebSocketResult {
 const DEFAULT_RECONNECT_DELAY_MS = 1000;
 const DEFAULT_MAX_RECONNECT_DELAY_MS = 30_000;
 const DEFAULT_MAX_RECONNECT_ATTEMPTS = 10;
+/** Normal closure (RFC 6455). */
+const NORMAL_CLOSURE = 1000;
 
 /**
- * A raw `WebSocket` connection with exponential-backoff auto-reconnect - the generic,
- * protocol-agnostic half of "real-time" (a plain WS endpoint: a status stream, a
- * simple broadcast). Deliberately does NOT implement Laravel Echo/Pusher's
- * private-channel subscription handshake (a signed `POST /broadcasting/auth` request,
- * its own message framing) - the real backend's actual real-time setup (Laravel
- * Reverb, 2 private per-user channels, `routes/channels.php`, verified by reading that
- * repo directly) needs that specific protocol, which means `laravel-echo` + `pusher-js`
- * (or Reverb's own client), not a hand-rolled reimplementation of a security-relevant
- * auth handshake (`.claude/rules/general.md` #11). Adding those is a deliberate
- * follow-up decision for whoever wires up the first real private-channel consumer.
+ * Whether `url` may be opened from this page: `wss:`, or `ws:` only when the page itself
+ * isn't HTTPS (local development). Anything else would send data unencrypted or be
+ * blocked as mixed content.
+ */
+export function isAllowedWebSocketUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol === "wss:") return true;
+  return parsed.protocol === "ws:" && window.location.protocol !== "https:";
+}
+
+/** Backoff with "equal jitter": between half and all of the exponential delay, so
+ * clients dropped together by a server restart don't all reconnect at the same moment. */
+function reconnectDelay(attempt: number, baseMs: number, maxMs: number): number {
+  const exponential = Math.min(baseMs * 2 ** attempt, maxMs);
+  return exponential / 2 + Math.random() * (exponential / 2);
+}
+
+/**
+ * A plain `WebSocket` with backoff auto-reconnect, for a simple real-time stream. Not a
+ * Laravel Echo/Reverb client: private channels need that library's signed auth handshake,
+ * not a hand-rolled one. The connection must also be allowed by the CSP `connect-src`
+ * (`createAppProxy()` in @archetype/core/proxy).
  *
- * Caller-supplied callbacks (`onMessage`/`onOpen`/`onClose`/`onError`) are read through
- * a ref, not the connect effect's own dependency array - a fresh inline callback on
- * every render (the common case) never tears down and reopens the socket.
- *
- * STATUS (2026-12-07): 0 real consumer in apps/ yet - only this file's own test. See
- * usePagination.ts's own doc comment for the full rationale behind this round of
- * common hooks. TRIGGER to wire up a real consumer: a page needs a plain public
- * real-time stream, or the private-Reverb-channel follow-up above lands.
+ * Callbacks are read through a ref, so a new inline callback each render never reopens
+ * the socket.
  */
 export function useWebSocket({
   url,
@@ -81,7 +94,7 @@ export function useWebSocket({
   const close = useCallback(() => {
     closedByCallerRef.current = true;
     clearTimeout(reconnectTimerRef.current);
-    socketRef.current?.close(1000);
+    socketRef.current?.close(NORMAL_CLOSURE);
   }, []);
 
   const send = useCallback((data: Parameters<WebSocket["send"]>[0]) => {
@@ -95,11 +108,18 @@ export function useWebSocket({
       setReadyState("closed");
       return;
     }
+    if (!isAllowedWebSocketUrl(url)) {
+      console.error("useWebSocket: refusing a non-wss URL on an HTTPS page (or an invalid URL).");
+      setReadyState("closed");
+      return;
+    }
 
     closedByCallerRef.current = false;
+    attemptRef.current = 0;
+    const target = url;
 
     function connect() {
-      const socket = new WebSocket(url as string);
+      const socket = new WebSocket(target);
       socketRef.current = socket;
       setReadyState("connecting");
 
@@ -122,10 +142,9 @@ export function useWebSocket({
           !closedByCallerRef.current &&
           !event.wasClean &&
           attemptRef.current < maxReconnectAttempts;
-
         if (!shouldRetry) return;
 
-        const delay = Math.min(reconnectDelayMs * 2 ** attemptRef.current, maxReconnectDelayMs);
+        const delay = reconnectDelay(attemptRef.current, reconnectDelayMs, maxReconnectDelayMs);
         attemptRef.current += 1;
         reconnectTimerRef.current = setTimeout(connect, delay);
       };
@@ -136,7 +155,7 @@ export function useWebSocket({
     return () => {
       closedByCallerRef.current = true;
       clearTimeout(reconnectTimerRef.current);
-      socketRef.current?.close(1000);
+      socketRef.current?.close(NORMAL_CLOSURE);
     };
   }, [url, shouldReconnect, reconnectDelayMs, maxReconnectDelayMs, maxReconnectAttempts]);
 

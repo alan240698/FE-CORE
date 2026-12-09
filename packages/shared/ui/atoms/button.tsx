@@ -30,19 +30,26 @@ export type ButtonTone = (typeof BUTTON_TONES)[number];
 // Props
 // -----------------------------------------------------------------------------
 
-export interface ButtonOwnProps {
+interface ButtonBaseProps {
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** A semantic override on top of `variant`, e.g. a destructive ghost button. */
   tone?: ButtonTone;
   disabled?: boolean;
+  /** Shows a spinner, disables the button and marks it `aria-busy`. */
   loading?: boolean;
   fullWidth?: boolean;
   icon?: React.ReactNode;
   iconRight?: React.ReactNode;
-  /** No text, just `icon` - sized square, needs its own `aria-label`. */
-  iconOnly?: boolean;
 }
+
+/** An icon-only button has no text, so an accessible name is a type error to omit. */
+type ButtonLabelProps =
+  | { iconOnly?: false }
+  | { iconOnly: true; "aria-label": string }
+  | { iconOnly: true; "aria-labelledby": string };
+
+export type ButtonOwnProps = ButtonBaseProps & ButtonLabelProps;
 
 export type ButtonProps<C extends React.ElementType = "button"> = PolymorphicComponentPropWithRef<
   C,
@@ -53,11 +60,13 @@ export type ButtonProps<C extends React.ElementType = "button"> = PolymorphicCom
 // Styles
 // -----------------------------------------------------------------------------
 
+// A filled, raised button: lifts on hover, sinks a pixel when pressed.
+const RAISED_STYLES =
+  "border text-on-accent shadow-raised transition-all hover:-translate-y-px active:translate-y-px active:shadow-pressed";
+
 const buttonVariants = {
-  // Raised, in plain ink: a light line on top, a small drop shadow; it sinks a pixel when pressed.
-  primary:
-    "border border-primary bg-primary text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.25)] transition-all hover:-translate-y-px hover:border-primary-hover hover:bg-primary-hover active:translate-y-px active:bg-primary-active active:shadow-[inset_0_1px_3px_rgb(0_0_0/0.3)]",
-  secondary: "bg-secondary text-white hover:bg-secondary-hover active:bg-secondary-active",
+  primary: `${RAISED_STYLES} border-primary bg-primary hover:border-primary-hover hover:bg-primary-hover active:bg-primary-active`,
+  secondary: "bg-secondary text-on-accent hover:bg-secondary-hover active:bg-secondary-active",
   outline: "ui-btn-outline",
   subtle:
     "border border-line bg-surface-input text-neutral-900 shadow-xs hover:bg-neutral-50 active:bg-neutral-100",
@@ -65,8 +74,7 @@ const buttonVariants = {
   "neutral-flat": "bg-neutral-100 font-normal text-neutral-900 shadow-none hover:bg-neutral-200",
 } satisfies Record<ButtonVariant, string>;
 
-// `sm` and `md` share the same control height by design.
-// Their icon-only dimensions and icon sizes can still differ.
+// `sm` and `md` share a control height by design; icon-only sizes still differ.
 const buttonSizes = {
   sm: `${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.sm.paddingX} py-xs ${CONTROL_SIZE.sm.text}`,
   md: `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.paddingX} py-xs ${CONTROL_SIZE.md.text}`,
@@ -80,19 +88,14 @@ const iconOnlySizes = {
 } satisfies Record<ButtonSize, string>;
 
 const buttonTones = {
-  success:
-    "shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.25)] transition-all hover:-translate-y-px active:translate-y-px active:shadow-[inset_0_1px_3px_rgb(0_0_0/0.3)] border-success bg-success text-white hover:bg-success/90 active:bg-success/80",
-  warning:
-    "shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.25)] transition-all hover:-translate-y-px active:translate-y-px active:shadow-[inset_0_1px_3px_rgb(0_0_0/0.3)] border-warning bg-warning text-white hover:bg-warning/90 active:bg-warning/80",
-  error:
-    "shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.25)] transition-all hover:-translate-y-px active:translate-y-px active:shadow-[inset_0_1px_3px_rgb(0_0_0/0.3)] border-error bg-error text-white hover:bg-error/90 active:bg-error/80",
+  success: `${RAISED_STYLES} border-success bg-success hover:bg-success/90 active:bg-success`,
+  warning: `${RAISED_STYLES} border-warning bg-warning hover:bg-warning/90 active:bg-warning`,
+  error: `${RAISED_STYLES} border-error bg-error hover:bg-error/90 active:bg-error`,
 } satisfies Record<Exclude<ButtonTone, "default">, string>;
 
-// Quiet variants stay quiet when using the error tone.
-// A plain type annotation (not `satisfies`) - `satisfies` keeps the narrower object
-// literal's own 2-key type, which then can't be safely indexed by the full
-// `ButtonVariant` union below (a real TS7053 "implicitly any" error `satisfies` alone
-// doesn't catch, since it only checks assignability, it doesn't widen the type).
+// Quiet variants stay quiet in the error tone.
+// Annotated, not `satisfies`: `satisfies` keeps the narrow 2-key type, which can't be
+// indexed by the full `ButtonVariant` union (TS7053).
 const errorToneByVariant: Partial<Record<ButtonVariant, string>> = {
   ghost: "bg-transparent text-error shadow-none hover:bg-error/5",
   outline: "border border-error/20 bg-surface-input text-error hover:bg-error/5",
@@ -129,9 +132,7 @@ function ButtonIcon({ children, size }: ButtonIconProps) {
 }
 
 function ButtonSpinner() {
-  // The animation lives on a wrapper, not the <svg> itself - animating an <svg>
-  // element directly isn't reliably hardware-accelerated across browsers, a wrapper
-  // always is.
+  // Animate a wrapper, not the <svg>: <svg> animation isn't reliably GPU-accelerated.
   return (
     <span className="inline-flex h-4 w-4 animate-spin">
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" aria-hidden="true">
@@ -195,12 +196,11 @@ export const Button = forwardPolymorphicRef<"button", ButtonOwnProps>(
           fullWidth && "w-full",
           className,
         )}
-        // Default to button so it does not submit a form accidentally.
-        // An explicit type passed by the caller can override this via props.
+        // Default to "button" so it never submits a form by accident; props can override.
         type={isNativeButton ? "button" : undefined}
         disabled={isNativeButton ? isDisabled : undefined}
-        aria-disabled={isDisabled}
-        aria-busy={loading}
+        aria-disabled={isDisabled || undefined}
+        aria-busy={loading || undefined}
         tabIndex={isDisabled && !isNativeButton ? -1 : undefined}
         {...props}
       >

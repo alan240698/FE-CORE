@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+/** Cloudflare Turnstile's origin. Its challenge runs in an iframe from here, so the CSP
+ * must allow it: set `CSP_FRAME_SRC=https://challenges.cloudflare.com` (the script itself
+ * loads under 'strict-dynamic', being added by already-trusted code). */
+export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
+/** `render=explicit`: this hook calls `turnstile.render()` itself (Cloudflare's documented
+ * mode for that), instead of the script scanning the page for widgets. */
+const SCRIPT_SRC = `${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit`;
 
 interface TurnstileRenderOptions {
   sitekey: string;
@@ -24,9 +31,7 @@ declare global {
   }
 }
 
-// Module-level, loaded at most once per page regardless of how many useCaptcha()
-// instances mount - 2 widgets on the same page (unlikely but not forbidden) share one
-// script load.
+// Loaded at most once per page, however many widgets mount.
 let scriptPromise: Promise<void> | null = null;
 
 function loadTurnstileScript(): Promise<void> {
@@ -41,7 +46,9 @@ function loadTurnstileScript(): Promise<void> {
     script.defer = true;
     script.onload = () => resolve();
     script.onerror = () => {
+      // Forget the failed attempt (and its tag) so a later mount can retry.
       scriptPromise = null;
+      script.remove();
       reject(new Error("Failed to load the Cloudflare Turnstile script"));
     };
     document.head.appendChild(script);
@@ -51,9 +58,7 @@ function loadTurnstileScript(): Promise<void> {
 }
 
 export interface UseCaptchaOptions {
-  /** Cloudflare Turnstile site key - never a secret, safe to ship to the client (the
-   * matching secret key is verified server-side only, see
-   * `app/Modules/Recruitment/Middleware/VerifyTurnstileToken.php`). */
+  /** Turnstile site key - public by design; the secret key is verified server-side only. */
   siteKey: string;
   theme?: "light" | "dark" | "auto";
 }
@@ -61,43 +66,34 @@ export interface UseCaptchaOptions {
 export interface UseCaptchaResult {
   /** Callback ref - attach to the empty container element the widget renders into. */
   ref: (node: HTMLElement | null) => void;
-  /** The current verification token, or `null` before the challenge is solved (or
-   * after it expires/errors) - send this to the backend field it expects (e.g.
-   * Recruitment's own `TURNSTILE_TOKEN_FIELD`; this hook doesn't hardcode a field
-   * name, since Turnstile itself is only wired to one module today). */
+  /** The verification token to send with the form, or `null` until the challenge is
+   * solved (and again after it expires or errors). */
   token: string | null;
-  /** Whether the widget has finished rendering (script loaded + `render()` called). */
+  /** The widget is rendered (script loaded + `render()` called). */
   isReady: boolean;
-  /** Turnstile tokens are single-use - call this after a failed submit to get a fresh
-   * challenge/token before retrying. */
+  /** The script couldn't load (offline, blocked, CSP) - show a fallback message. */
+  failed: boolean;
+  /** Tokens are single-use: call after a failed submit to get a fresh challenge. */
   reset: () => void;
 }
 
 /**
- * Cloudflare Turnstile (NOT reCAPTCHA/hCaptcha) - this is the real captcha this
- * backend actually integrates with (`services.turnstile.enabled`, defaults to
- * **disabled** until DevOps provisions a real site/secret key, scoped to the
- * Recruitment module only - verified by reading the backend repo directly, not
- * guessed). Loads Cloudflare's own script and renders its widget; this hook never
- * talks to Cloudflare or the backend's verify endpoint itself, it only surfaces the
- * token the widget produces for the caller's own submit logic to send.
- *
- * STATUS (2026-12-07): 0 real consumer in apps/ yet - only this file's own test (no
- * Recruitment module exists in this frontend monorepo today, and the backend feature
- * flag is off). See usePagination.ts's own doc comment for the full rationale behind
- * this round of common hooks. TRIGGER to wire up a real consumer: a Recruitment-module
- * frontend page ships AND the backend flag is turned on with a real site key.
+ * Cloudflare Turnstile (the captcha the backend verifies). Loads Cloudflare's script and
+ * renders its widget into `ref`; it never calls Cloudflare or the backend itself - the
+ * caller sends `token` with its own request.
  */
 export function useCaptcha({ siteKey, theme = "auto" }: UseCaptchaOptions): UseCaptchaResult {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const widgetIdRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!container) return;
 
     let cancelled = false;
+    setFailed(false);
 
     loadTurnstileScript()
       .then(() => {
@@ -113,9 +109,7 @@ export function useCaptcha({ siteKey, theme = "auto" }: UseCaptchaOptions): UseC
         setIsReady(true);
       })
       .catch(() => {
-        // Script failed to load (offline, blocked by an extension/CSP) - the widget
-        // never renders, `isReady` stays false and the caller's own submit flow should
-        // treat "no token yet" the same as any other unsolved-challenge state.
+        if (!cancelled) setFailed(true);
       });
 
     return () => {
@@ -129,5 +123,5 @@ export function useCaptcha({ siteKey, theme = "auto" }: UseCaptchaOptions): UseC
     if (widgetIdRef.current) window.turnstile?.reset(widgetIdRef.current);
   }, []);
 
-  return { ref: setContainer, token, isReady, reset };
+  return { ref: setContainer, token, isReady, failed, reset };
 }

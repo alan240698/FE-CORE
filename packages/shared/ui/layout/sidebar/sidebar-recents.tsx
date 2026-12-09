@@ -2,12 +2,16 @@ import { History } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Box } from "../../atoms/box";
 import { renderShellSidebarIcon, ShellSidebar } from "./shell-sidebar";
+import type { ShellSidebarItem, ShellSidebarSection } from "./shell-sidebar";
 
 // -----------------------------------------------------------------------------
 // Constants
 // -----------------------------------------------------------------------------
 
 const DEFAULT_MAX_ITEMS = 5;
+
+// The group's id: its open/closed state is stored under it, and the label is translated.
+const RECENTS_GROUP_ID = "recents";
 
 const RECENTS_STYLES = {
   divider: "mx-1 border-t border-neutral-200/80",
@@ -44,7 +48,7 @@ export interface SidebarRecentsProps {
 // -----------------------------------------------------------------------------
 
 /** Converts recent items into ShellSidebar child rows. */
-function toSidebarItems(items: SidebarRecentItem[]) {
+function toSidebarItems(items: SidebarRecentItem[]): ShellSidebarItem[] {
   return items.map((item) => ({
     id: item.id,
     label: item.label,
@@ -66,35 +70,29 @@ export function SidebarRecents({
   label,
   sectionAriaLabel,
 }: SidebarRecentsProps) {
-  // Derived data
-  const shownItems = items.slice(0, max);
-  const hasItems = shownItems.length > 0;
+  const shownItems = items.slice(0, Math.max(0, max));
+  if (shownItems.length === 0) return null;
 
-  const navigationLabel = sectionAriaLabel ?? label;
-
-  const recentRows = toSidebarItems(shownItems);
-
-  const sections = [
+  const sections: ShellSidebarSection[] = [
     {
       label: "",
       items: [
         {
+          id: RECENTS_GROUP_ID,
           label,
           icon: RECENTS_ICON,
           brandTrace: true,
-          children: recentRows,
+          children: toSidebarItems(shownItems),
         },
       ],
     },
   ];
 
-  if (!hasItems) return null;
-
   return (
     <>
       <Box aria-hidden className={RECENTS_STYLES.divider} />
 
-      <ShellSidebar ariaLabel={navigationLabel} sections={sections} />
+      <ShellSidebar ariaLabel={sectionAriaLabel ?? label} sections={sections} />
     </>
   );
 }

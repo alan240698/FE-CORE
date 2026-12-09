@@ -13,17 +13,13 @@
   --font-sans: var(--font-questrial), system-ui, sans-serif;
   --font-display: var(--font-cal-sans), var(--font-questrial), system-ui, sans-serif;
 
-  --color-primary: #0f172a;
-  --color-primary-hover: #1e293b;
-  --color-primary-active: #020617;
-  /* The website's own palette (archetype-group.com): the deep teal of its headers and the blue of its links. */
-  --color-brand-teal: #055e63;
-  --color-brand-ocean: #189ac9;
-  /* The colour of each Archetype entity's logo, used to tag its stories: Industry green, Reality blue, Archetype Y near-black. */
-  --color-brand-industry: #6bb435;
-  --color-brand-reality: #27599a;
-  --color-brand-y: #231f21;
-  --color-secondary: #0787e2;
+  /* Primary is the slate ink of the neutral scale below. */
+  --color-primary: var(--color-neutral-900);
+  --color-primary-hover: var(--color-neutral-800);
+  --color-primary-active: var(--color-neutral-950);
+  /* Accents below are dark enough for white text on them, and for them as text on
+     white or on their own 10% tint (WCAG AA 4.5:1). */
+  --color-secondary: #066cb5;
   --color-secondary-hover: var(--color-neutral-700);
   --color-secondary-active: var(--color-neutral-950);
 
@@ -41,12 +37,11 @@
   --color-neutral-950: #020617;
 
   --color-line: var(--color-neutral-200);
-  --color-line-strong: var(--color-neutral-300);
 
-  --color-success: #03a67d;
-  --color-warning: #e84200;
+  --color-success: #027659;
+  --color-warning: #c53800;
   --color-error: #97001c;
-  --color-info: #0787e2;
+  --color-info: var(--color-secondary);
   --color-progress: #001f6d;
   /* Text and marks on a filled accent (a chip, a status pill): white, because those fills stay saturated. */
   --color-on-accent: #ffffff;
@@ -55,7 +50,6 @@
   --color-surface-sidebar: #ffffff;
   --color-surface-card: #ffffff;
   --color-surface-input: #ffffff;
-  --color-surface-topbar: #f1f5f9;
 
   --spacing-xs: 0.25rem;
   --spacing-sm: 0.5rem;
@@ -71,20 +65,19 @@
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
   --radius-3xl: 1.25rem;
-  /* Roles: buttons/inputs/selects are pills; cards/panels/tables 12px; the floating frames of the shell 24px; menu items 6px. */
-  --radius-inner: 0.375rem;
+  /* Roles: buttons/inputs/selects are pills; cards/panels/tables 12px; the floating frames of the shell 24px. */
   --radius-control: 9999px;
   --radius-card: 0.75rem;
   /* The floating frames of the app shell: sidebar, top bar, content. */
   --radius-frame: 1.5rem;
 
-  /* Light, even on every side (no vertical offset) - used by Button and every ui-control. */
+  /* Light, even on every side (no vertical offset). */
   --shadow-sm: 0 0 4px 0 rgb(0 0 0 / 0.07), 0 0 1px 0 rgb(0 0 0 / 0.05);
-  --shadow-control: 0 1px 2px 0 rgb(15 23 42 / 0.06);
+  /* A control's light shadow (subtle Button, ui-control-shadow). */
   --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.06);
-  /* Cards, panels and tables lie flat on the page: a hairline edge only. */
-  --shadow-card: none;
-  --shadow-header: 0 2px 6px -2px rgb(15 23 42 / 0.14);
+  /* A raised filled Button: top highlight and drop shadow; pressed sinks it. */
+  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-pressed: inset 0 1px 3px rgb(0 0 0 / 0.3);
   /* Floating panels: dropdowns, menus, popovers. */
   --shadow-popover: 0 8px 24px -4px rgb(15 23 42 / 0.12), 0 2px 6px -2px rgb(15 23 42 / 0.06);
   /* The floating header and breadcrumb bar: a hairline lift and a soft grey shadow under each, no colour. */
@@ -106,38 +99,18 @@
   --text-4xl: 2.25rem;
 }
 
-/* Tokens that are not Tailwind theme values (no utility class is generated from these
-   directly - read as plain CSS variables, e.g. by the sidebar's own width/motion styles). */
+/* Tokens that are not Tailwind theme values (no utility class is generated from these -
+   read as plain CSS variables by the motion and tab styles below and ShellSidebar's logo). */
 :root {
   /* Archetype Group's brand colours, read off the logo: lime green into sky blue. */
   --color-brand-green: #72b51f;
   --color-brand-blue: #4ab4d6;
   --color-brand-sky: #82cce1;
 
-  --motion-instant: 80ms;
-  --motion-fast: 120ms;
   --motion-base: 180ms;
   --motion-panel: 220ms;
-  --motion-context: 280ms;
-  --motion-expressive: 340ms;
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-enter: cubic-bezier(0, 0, 0.2, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --ease-sharp: cubic-bezier(0.4, 0, 0.6, 1);
-
-  --sidebar-width-expanded: 16rem;
-  --sidebar-width-collapsed: 4rem;
-}
-
-/* The brand colours are plain variables (not in @theme, so no bg-neutral-*-style scale is implied) - the classes that use them are made here. */
-@utility bg-brand-green {
-  background-color: var(--color-brand-green);
-}
-@utility bg-brand-blue {
-  background-color: var(--color-brand-blue);
-}
-@utility text-brand-teal {
-  color: var(--color-brand-teal);
 }
 
 /* Form controls and dropdown panels stay true white (not the soft canvas); wired
@@ -148,7 +121,7 @@
 .ui-control:not(:disabled):not([aria-disabled="true"]),
 .ui-dropdown-panel,
 .ui-btn-outline:not(:disabled) {
-  background-color: #ffffff !important;
+  background-color: var(--color-surface-input) !important;
 }
 
 @layer components {
@@ -159,17 +132,18 @@
     border-color: var(--color-neutral-300);
     background-color: var(--color-surface-input);
   }
+  /* Transparent, not none: forced-colors mode still paints it as the focus indicator.
+     Callers add their own visible focus style (TextField's border and ring). */
   .ui-control:focus,
   .ui-control:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
   }
   /* Opt-in light shadow of a control. */
-  .ui-control-shadow {
-    box-shadow: var(--shadow-control);
-  }
+  .ui-control-shadow,
   .ui-control-shadow:focus,
   .ui-control-shadow:focus-visible {
-    box-shadow: var(--shadow-control);
+    box-shadow: var(--shadow-xs);
   }
   .ui-control:disabled,
   .ui-control[aria-disabled="true"] {
@@ -198,7 +172,7 @@
     border-color: var(--color-neutral-300);
     background-color: var(--color-surface-input);
     color: var(--color-neutral-900);
-    transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 150ms var(--ease-standard);
   }
   .ui-btn-outline:hover:not(:disabled) {
     background-color: var(--color-neutral-50) !important;

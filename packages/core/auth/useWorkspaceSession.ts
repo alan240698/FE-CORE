@@ -10,6 +10,8 @@ import { useAuth } from "./useAuth";
 export interface WorkspaceSession {
   /** The signed-in user's display name, if any. */
   accountName: string | undefined;
+  /** The signed-in user's id, if any - scopes per-user browser state. */
+  accountId: string | undefined;
   /** Which pages to offer - see `MenuGrants`. */
   grantedPaths: MenuGrants;
   /** Ends the session here and in every other tab (`useLogoutMutation`). */
@@ -31,5 +33,5 @@ export function useWorkspaceSession(): WorkspaceSession {
     void logout();
   }, [logout]);
 
-  return { accountName: user?.displayName, grantedPaths, onSignOut };
+  return { accountName: user?.displayName, accountId: user?.id, grantedPaths, onSignOut };
 }

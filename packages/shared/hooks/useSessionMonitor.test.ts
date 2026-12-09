@@ -116,4 +116,36 @@ describe("useSessionMonitor", () => {
 
     expect(onIdle).not.toHaveBeenCalled();
   });
+
+  it("still goes idle while the caller re-renders faster than the tick with new callbacks", () => {
+    const onIdle = vi.fn();
+    const { rerender } = renderHook(() =>
+      useSessionMonitor({ idleMinutes: 1, onIdle: () => onIdle() }),
+    );
+
+    for (let elapsed = 0; elapsed < 61_000; elapsed += 500) {
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      rerender();
+    }
+
+    expect(onIdle).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls the latest onIdle passed in", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = renderHook(({ onIdle }) => useSessionMonitor({ idleMinutes: 1, onIdle }), {
+      initialProps: { onIdle: first },
+    });
+
+    rerender({ onIdle: second });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
 });

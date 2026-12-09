@@ -3,11 +3,12 @@
 import { useFileUpload } from "./useFileUpload";
 import type { UseFileUploadOptions, UseFileUploadResult } from "./useFileUpload";
 
-/** A reasonable default allow-list for "a document" - office formats + PDF + plain
- * text. The real backend's own allow-list (`FileType::allowedExtensions()`) is the
- * actual source of truth and may differ per module; pass `allowedExtensions` to
- * override this default when it does. */
-export const DEFAULT_DOCUMENT_EXTENSIONS = [
+/** Default document allow-list: office formats, PDF, plain text. The server's list is
+ * authoritative and may differ per module; override via `allowedExtensions`.
+ *
+ * No default MIME list: browsers report office types from the OS registry, often `""`
+ * on machines without Office, so a MIME check would reject valid files. */
+export const DEFAULT_DOCUMENT_EXTENSIONS: readonly string[] = [
   "pdf",
   "doc",
   "docx",
@@ -21,14 +22,8 @@ export const DEFAULT_DOCUMENT_EXTENSIONS = [
 export type UseDocumentUploadOptions = UseFileUploadOptions;
 
 /**
- * `useFileUpload`, specialized for documents: defaults `allowedExtensions` to the
- * common office/PDF/text set above. No client-side transformation (unlike
- * `useImageUpload`'s resize) - a document's bytes must reach the server unmodified.
- *
- * STATUS (2026-12-07): 0 real consumer in apps/ yet - only this file's own test. See
- * usePagination.ts's own doc comment for the full rationale behind this round of
- * common hooks. TRIGGER to wire up a real consumer: either app ships a real
- * document-upload UI - none exists today.
+ * `useFileUpload` for documents, with the allow-list above. No client-side transform:
+ * a document's bytes must reach the server unmodified.
  */
 export function useDocumentUpload({
   allowedExtensions = DEFAULT_DOCUMENT_EXTENSIONS,

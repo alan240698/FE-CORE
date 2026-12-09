@@ -15,6 +15,15 @@ import type {
 } from "./types";
 
 // -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const GROUP_CHEVRON_SIZE = 12;
+
+/** Attribute naming a row's selection key, so the dialog can scroll it into view. */
+export const SELECT_KEY_ATTRIBUTE = "data-select-key";
+
+// -----------------------------------------------------------------------------
 // Desktop preview
 // -----------------------------------------------------------------------------
 
@@ -110,7 +119,8 @@ export function DesktopPagesColumn({
                 <Button
                   key={page.id}
                   variant="ghost"
-                  aria-current={selected ? "page" : undefined}
+                  aria-current={selected ? "true" : undefined}
+                  data-select-key={key}
                   className="h-auto flex-col items-stretch gap-0.5 px-2 py-1.5 text-left font-normal no-underline"
                   onClick={() => onSelectKey(key)}
                   onDoubleClick={() => onOpenPage(page.id)}
@@ -150,7 +160,8 @@ export function DesktopPagesColumn({
                 <Button
                   key={key}
                   variant="ghost"
-                  aria-current={selected ? "page" : undefined}
+                  aria-current={selected ? "true" : undefined}
+                  data-select-key={key}
                   className="h-auto flex-col items-stretch gap-0.5 px-2 py-1.5 text-left font-normal no-underline"
                   onClick={() => onSelectKey(key)}
                   onDoubleClick={() => onOpenPage(page.id)}
@@ -205,9 +216,12 @@ export function DesktopPagesColumn({
                 onClick={() => onToggleGroup(group.id)}
               >
                 <ChevronRight
-                  size={12}
+                  size={GROUP_CHEVRON_SIZE}
                   aria-hidden
-                  className={cn("shrink-0 transition-transform", !collapsed && "rotate-90")}
+                  className={cn(
+                    "shrink-0 motion-safe:transition-transform",
+                    !collapsed && "rotate-90",
+                  )}
                 />
 
                 <Typography as="span" size="sm" weight="semibold" tone="inherit">
@@ -226,7 +240,8 @@ export function DesktopPagesColumn({
                     <Button
                       key={page.id}
                       variant="ghost"
-                      aria-current={selected ? "page" : undefined}
+                      aria-current={selected ? "true" : undefined}
+                      data-select-key={key}
                       title={page.description}
                       className={cn(
                         "h-8 justify-between gap-2 pr-2 pl-5 no-underline",

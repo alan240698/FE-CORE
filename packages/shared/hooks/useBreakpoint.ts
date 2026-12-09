@@ -2,9 +2,7 @@
 
 import { useMediaQuery } from "./useMediaQuery";
 
-// Matches Tailwind v4's own DEFAULT breakpoint scale exactly (packages/tailwind-config
-// doesn't override these - see theme.css) - this is the SAME breakpoint set every
-// `sm:`/`md:`/`lg:`/`xl:` class in this repo already uses, not an invented scale.
+// Tailwind v4's default breakpoints (not overridden in theme.css), same as `sm:`/`md:`/...
 const BREAKPOINTS = {
   sm: 640,
   md: 768,
@@ -15,33 +13,11 @@ const BREAKPOINTS = {
 export type Breakpoint = keyof typeof BREAKPOINTS;
 
 /**
- * Whether the viewport is AT LEAST `breakpoint` wide - for RENDER logic (mount/unmount
- * a different component entirely), not styling (Tailwind's own `sm:`/`md:`/... classes
- * already handle every purely-visual responsive case with zero JS, see
- * docs/HANDBOOK.md section 10 - reach for this hook only when the decision is which
- * COMPONENT to render, not how to style one).
+ * Whether the viewport is at least `breakpoint` wide. For choosing which component to
+ * render only; use Tailwind's `sm:`/`md:` classes for styling.
  *
- * A thin wrapper over `useMediaQuery` (same `useSyncExternalStore` subscription, no
- * second matchMedia implementation) - this file used to hand-roll its own
- * useState/useEffect subscription, duplicating `useMediaQuery`'s job with a strictly
- * weaker SSR strategy (an extra post-mount render to correct from `false`, where
- * `useSyncExternalStore` gets the real value in the same render). `serverValue: false`
- * preserves this hook's own documented contract: always `false` on the server and the
- * first client render (matching what the server rendered, since there is no viewport
- * yet), never `useMediaQuery`'s own default of `true`.
- *
- * STATUS (2026-11-27): 0 real consumer in apps/ yet - only this file's own test.
- * TRIGGER to wire up a real consumer: a component needs to mount/unmount a genuinely
- * DIFFERENT subtree based on viewport width (not just restyle one) - e.g. a mobile
- * hamburger nav replacing `Nav.tsx`'s current always-visible link list. If no such
- * need appears within a reasonable time, consider removing this file rather than
- * letting it sit unconsumed indefinitely - see
- * audit-architecture-security-review-2026-11-27.md, finding A7.
- *
- * REVIEW CHECKPOINT (added 2026-11-30, see audit-frontend-common-core-2026-11-30.md
- * finding HOOKS-1): "within a reasonable time" above has no automatic enforcement - if
- * this still has 0 real consumer by the time a 2nd business module (after it-ticket) is
- * scaffolded, or by 2027-02-28, whichever comes first, revisit this file then.
+ * Always `false` on the server and during hydration (no viewport yet), so hydration
+ * matches.
  */
 export function useBreakpoint(breakpoint: Breakpoint): boolean {
   return useMediaQuery(`(min-width: ${BREAKPOINTS[breakpoint]}px)`, false);

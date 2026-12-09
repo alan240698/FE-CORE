@@ -1,19 +1,13 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
 import { uiDropdownPanel } from "../utils/ui-surface";
+import { getNextListIndex, isListNavigationKey } from "./list-navigation";
+import { foldSearchText } from "./search-text";
 
 // -----------------------------------------------------------------------------
 // Types
@@ -33,6 +27,8 @@ interface MenuBaseProps {
   open: boolean;
   onClose: () => void;
   ariaLabel: string;
+  /** Id of the menu element, for the trigger's `aria-controls`. */
+  id?: string;
   children: ReactNode;
   className?: string;
   /** Minimum width in px. @default 180 */
@@ -59,6 +55,11 @@ export interface MenuItemProps {
   icon?: ReactNode;
   /** A destructive entry is red. */
   danger?: boolean;
+  /**
+   * Makes the entry one choice of a set (role="menuitemradio" with aria-checked), e.g.
+   * the current product. Omit for a plain action.
+   */
+  checked?: boolean;
   disabled?: boolean;
   className?: string;
 }
@@ -71,7 +72,8 @@ const VIEWPORT_MARGIN = 8;
 const ANCHOR_GAP = 4;
 const DEFAULT_MIN_WIDTH = 180;
 
-const MENU_ITEM_SELECTOR = '[role="menuitem"]:not(:disabled)';
+const MENU_ITEM_SELECTOR =
+  '[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled)';
 
 // -----------------------------------------------------------------------------
 // Context
@@ -87,6 +89,27 @@ function getMenuItems(menu: HTMLElement | null): HTMLElement[] {
   if (!menu) return [];
 
   return Array.from(menu.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR));
+}
+
+/** A printable character typed without a modifier: typeahead input. */
+function isTypeaheadKey(event: KeyboardEvent): boolean {
+  return (
+    event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey
+  );
+}
+
+/** The next item after `current` (wrapping) whose text starts with `char`. */
+function findTypeaheadIndex(items: HTMLElement[], current: number, char: string): number {
+  const folded = foldSearchText(char);
+
+  for (let step = 1; step <= items.length; step += 1) {
+    const index = (current + step) % items.length;
+    const text = foldSearchText(items[index]?.textContent?.trim() ?? "");
+
+    if (text.startsWith(folded)) return index;
+  }
+
+  return -1;
 }
 
 function getMenuPosition({
@@ -143,19 +166,16 @@ function getMenuPosition({
 // -----------------------------------------------------------------------------
 
 /**
- * A shared menu panel that supports:
- * - Anchored dropdown menus
- * - Point-based context menus
- * - Viewport-aware positioning
- * - Outside click and Escape dismissal
- * - Arrow key navigation
- *
- * Use MenuItem as its direct interactive content.
+ * Menu panel (WAI-ARIA menu pattern): anchored dropdown or point-based context menu,
+ * viewport-aware, dismissed by outside click/Escape/Tab, with arrow, Home/End and
+ * typeahead navigation. Children are MenuItems. The trigger is the caller's: give it
+ * `aria-haspopup="menu"` and `aria-expanded`.
  */
 export function Menu({
   open,
   onClose,
   ariaLabel,
+  id,
   children,
   className,
   minWidth = DEFAULT_MIN_WIDTH,
@@ -165,26 +185,22 @@ export function Menu({
 }: MenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const [position, setPosition] = useState<{
     top: number;
     left: number;
   } | null>(null);
 
-  // Destructured to primitives (not the `point` object itself) so the positioning
-  // effect below only re-runs when the actual coordinates change, not on every render
-  // that happens to pass a new `point` object literal with the same x/y.
+  // Primitives, not `point`, so effects re-run only when x/y actually change.
   const pointX = point?.x;
   const pointY = point?.y;
+  const isContextMenu = point !== undefined;
 
+  // Effects read the latest onClose without re-subscribing when the caller passes a
+  // new function each render.
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
-
-  const closeMenu = useCallback(() => {
-    onCloseRef.current();
-  }, []);
 
   // ---------------------------------------------------------------------------
   // Positioning
@@ -254,28 +270,27 @@ export function Menu({
   useEffect(() => {
     if (!open) return;
 
-    previousFocusRef.current =
+    const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
+    // After positioning has made the menu visible: a hidden element can't take focus.
+    // The menu itself when it has no enabled item, so its keys (Escape) still work.
     const frame = window.requestAnimationFrame(() => {
-      getMenuItems(menuRef.current)[0]?.focus();
+      (getMenuItems(menuRef.current)[0] ?? menuRef.current)?.focus();
     });
 
+    // On close and on unmount (a caller may unmount instead of passing open={false}):
+    // focus returns to the opener, unless it already moved elsewhere (an outside click
+    // on another control).
     return () => {
       window.cancelAnimationFrame(frame);
+
+      const focusIsLost = !document.activeElement || document.activeElement === document.body;
+
+      if (focusIsLost && previousFocus?.isConnected) {
+        previousFocus.focus();
+      }
     };
-  }, [open]);
-
-  // Restore focus when the menu closes.
-  useEffect(() => {
-    if (open) return;
-
-    const previousFocus = previousFocusRef.current;
-    previousFocusRef.current = null;
-
-    if (previousFocus?.isConnected) {
-      previousFocus.focus();
-    }
   }, [open]);
 
   // ---------------------------------------------------------------------------
@@ -284,6 +299,8 @@ export function Menu({
 
   useEffect(() => {
     if (!open) return;
+
+    const closeMenu = () => onCloseRef.current();
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target;
@@ -296,75 +313,61 @@ export function Menu({
       closeMenu();
     };
 
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-
-      event.preventDefault();
-      closeMenu();
-    };
-
-    const closeOnContextScroll = () => {
-      if (point) closeMenu();
-    };
-
-    const closeOnWindowBlur = () => {
-      if (point) closeMenu();
-    };
-
     document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
 
-    if (point) {
-      window.addEventListener("scroll", closeOnContextScroll, true);
-      window.addEventListener("blur", closeOnWindowBlur);
+    // A context menu belongs to the spot it was opened on: scrolling or leaving the
+    // window makes it stale.
+    if (isContextMenu) {
+      window.addEventListener("scroll", closeMenu, true);
+      window.addEventListener("blur", closeMenu);
     }
 
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-
-      window.removeEventListener("scroll", closeOnContextScroll, true);
-      window.removeEventListener("blur", closeOnWindowBlur);
+      window.removeEventListener("scroll", closeMenu, true);
+      window.removeEventListener("blur", closeMenu);
     };
-  }, [open, anchorRef, point, closeMenu]);
+  }, [open, anchorRef, isContextMenu]);
 
   // ---------------------------------------------------------------------------
   // Keyboard navigation
   // ---------------------------------------------------------------------------
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      // Marked handled: an enclosing drawer must not close on the same press.
+      event.preventDefault();
+      onClose();
+      return;
+    }
+
+    if (event.key === "Tab") {
+      // The menu is portaled to the end of <body>: Tab would leave the page. Close and
+      // let focus return to the trigger instead.
+      event.preventDefault();
+      onClose();
+      return;
+    }
+
     const items = getMenuItems(menuRef.current);
+    const currentIndex = items.findIndex((item) => item === document.activeElement);
 
-    if (items.length === 0) return;
+    let nextIndex: number | null = null;
 
-    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
-
-    let nextIndex: number | undefined;
-
-    switch (event.key) {
-      case "ArrowDown":
-        nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
-        break;
-
-      case "ArrowUp":
-        nextIndex =
-          currentIndex < 0 ? items.length - 1 : (currentIndex - 1 + items.length) % items.length;
-        break;
-
-      case "Home":
-        nextIndex = 0;
-        break;
-
-      case "End":
-        nextIndex = items.length - 1;
-        break;
-
-      default:
-        return;
+    if (isListNavigationKey(event.key)) {
+      nextIndex = getNextListIndex(event.key, currentIndex, items.length);
+    } else if (isTypeaheadKey(event)) {
+      const found = findTypeaheadIndex(items, currentIndex, event.key);
+      nextIndex = found === -1 ? null : found;
+    } else {
+      return;
     }
 
     event.preventDefault();
-    items[nextIndex]?.focus();
+
+    if (nextIndex !== null) {
+      items[nextIndex]?.focus();
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -378,11 +381,13 @@ export function Menu({
   const maxWidth = `calc(100vw - ${VIEWPORT_MARGIN * 2}px)`;
 
   return createPortal(
-    <MenuCloseContext.Provider value={closeMenu}>
+    <MenuCloseContext.Provider value={onClose}>
       <div
         ref={menuRef}
+        id={id}
         role="menu"
         aria-label={ariaLabel}
+        aria-orientation="vertical"
         tabIndex={-1}
         style={{
           top: position?.top ?? 0,
@@ -391,9 +396,13 @@ export function Menu({
           maxWidth,
           visibility: position ? "visible" : "hidden",
         }}
-        className={cn(uiDropdownPanel, "fixed z-[200] overflow-y-auto p-1", className)}
+        className={cn(
+          uiDropdownPanel,
+          "fixed z-[200] overflow-y-auto p-1 focus:outline-none",
+          className,
+        )}
         onKeyDown={handleKeyDown}
-        onContextMenu={point ? (event) => event.preventDefault() : undefined}
+        onContextMenu={isContextMenu ? (event) => event.preventDefault() : undefined}
       >
         {children}
       </div>
@@ -406,15 +415,13 @@ export function Menu({
 // MenuItem
 // -----------------------------------------------------------------------------
 
-/**
- * A selectable menu entry.
- * Closes the parent menu before calling onSelect.
- */
+/** A menu entry; closes the menu before calling onSelect. */
 export function MenuItem({
   onSelect,
   children,
   icon,
   danger = false,
+  checked,
   disabled = false,
   className,
 }: MenuItemProps) {
@@ -423,7 +430,10 @@ export function MenuItem({
   return (
     <button
       type="button"
-      role="menuitem"
+      role={checked === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={checked}
+      // Roving focus: arrows move between items, Tab leaves the menu.
+      tabIndex={-1}
       disabled={disabled}
       onClick={() => {
         closeMenu();
@@ -449,7 +459,7 @@ export function MenuItem({
         as="span"
         size="sm"
         tone={danger ? "error" : "default"}
-        className="min-w-0 flex-1"
+        className="min-w-0 flex-1 break-words"
       >
         {children}
       </Typography>

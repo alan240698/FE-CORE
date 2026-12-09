@@ -94,4 +94,26 @@ describe("usePrefetch", () => {
 
     expect(onIntent).not.toHaveBeenCalled();
   });
+
+  it("hover then focus keeps one timer, so leaving cancels it and it fires at most once", () => {
+    const onIntent = vi.fn();
+    const { result } = renderHook(() => usePrefetch({ onIntent, delayMs: 150 }));
+
+    act(() => {
+      result.current.onMouseEnter();
+      result.current.onFocus();
+    });
+    act(() => {
+      result.current.onMouseLeave();
+      vi.advanceTimersByTime(300);
+    });
+    expect(onIntent).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.onMouseEnter();
+      result.current.onFocus();
+      vi.advanceTimersByTime(300);
+    });
+    expect(onIntent).toHaveBeenCalledTimes(1);
+  });
 });

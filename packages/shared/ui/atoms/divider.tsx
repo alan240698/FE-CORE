@@ -29,6 +29,12 @@ export interface DividerProps extends HTMLAttributes<HTMLHRElement> {
 // Styles
 // -----------------------------------------------------------------------------
 
+// Preflight gives every <hr> a top border; the vertical one needs it removed.
+const dividerOrientations = {
+  horizontal: "w-full border-t",
+  vertical: "h-full border-t-0 border-l",
+} satisfies Record<DividerOrientation, string>;
+
 const dividerVariants = {
   solid: "border-solid",
   dashed: "border-dashed",
@@ -55,7 +61,7 @@ export const Divider = forwardRef<HTMLHRElement | HTMLDivElement, DividerProps>(
         >
           <hr
             aria-hidden="true"
-            className={cn("flex-1 border-neutral-200 border-t", dividerVariants[variant])}
+            className={cn("flex-1 border-t border-line", dividerVariants[variant])}
           />
 
           <Typography variant="small" tone="muted">
@@ -64,7 +70,7 @@ export const Divider = forwardRef<HTMLHRElement | HTMLDivElement, DividerProps>(
 
           <hr
             aria-hidden="true"
-            className={cn("flex-1 border-neutral-200 border-t", dividerVariants[variant])}
+            className={cn("flex-1 border-t border-line", dividerVariants[variant])}
           />
         </div>
       );
@@ -76,9 +82,9 @@ export const Divider = forwardRef<HTMLHRElement | HTMLDivElement, DividerProps>(
         role={role ?? "separator"}
         aria-orientation={orientation}
         className={cn(
-          "border-neutral-200",
+          "border-line",
           dividerVariants[variant],
-          orientation === "horizontal" ? "w-full border-t" : "h-full border-l",
+          dividerOrientations[orientation],
           className,
         )}
         {...props}

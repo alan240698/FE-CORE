@@ -7,9 +7,22 @@ export interface ContentSecurityPolicyOptions {
   isDevelopment: boolean;
   /** Add `upgrade-insecure-requests` - only when the page itself is served over HTTPS. */
   upgradeInsecureRequests: boolean;
-  /** Extra origins images may load from (e.g. the avatar host). */
-  imageSources?: readonly string[];
+  /** Extra allowed origins per directive (see `CSP_EXTRA_SOURCE_ENV`). */
+  extraSources?: Partial<Record<CspExtraDirective, readonly string[]>>;
 }
+
+/** The directives a deployment may widen, each from its own runtime env var, and the
+ * protocols an origin in it may use. Everything else stays fixed in code. */
+export const CSP_EXTRA_SOURCE_ENV = {
+  /** e.g. the host serving user avatars. */
+  img: { env: "CSP_IMG_SRC", protocols: ["https:"] },
+  /** e.g. a WebSocket endpoint or a second API. */
+  connect: { env: "CSP_CONNECT_SRC", protocols: ["https:", "wss:"] },
+  /** e.g. Cloudflare Turnstile's challenge iframe. */
+  frame: { env: "CSP_FRAME_SRC", protocols: ["https:"] },
+} as const;
+
+export type CspExtraDirective = keyof typeof CSP_EXTRA_SOURCE_ENV;
 
 /** A random, single-use nonce (128 bits, base64). */
 export function createNonce(): string {
@@ -30,8 +43,9 @@ export function buildContentSecurityPolicy({
   apiOrigin,
   isDevelopment,
   upgradeInsecureRequests,
-  imageSources = [],
+  extraSources = {},
 }: ContentSecurityPolicyOptions): string {
+  const extra = (directive: CspExtraDirective) => extraSources[directive] ?? [];
   const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];
   if (isDevelopment) scriptSources.push("'unsafe-eval'");
 
@@ -39,9 +53,10 @@ export function buildContentSecurityPolicy({
     "default-src 'self'",
     `script-src ${scriptSources.join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
-    ["img-src 'self' data: blob:", ...imageSources].join(" "),
+    ["img-src 'self' data: blob:", ...extra("img")].join(" "),
     "font-src 'self' data:",
-    `connect-src 'self' ${apiOrigin}`,
+    ["connect-src 'self'", apiOrigin, ...extra("connect")].join(" "),
+    ["frame-src 'self'", ...extra("frame")].join(" "),
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -52,10 +67,12 @@ export function buildContentSecurityPolicy({
 }
 
 /**
- * Parses `CSP_IMG_SRC`: space-separated https origins. Throws on anything else (a path,
- * a wildcard, `http:` or a stray `;` would weaken or break the policy).
+ * Parses one `CSP_*_SRC` value: space-separated origins using one of `directive`'s
+ * protocols. Throws on anything else - a path, a wildcard, `http:` or a stray `;` would
+ * weaken or break the whole policy, so a bad deployment value must fail loudly.
  */
-export function parseImageSources(value: string | undefined): string[] {
+export function parseCspSources(directive: CspExtraDirective, value: string | undefined): string[] {
+  const { env, protocols } = CSP_EXTRA_SOURCE_ENV[directive];
   return (value ?? "")
     .split(/\s+/)
     .filter((entry) => entry.length > 0)
@@ -66,11 +83,21 @@ export function parseImageSources(value: string | undefined): string[] {
       } catch {
         url = null;
       }
-      if (url?.protocol !== "https:" || url.origin !== entry.replace(/\/$/, "")) {
-        throw new Error(
-          `CSP_IMG_SRC: "${entry}" is not an https origin (e.g. https://cdn.example.com).`,
-        );
+      const allowed: readonly string[] = protocols;
+      if (!url || !allowed.includes(url.protocol) || url.origin !== entry.replace(/\/$/, "")) {
+        throw new Error(`${env}: "${entry}" is not an origin using ${protocols.join(" or ")}.`);
       }
       return url.origin;
     });
+}
+
+/** Every `CSP_*_SRC` runtime value, parsed. */
+export function readCspExtraSources(
+  env: Record<string, string | undefined> = process.env,
+): Record<CspExtraDirective, string[]> {
+  return {
+    img: parseCspSources("img", env[CSP_EXTRA_SOURCE_ENV.img.env]),
+    connect: parseCspSources("connect", env[CSP_EXTRA_SOURCE_ENV.connect.env]),
+    frame: parseCspSources("frame", env[CSP_EXTRA_SOURCE_ENV.frame.env]),
+  };
 }

@@ -81,7 +81,95 @@ describe("resizeImage", () => {
   });
 });
 
+describe("resizeImage input handling", () => {
+  it.each([0, -100, Number.NaN, Number.POSITIVE_INFINITY])(
+    "treats maxWidthPx=%s as no bound and returns the original file",
+    async (maxWidthPx) => {
+      const { close } = stubImageBitmap(2000, 1000);
+      const { drawImage } = stubCanvas(new Blob(["x"]));
+      const file = makeImageFile();
+
+      expect(await resizeImage(file, { maxWidthPx })).toBe(file);
+      expect(drawImage).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    },
+  );
+
+  it("fails open when the image can't be decoded", async () => {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => {
+        throw new DOMException("bad image", "InvalidStateError");
+      }),
+    );
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const file = makeImageFile();
+
+    expect(await resizeImage(file, { maxWidthPx: 100 })).toBe(file);
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  it("renames the extension to match a changed output type", async () => {
+    stubImageBitmap(2000, 1000);
+    stubCanvas(new Blob(["x"], { type: "image/jpeg" }));
+    const file = makeImageFile("photo.png");
+
+    const output = await resizeImage(file, { maxWidthPx: 1000, outputType: "image/jpeg" });
+
+    expect(output.type).toBe("image/jpeg");
+    expect(output.name).toBe("photo.jpg");
+  });
+});
+
 describe("useImageUpload", () => {
+  it("rejects SVG by default, even with an image MIME type", () => {
+    const upload = vi.fn();
+    const { result } = renderHook(() => useImageUpload({ upload }));
+
+    act(() => {
+      result.current.selectFile(new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }));
+    });
+
+    expect(result.current.status).toBe("error");
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("checks the extension by default, not only the client-reported type", () => {
+    const upload = vi.fn();
+    const { result } = renderHook(() => useImageUpload({ upload }));
+
+    act(() => {
+      result.current.selectFile(makeImageFile("page.html", "image/png"));
+    });
+
+    expect(result.current.status).toBe("error");
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("does not upload when cancelled during the resize", async () => {
+    let releaseBitmap!: () => void;
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            releaseBitmap = () => resolve({ width: 10, height: 10, close: vi.fn() });
+          }),
+      ),
+    );
+    const upload = vi.fn(() => new Promise(() => {}));
+    const { result } = renderHook(() => useImageUpload({ upload, maxWidthPx: 100 }));
+
+    act(() => {
+      result.current.selectFile(makeImageFile());
+    });
+    act(() => result.current.cancel());
+    await act(async () => releaseBitmap());
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(result.current.status).toBe("idle");
+  });
+
   it("defaults allowedMimeTypes to images and rejects a non-image file", () => {
     const upload = vi.fn();
     const { result } = renderHook(() => useImageUpload({ upload }));

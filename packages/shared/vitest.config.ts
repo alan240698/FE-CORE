@@ -1,10 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
-// First real logic (useDebounce has timer behavior that needs red/green assertions,
-// unlike Button/Table which only need visual verification via Storybook) - jsdom only
-// because @testing-library/react's renderHook needs a DOM, same as every app's own
-// vitest.config.ts.
+// jsdom: renderHook needs a DOM.
 export default defineConfig({
   plugins: [react()],
   test: {

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useWorkspaceTabs } from "./useWorkspaceTabs";
+import { clearWorkspaceTabs, useWorkspaceTabs } from "./useWorkspaceTabs";
 
 afterEach(() => {
   localStorage.clear();
@@ -56,10 +56,8 @@ describe("useWorkspaceTabs", () => {
 
     act(() => result.current.closeTab("it-ticket"));
 
-    // The hook never navigates (see its own doc comment) - it only updates which tab
-    // SHOULD be active; the real route ("it-ticket", passed back in via `pageId`)
-    // hasn't changed in this test, so the two are now expected to disagree - that
-    // disagreement is exactly what the caller's own effect is supposed to act on.
+    // The hook never navigates: the active tab now differs from the route (`pageId`), which
+    // is what the caller's effect acts on.
     expect(result.current.tabIds).toEqual(["home"]);
     expect(result.current.activeTabId).toBe("home");
   });
@@ -98,13 +96,86 @@ describe("useWorkspaceTabs", () => {
     expect(result.current.pinnedIds).toEqual(["it-ticket", "home"]);
   });
 
-  it("persists across remounts (e.g. a cross-zone hard navigation) via localStorage", () => {
-    const first = renderHook(() => useWorkspaceTabs("home"));
+  it("persists across remounts (e.g. a cross-zone hard navigation) for the same user", () => {
+    const first = renderHook(() => useWorkspaceTabs("home", "user-a"));
     act(() => first.result.current.pinPage("home"));
     first.unmount();
 
-    const second = renderHook(() => useWorkspaceTabs("home"));
+    const second = renderHook(() => useWorkspaceTabs("home", "user-a"));
 
     expect(second.result.current.pinnedIds).toEqual(["home"]);
+  });
+
+  it("keeps each user's workspace separate - no one sees another's history", () => {
+    const a = renderHook(() => useWorkspaceTabs("it-ticket", "user-a"));
+    act(() => a.result.current.pinPage("it-ticket"));
+    a.unmount();
+
+    const b = renderHook(() => useWorkspaceTabs("home", "user-b"));
+
+    expect(b.result.current.pinnedIds).toEqual([]);
+    expect(b.result.current.recentIds).toEqual(["home"]);
+  });
+
+  it("reads and stores nothing while the user is unknown", () => {
+    localStorage.setItem("archetype.workspace.v2:user-a", JSON.stringify({ pinnedIds: ["x"] }));
+
+    const { result } = renderHook(() => useWorkspaceTabs("home"));
+    act(() => result.current.pinPage("home"));
+
+    expect(result.current.pinnedIds).toEqual(["home"]);
+    expect(Object.keys(localStorage)).toEqual(["archetype.workspace.v2:user-a"]);
+  });
+
+  it("loads the user's workspace once the session is restored", () => {
+    localStorage.setItem(
+      "archetype.workspace.v2:user-a",
+      JSON.stringify({ tabIds: ["home", "it-ticket"], pinnedIds: ["it-ticket"], recentIds: [] }),
+    );
+
+    const { result, rerender } = renderHook(({ scope }) => useWorkspaceTabs("home", scope), {
+      initialProps: { scope: undefined as string | undefined },
+    });
+    expect(result.current.pinnedIds).toEqual([]);
+
+    rerender({ scope: "user-a" });
+
+    expect(result.current.pinnedIds).toEqual(["it-ticket"]);
+    expect(result.current.tabIds).toEqual(["home", "it-ticket"]);
+    expect(result.current.activeTabId).toBe("home");
+  });
+
+  it("removes the unscoped legacy workspace", () => {
+    localStorage.setItem("archetype.workspace.v1", JSON.stringify({ pinnedIds: ["x"] }));
+
+    renderHook(() => useWorkspaceTabs("home", "user-a"));
+
+    expect(localStorage.getItem("archetype.workspace.v1")).toBeNull();
+  });
+
+  it("ignores tampered stored values and caps their size", () => {
+    localStorage.setItem(
+      "archetype.workspace.v2:user-a",
+      JSON.stringify({
+        tabIds: ["home", 42, null, "home", "x".repeat(500)],
+        pinnedIds: Array.from({ length: 100 }, (_, i) => `p${i}`),
+        recentIds: "not-an-array",
+      }),
+    );
+
+    const { result } = renderHook(() => useWorkspaceTabs("home", "user-a"));
+
+    expect(result.current.tabIds).toEqual(["home"]);
+    expect(result.current.pinnedIds).toHaveLength(20);
+    expect(result.current.recentIds).toEqual(["home"]);
+  });
+
+  it("clearWorkspaceTabs removes only that user's workspace", () => {
+    localStorage.setItem("archetype.workspace.v2:user-a", "{}");
+    localStorage.setItem("archetype.workspace.v2:user-b", "{}");
+
+    clearWorkspaceTabs("user-a");
+
+    expect(Object.keys(localStorage)).toEqual(["archetype.workspace.v2:user-b"]);
   });
 });

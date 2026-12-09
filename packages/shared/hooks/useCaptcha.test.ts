@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useCaptcha } from "./useCaptcha";
+import { TURNSTILE_ORIGIN, useCaptcha } from "./useCaptcha";
 
 interface TurnstileRenderOptions {
   sitekey: string;
@@ -17,9 +17,7 @@ function stubTurnstile() {
   const reset = vi.fn();
   const remove = vi.fn();
 
-  // Pre-setting window.turnstile makes loadTurnstileScript() resolve immediately
-  // without touching the DOM/network - the script-loading path itself has no
-  // observable behavior worth testing beyond "it's skipped when already loaded".
+  // A preset window.turnstile makes loadTurnstileScript() resolve without DOM/network.
   vi.stubGlobal("turnstile", { render, reset, remove });
 
   return { render, reset, remove };
@@ -112,5 +110,30 @@ describe("useCaptcha", () => {
     unmount();
 
     expect(remove).toHaveBeenCalledWith("widget-1");
+  });
+
+  it("loads Turnstile in explicit-render mode, and reports + recovers from a failed load", async () => {
+    const turnstileScripts = () =>
+      Array.from(document.head.querySelectorAll("script")).filter((el) =>
+        el.src.startsWith(TURNSTILE_ORIGIN),
+      );
+    const first = renderHook(() => useCaptcha({ siteKey: "site-key" }));
+    act(() => first.result.current.ref(document.createElement("div")));
+
+    const [script] = turnstileScripts();
+    expect(script?.src).toContain("render=explicit");
+
+    await act(async () => {
+      script?.dispatchEvent(new Event("error"));
+    });
+    expect(first.result.current.failed).toBe(true);
+    expect(turnstileScripts()).toHaveLength(0);
+
+    // A later mount tries again instead of reusing the failed load.
+    first.unmount();
+    const second = renderHook(() => useCaptcha({ siteKey: "site-key" }));
+    act(() => second.result.current.ref(document.createElement("div")));
+    expect(turnstileScripts()).toHaveLength(1);
+    turnstileScripts().forEach((el) => el.remove());
   });
 });

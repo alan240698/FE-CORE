@@ -5,6 +5,12 @@ import { cn } from "../utils/cn";
 import { uiSubtleIcon } from "../utils/ui-surface";
 
 // -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const SEARCH_ICON_SIZE = 14;
+
+// -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------
 
@@ -26,11 +32,7 @@ export interface PanelSearchFieldProps extends Omit<
 // Component
 // -----------------------------------------------------------------------------
 
-/**
- * Search input designed for the top section of a dropdown panel.
- *
- * Presentational only: value, events and ref are controlled by the caller.
- */
+/** Search input for the top of a dropdown panel; fully controlled by the caller. */
 export function PanelSearchField({
   shortcut,
   ref,
@@ -44,9 +46,12 @@ export function PanelSearchField({
         className,
       )}
     >
-      <Search size={14} aria-hidden="true" className={uiSubtleIcon} />
+      <Search size={SEARCH_ICON_SIZE} aria-hidden="true" className={uiSubtleIcon} />
 
       <input
+        // A filter, not a form field: no browser autofill/spellcheck popups over the results.
+        autoComplete="off"
+        spellCheck={false}
         {...inputProps}
         ref={ref}
         type="text"

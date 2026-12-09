@@ -19,6 +19,7 @@ export const FOCUSABLE_SELECTOR = [
   "embed",
   "audio[controls]",
   "video[controls]",
+  "details > summary:first-of-type",
   '[contenteditable="true"]',
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
@@ -30,11 +31,8 @@ export const FOCUSABLE_SELECTOR = [
 function isFocusable(element: HTMLElement): boolean {
   if (element.tabIndex < 0) return false;
 
-  if (element.closest("[inert], [hidden]")) return false;
-
-  if (element.getAttribute("aria-hidden") === "true") {
-    return false;
-  }
+  // Ancestors too: an inert, hidden or aria-hidden subtree is out of the tab order.
+  if (element.closest("[inert], [hidden], [aria-hidden='true']")) return false;
 
   const style = window.getComputedStyle(element);
 
@@ -60,10 +58,8 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
 // -----------------------------------------------------------------------------
 
 /**
- * Keeps keyboard focus inside an active dialog.
- *
- * Initial focus and focus restoration remain the responsibility of the dialog
- * component, allowing each dialog to choose an appropriate focus target.
+ * Keeps keyboard focus inside an active dialog. Initial focus and focus restore are the
+ * dialog's job.
  */
 export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, active: boolean) {
   useEffect(() => {
@@ -77,7 +73,8 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, active
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
+      // Already handled by a nested trap (its container sits inside this one).
+      if (event.key !== "Tab" || event.defaultPrevented) return;
 
       const focusable = getFocusableElements(container);
 
@@ -114,10 +111,9 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, active
       }
     };
 
-    // Guards against infinite recursion when 2+ traps are active at once (e.g. opening
-    // CommandPalette from inside AppFrame's mobile drawer): `.focus()` dispatches
-    // `focusin` synchronously, so without this, each trap's redirect re-triggers the
-    // other's, forever, and the stack overflows (a real crash this fixed).
+    // Guards against infinite recursion with 2+ active traps (e.g. CommandPalette inside
+    // the mobile drawer): `.focus()` fires `focusin` synchronously, so each trap's redirect
+    // would re-trigger the other's until the stack overflows.
     let isRedirecting = false;
 
     const onFocusIn = (event: FocusEvent) => {

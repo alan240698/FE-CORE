@@ -16,6 +16,7 @@ const STORY_LABELS = {
   ariaLabel: "Open tabs",
   scrollLeftLabel: "Scroll tabs left",
   scrollRightLabel: "Scroll tabs right",
+  closeTabLabel: "Close tab (Delete)",
 } as const;
 
 const DECORATOR_HEIGHT = "48px";

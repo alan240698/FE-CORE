@@ -5,9 +5,7 @@ import { useState } from "react";
 export type SortDirection = "asc" | "desc";
 
 export interface UseSortOptions<T, K extends string> {
-  /** One comparator per sortable key - the hook cannot know field types, so it never
-   * guesses how to compare them; `a, b` order already encodes "asc", the hook flips it
-   * itself for "desc". */
+  /** One ascending comparator per sortable key; the hook flips it for "desc". */
   comparators: Record<K, (a: T, b: T) => number>;
   initialKey?: K;
   initialDirection?: SortDirection;
@@ -19,51 +17,51 @@ export interface UseSortResult<T, K extends string> {
   /** Same key again flips direction; a different key starts at `asc`. */
   toggleSort: (key: K) => void;
   setSort: (key: K | undefined, direction?: SortDirection) => void;
-  /** Returns a NEW sorted array (`toSorted`, never mutates `items`) when a key is
-   * chosen; returns `items` itself, same reference, when no key is chosen - an
-   * unsorted list costs nothing and stays reference-stable for the caller. */
+  /** A new sorted array (never mutates `items`); `items` itself, same reference, when
+   * no key is chosen or it has no comparator. */
   sort: (items: T[]) => T[];
 }
 
+interface SortState<K extends string> {
+  sortKey: K | undefined;
+  direction: SortDirection;
+}
+
 /**
- * Sort-key/direction bookkeeping for an already-loaded array - the caller supplies one
- * comparator per sortable column (same shape as `Array.prototype.sort`'s own
- * comparator), this hook only owns which column and which direction are active, and
- * toggling between them.
- *
- * STATUS (2026-12-07): 0 real consumer in apps/ yet - only this file's own test. See
- * usePagination.ts's own doc comment for the full rationale behind this round of
- * common hooks. TRIGGER to wire up a real consumer: any list view gets a sortable
- * column header (`TicketList` today renders tickets in server/store order only).
+ * Sort key/direction state for a loaded array. The caller supplies the comparators;
+ * the hook tracks and toggles the active key and direction.
  */
 export function useSort<T, K extends string>({
   comparators,
   initialKey,
   initialDirection = "asc",
 }: UseSortOptions<T, K>): UseSortResult<T, K> {
-  const [sortKey, setSortKey] = useState<K | undefined>(initialKey);
-  const [direction, setDirection] = useState<SortDirection>(initialDirection);
+  // One state object, so `toggleSort` can read the current key in a functional update.
+  const [{ sortKey, direction }, setState] = useState<SortState<K>>({
+    sortKey: initialKey,
+    direction: initialDirection,
+  });
 
   const setSort = (key: K | undefined, nextDirection: SortDirection = "asc") => {
-    setSortKey(key);
-    setDirection(nextDirection);
+    setState({ sortKey: key, direction: nextDirection });
   };
 
   const toggleSort = (key: K) => {
-    if (key !== sortKey) {
-      setSort(key, "asc");
-      return;
-    }
-
-    setDirection((current) => (current === "asc" ? "desc" : "asc"));
+    setState((current) =>
+      current.sortKey === key
+        ? { sortKey: key, direction: current.direction === "asc" ? "desc" : "asc" }
+        : { sortKey: key, direction: "asc" },
+    );
   };
 
   const sort = (items: T[]): T[] => {
-    if (!sortKey) return items;
+    if (sortKey === undefined) return items;
 
-    const comparator = comparators[sortKey];
+    // Missing when `comparators` changed shape at runtime (e.g. a removed column).
+    const comparator: ((a: T, b: T) => number) | undefined = comparators[sortKey];
+    if (!comparator) return items;
+
     const sign = direction === "asc" ? 1 : -1;
-
     return items.toSorted((a, b) => sign * comparator(a, b));
   };
 

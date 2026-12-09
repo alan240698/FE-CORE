@@ -2,22 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-// New (2026-12-01), not ported from the template - the template's own tab/pinned/
-// recent system (see its app/_demo/LayoutDemo.tsx) is plain React state, which does
-// not survive a real navigation. archetype-frontend's shell/it-ticket are separate
-// Next.js apps on separate origins-under-one-domain (Multi-Zones, see root
-// CLAUDE.md) - a cross-zone "tab switch" is always a full page reload, so the tab/
-// pinned/recent list must live in localStorage (shared by both zones, same origin)
-// instead of React state. First real consumers: apps/shell and apps/it-ticket's own
-// `app/providers.tsx` (≥2, satisfies the rule-of-2).
-//
-// This hook only tracks STATE (which pages are open, pinned, recently visited) - it
-// never navigates. Actually moving to a page (same-zone `router.push`, cross-zone
-// `window.location`) is the caller's job, same split as AppSidebarNavItem's own
-// `external` flag.
+// Every zone is a separate Next.js app: switching zones is a full page load, so the
+// workspace (open tabs, pins, recents) lives in localStorage (same origin = shared by
+// every zone). This hook only tracks state; navigating is the caller's job.
 
-const STORAGE_KEY = "archetype.workspace.v1";
+/** Bump the version when the stored shape changes; older keys are then ignored. */
+const STORAGE_PREFIX = "archetype.workspace.v2";
+/** The pre-v2 key: one workspace for whoever used the browser. Removed on sight. */
+const LEGACY_STORAGE_KEY = "archetype.workspace.v1";
+
+const MAX_TABS = 20;
+const MAX_PINNED = 20;
 const MAX_RECENTS = 5;
+/** Longest page id accepted from storage - real ids are short; anything else is junk. */
+const MAX_PAGE_ID_LENGTH = 100;
 
 interface WorkspaceState {
   /** Open page ids, in tab order. */
@@ -27,38 +25,58 @@ interface WorkspaceState {
   recentIds: string[];
 }
 
-function readState(fallbackPageId: string): WorkspaceState {
+function storageKey(scope: string): string {
+  return `${STORAGE_PREFIX}:${scope}`;
+}
+
+function initialState(pageId: string): WorkspaceState {
+  return { tabIds: [pageId], activeTabId: pageId, pinnedIds: [], recentIds: [] };
+}
+
+/** Only short, unique strings, at most `max` of them - stored data is untrusted. */
+function pageIds(value: unknown, max: number): string[] {
+  if (!Array.isArray(value)) return [];
+  const ids = value.filter(
+    (id): id is string =>
+      typeof id === "string" && id.length > 0 && id.length <= MAX_PAGE_ID_LENGTH,
+  );
+  return [...new Set(ids)].slice(0, max);
+}
+
+function readState(scope: string, fallbackPageId: string): WorkspaceState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw)
-      return {
-        tabIds: [fallbackPageId],
-        activeTabId: fallbackPageId,
-        pinnedIds: [],
-        recentIds: [],
-      };
-    const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
-    const tabIds =
-      Array.isArray(parsed.tabIds) && parsed.tabIds.length > 0 ? parsed.tabIds : [fallbackPageId];
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey(scope));
+    if (!raw) return initialState(fallbackPageId);
+
+    const parsed = JSON.parse(raw) as Partial<Record<keyof WorkspaceState, unknown>>;
+    const tabIds = pageIds(parsed.tabIds, MAX_TABS);
     return {
-      tabIds,
-      activeTabId: typeof parsed.activeTabId === "string" ? parsed.activeTabId : fallbackPageId,
-      pinnedIds: Array.isArray(parsed.pinnedIds) ? parsed.pinnedIds : [],
-      recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : [],
+      tabIds: tabIds.length > 0 ? tabIds : [fallbackPageId],
+      activeTabId: fallbackPageId,
+      pinnedIds: pageIds(parsed.pinnedIds, MAX_PINNED),
+      recentIds: pageIds(parsed.recentIds, MAX_RECENTS),
     };
   } catch {
-    // Storage blocked, or a stale/tampered JSON value from an older shape - an
-    // expected, non-exceptional condition (same reasoning as useStoredFlag.ts's own
-    // catch), not a bug to log: a bad stored value should never break the page.
-    return { tabIds: [fallbackPageId], activeTabId: fallbackPageId, pinnedIds: [], recentIds: [] };
+    // Storage blocked or a malformed value: start fresh, never break the page.
+    return initialState(fallbackPageId);
   }
 }
 
-function writeState(state: WorkspaceState) {
+function writeState(scope: string, state: WorkspaceState) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(storageKey(scope), JSON.stringify(state));
   } catch {
-    /* storage blocked: the workspace lasts for this tab only */
+    // Storage blocked: the workspace lasts for this page only.
+  }
+}
+
+/** Removes a user's stored workspace (call on sign-out). */
+export function clearWorkspaceTabs(scope: string): void {
+  try {
+    localStorage.removeItem(storageKey(scope));
+  } catch {
+    // Storage blocked: nothing was stored either.
   }
 }
 
@@ -66,80 +84,57 @@ function recordRecent(recentIds: string[], pageId: string): string[] {
   return [pageId, ...recentIds.filter((id) => id !== pageId)].slice(0, MAX_RECENTS);
 }
 
+/** `pageId` as the open, active and most recent page of `state`. */
+function withCurrentPage(state: WorkspaceState, pageId: string): WorkspaceState {
+  const isOpen = state.tabIds.includes(pageId);
+  if (isOpen && state.activeTabId === pageId && state.recentIds[0] === pageId) return state;
+  return {
+    ...state,
+    tabIds: isOpen ? state.tabIds : [...state.tabIds, pageId].slice(-MAX_TABS),
+    activeTabId: pageId,
+    recentIds: recordRecent(state.recentIds, pageId),
+  };
+}
+
 /**
- * The open tabs, the pinned pages and the recently visited pages, kept in
- * localStorage so they survive a real navigation (including a cross-zone one).
- * `currentPageId` is the page the app is actually showing right now (computed by the
- * caller, e.g. from `usePathname()`) - every render reconciles it into the open tabs
- * and the active tab, so a direct link, the back button, or a non-tab-strip
- * navigation all stay in sync.
+ * The open tabs, pinned pages and recently visited pages of ONE user, kept in
+ * localStorage so they survive a full page load (including a cross-zone one).
+ *
+ * `currentPageId`: the page the app shows right now - always reconciled into the tabs,
+ * so a direct link or the back button stays in sync. `scope`: who the workspace belongs
+ * to (the user id); while it is unknown (session not restored yet, signed out) nothing
+ * is read or stored, so one person never sees another's history on a shared browser.
  */
-export function useWorkspaceTabs(currentPageId: string) {
-  // Deterministic on the server and the first client render (no localStorage there) -
-  // avoids a hydration mismatch; the real stored state is read right after, below.
-  const [state, setState] = useState<WorkspaceState>(() => ({
-    tabIds: [currentPageId],
-    activeTabId: currentPageId,
-    pinnedIds: [],
-    recentIds: [],
-  }));
-  const [hydrated, setHydrated] = useState(false);
+export function useWorkspaceTabs(currentPageId: string, scope?: string) {
+  // Deterministic on the server and the first client render (no storage there).
+  const [state, setState] = useState<WorkspaceState>(() => initialState(currentPageId));
+  const [loadedScope, setLoadedScope] = useState<string | undefined>(undefined);
+
+  // Load the user's stored workspace whenever the user becomes known or changes. The
+  // stored active tab is never adopted: it may belong to another zone, and following it
+  // would navigate away (see the caller's "activeTabId !== currentPageId" effect).
+  useEffect(() => {
+    if (scope === undefined) {
+      setLoadedScope(undefined);
+      setState(initialState(currentPageId));
+      return;
+    }
+    setState(withCurrentPage(readState(scope, currentPageId), currentPageId));
+    setLoadedScope(scope);
+    // Only on a scope change - page changes are reconciled by the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scope changes only
+  }, [scope]);
 
   useEffect(() => {
-    const stored = readState(currentPageId);
-    // `stored.activeTabId` is whatever page was active LAST, possibly in the OTHER
-    // zone (localStorage is shared cross-zone, see this hook's own doc comment) - it
-    // must never be adopted as-is here. Doing so used to open a 1-render window where
-    // this hook reported a foreign `activeTabId` before the reconciliation effect
-    // below corrected it back; the caller's own "redirect when activeTabId !==
-    // currentPageId" effect (providers.tsx) could act on that transient wrong value
-    // first and hard-navigate away (`window.location.href`) - a real, reproduced
-    // infinite shell<->it-ticket redirect loop. Normalizing it to `currentPageId`
-    // immediately, in this same first update, closes that window entirely.
-    const tabIds = stored.tabIds.includes(currentPageId)
-      ? stored.tabIds
-      : [...stored.tabIds, currentPageId];
-    // The page showing right now is, by definition, the most recently visited one -
-    // recorded here too (not just by the reconciliation effect below), so the very
-    // first page of a fresh session is never missing from `recentIds`.
-    setState({
-      ...stored,
-      tabIds,
-      activeTabId: currentPageId,
-      recentIds: recordRecent(stored.recentIds, currentPageId),
-    });
-    setHydrated(true);
-    // Only on mount - `currentPageId` changes afterwards are reconciled by the effect below instead.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Keeps the open tabs/active tab/recents in sync with whatever page is really showing.
-  useEffect(() => {
-    if (!hydrated) return;
-    setState((prev) => {
-      const tabIds = prev.tabIds.includes(currentPageId)
-        ? prev.tabIds
-        : [...prev.tabIds, currentPageId];
-      if (prev.activeTabId === currentPageId && tabIds === prev.tabIds) return prev;
-      return {
-        ...prev,
-        tabIds,
-        activeTabId: currentPageId,
-        recentIds: recordRecent(prev.recentIds, currentPageId),
-      };
-    });
-  }, [currentPageId, hydrated]);
+    setState((prev) => withCurrentPage(prev, currentPageId));
+  }, [currentPageId]);
 
   useEffect(() => {
-    if (hydrated) writeState(state);
-  }, [state, hydrated]);
+    if (scope !== undefined && loadedScope === scope) writeState(scope, state);
+  }, [state, scope, loadedScope]);
 
-  // Closing a tab only updates which tab SHOULD be active - it does not navigate.
-  // When the closed tab was the active one, `activeTabId` now points at its neighbour
-  // while `currentPageId` (the real route) hasn't changed yet; the caller's own
-  // effect (comparing `activeTabId` to `currentPageId`) is what actually navigates
-  // there, same as any other "open this page" action - see this hook's own doc
-  // comment for why navigation is never done inside this package.
+  // Closing the active tab only moves `activeTabId` to a neighbour; the caller's effect
+  // performs the navigation.
   const closeTab = useCallback((pageId: string) => {
     setState((prev) => {
       if (prev.tabIds.length <= 1) return prev;
@@ -156,7 +151,9 @@ export function useWorkspaceTabs(currentPageId: string) {
 
   const pinPage = useCallback((pageId: string) => {
     setState((prev) =>
-      prev.pinnedIds.includes(pageId) ? prev : { ...prev, pinnedIds: [...prev.pinnedIds, pageId] },
+      prev.pinnedIds.includes(pageId) || prev.pinnedIds.length >= MAX_PINNED
+        ? prev
+        : { ...prev, pinnedIds: [...prev.pinnedIds, pageId] },
     );
   }, []);
 

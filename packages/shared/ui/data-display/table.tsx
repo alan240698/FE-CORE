@@ -28,7 +28,7 @@ export function Table({ className, ...props }: TableProps) {
 export function TableHeader({ className, ...props }: TableHeaderProps) {
   return (
     <thead
-      className={cn("border-b border-neutral-200 font-display text-neutral-900", className)}
+      className={cn("border-b border-line font-display text-neutral-900", className)}
       {...props}
     />
   );

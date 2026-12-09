@@ -127,4 +127,83 @@ describe("useChunkUpload", () => {
     expect(result.current.error).toBeNull();
     expect(result.current.progress).toBe(0);
   });
+
+  it.each([0, -1, Number.NaN, 1.5])(
+    "fails fast without calling init for chunkSizeBytes=%s",
+    (chunkSizeBytes) => {
+      const init = vi.fn(async () => ({ uploadId: "x" }));
+      const uploadChunk = vi.fn(async () => ({ complete: true }));
+      const onError = vi.fn();
+
+      const { result } = renderHook(() =>
+        useChunkUpload({ chunkSizeBytes, init, uploadChunk, onError }),
+      );
+
+      act(() => result.current.start(makeFile(10)));
+
+      expect(result.current.status).toBe("error");
+      expect(result.current.error).toBeInstanceOf(RangeError);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(init).not.toHaveBeenCalled();
+    },
+  );
+
+  it("fails when the server never confirms the upload as complete", async () => {
+    const init = vi.fn(async () => ({ uploadId: "upload-1" }));
+    const uploadChunk = vi.fn(async () => ({ complete: false }));
+    const onSuccess = vi.fn();
+
+    const { result } = renderHook(() =>
+      useChunkUpload({ chunkSizeBytes: 10, init, uploadChunk, onSuccess }),
+    );
+
+    act(() => result.current.start(makeFile(20)));
+
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("a second start() aborts the first upload and ignores its late result", async () => {
+    const initSignals: AbortSignal[] = [];
+    const initResolvers: ((value: { uploadId: string }) => void)[] = [];
+    const init = vi.fn(
+      (_file: File, signal: AbortSignal) =>
+        new Promise<{ uploadId: string }>((resolve) => {
+          initSignals.push(signal);
+          initResolvers.push(resolve);
+        }),
+    );
+    const uploadChunk = vi.fn(async () => ({ complete: true }));
+    const onSuccess = vi.fn();
+
+    const { result } = renderHook(() =>
+      useChunkUpload({ chunkSizeBytes: 10, init, uploadChunk, onSuccess }),
+    );
+
+    act(() => result.current.start(makeFile(10)));
+    act(() => result.current.start(makeFile(10)));
+
+    expect(initSignals[0]?.aborted).toBe(true);
+
+    await act(async () => initResolvers[0]?.({ uploadId: "stale" }));
+    expect(result.current.status).toBe("uploading");
+
+    await act(async () => initResolvers[1]?.({ uploadId: "fresh" }));
+
+    await waitFor(() => expect(result.current.status).toBe("success"));
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith("fresh");
+    expect(uploadChunk).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancel() returns to idle at once, even while init ignores the signal", () => {
+    const init = vi.fn(() => new Promise<{ uploadId: string }>(() => {}));
+    const uploadChunk = vi.fn(async () => ({ complete: true }));
+
+    const { result } = renderHook(() => useChunkUpload({ chunkSizeBytes: 10, init, uploadChunk }));
+
+    act(() => result.current.start(makeFile(10)));
+    act(() => result.current.cancel());
+
+    expect(result.current.status).toBe("idle");
+  });
 });

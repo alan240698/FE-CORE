@@ -7,6 +7,8 @@ import type { KeyboardEvent, MouseEvent, RefObject } from "react";
 import { Box } from "../atoms/box";
 import { Button } from "../atoms/button";
 import { Typography } from "../atoms/typography";
+import { Menu, MenuItem } from "../overlays/menu";
+import type { MenuPoint } from "../overlays/menu";
 import { cn } from "../utils/cn";
 import { uiDividerLine, uiFocusRing, uiMutedIcon } from "../utils/ui-surface";
 
@@ -16,6 +18,20 @@ import { uiDividerLine, uiFocusRing, uiMutedIcon } from "../utils/ui-surface";
 
 const SCROLL_STEP = 200;
 const SCROLL_THRESHOLD = 1;
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+const TAB_ICON_SIZE = 14;
+const TAB_ICON_STROKE_WIDTH = 1.75;
+const CONTEXT_MENU_MIN_WIDTH = 208;
+const MIDDLE_BUTTON = 1;
+
+const TAB_SELECTOR = '[role="tab"]';
+const ORIGIN: MenuPoint = { x: 0, y: 0 };
+
+// Keys a tab handles: arrows/Home/End move focus (manual activation, since activating
+// navigates), Enter/Space activate, Delete/Backspace close.
+const CLOSE_KEYS = new Set(["Delete", "Backspace"]);
+const ACTIVATE_KEYS = new Set(["Enter", " "]);
 
 const TAB_STYLES = {
   container: cn(
@@ -46,13 +62,6 @@ const TAB_TONE = {
 
 const SCROLL_BUTTON_CLASS = uiMutedIcon;
 
-const CONTEXT_MENU_STYLES = {
-  backdrop: "fixed inset-0 z-40",
-  container:
-    "fixed z-50 flex w-52 flex-col rounded-md border border-neutral-200 bg-surface-card p-1 shadow-md",
-  action: "h-7 justify-start px-2 font-normal",
-} as const;
-
 // -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------
@@ -73,34 +82,36 @@ export interface TabStripProps {
   activeId: string;
   onActivate: (id: string) => void;
   onClose: (id: string) => void;
+  /** Right-click (or the context-menu key / Shift+F10 on a focused tab) entries. */
   contextActions?: (tabId: string) => TabStripAction[];
   ariaLabel: string;
   scrollLeftLabel: string;
   scrollRightLabel: string;
+  /** Tooltip of a tab's close "x", e.g. "Close tab (Delete)". The "x" is pointer-only;
+   * keyboard users press Delete on the tab, which `aria-keyshortcuts` announces. */
+  closeTabLabel?: string;
 }
 
 interface MenuState {
   tabId: string;
-  x: number;
-  y: number;
+  tabLabel: string;
+  point: MenuPoint;
 }
 
 interface TabProps {
   tab: TabStripTab;
   active: boolean;
+  /** Roving tabindex: the one tab Tab lands on. */
+  focusable: boolean;
+  closeTabLabel?: string;
   onActivate: (id: string) => void;
   onClose: (id: string) => void;
-  onContextMenu?: (event: MouseEvent) => void;
+  onKeyboardClose: (id: string) => void;
+  onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
 }
 
 interface TabDividerProps {
   lit: boolean;
-}
-
-interface TabContextMenuProps {
-  menu: MenuState;
-  actions: TabStripAction[];
-  onClose: () => void;
 }
 
 interface ScrollButtonProps {
@@ -125,12 +136,43 @@ function getTabKey(tab: TabStripTab) {
   return tab.id;
 }
 
-function getTabContextMenuState(event: MouseEvent, tabId: string): MenuState {
-  return {
-    tabId,
-    x: event.clientX,
-    y: event.clientY,
-  };
+/** The pointer, or under the tab when opened from the keyboard (no pointer position). */
+function getContextMenuPoint(event: MouseEvent<HTMLElement>): MenuPoint {
+  if (event.clientX !== 0 || event.clientY !== 0) {
+    return { x: event.clientX, y: event.clientY };
+  }
+
+  const rect = event.currentTarget.getBoundingClientRect();
+  return { x: rect.left, y: rect.bottom };
+}
+
+function getTabElements(strip: HTMLElement | null): HTMLElement[] {
+  return strip ? Array.from(strip.querySelectorAll<HTMLElement>(TAB_SELECTOR)) : [];
+}
+
+/** `dataset` lookup, not a `[data-tab-id="..."]` selector: an id may hold quotes. */
+function findTabElement(strip: HTMLElement | null, id: string): HTMLElement | undefined {
+  return getTabElements(strip).find((element) => element.dataset.tabId === id);
+}
+
+/** Index of the tab an arrow/Home/End key moves focus to, or null for other keys. */
+function getFocusTargetIndex(key: string, current: number, count: number): number | null {
+  switch (key) {
+    case "ArrowRight":
+      return (current + 1) % count;
+    case "ArrowLeft":
+      return (current - 1 + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
 // -----------------------------------------------------------------------------
@@ -191,19 +233,28 @@ function useScrollEdges(strip: RefObject<HTMLDivElement | null>, tabCount: numbe
  * One tab with its label, optional icon and close affordance.
  * Delete/Backspace closes the focused tab.
  */
-function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
+function Tab({
+  tab,
+  active,
+  focusable,
+  closeTabLabel,
+  onActivate,
+  onClose,
+  onKeyboardClose,
+  onContextMenu,
+}: TabProps) {
   const tone = getTabTone(active);
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Enter" || event.key === " ") {
+    if (ACTIVATE_KEYS.has(event.key)) {
       event.preventDefault();
       onActivate(tab.id);
       return;
     }
 
-    if (event.key === "Delete" || event.key === "Backspace") {
+    if (CLOSE_KEYS.has(event.key)) {
       event.preventDefault();
-      onClose(tab.id);
+      onKeyboardClose(tab.id);
     }
   };
 
@@ -212,23 +263,21 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
     onClose(tab.id);
   };
 
+  // No autoscroll cursor on middle-press; the release (auxclick) closes the tab.
   const handleMouseDown = (event: MouseEvent) => {
-    if (event.button === 1) {
-      event.preventDefault();
-    }
+    if (event.button === MIDDLE_BUTTON) event.preventDefault();
   };
 
   const handleAuxClick = (event: MouseEvent) => {
-    if (event.button === 1) {
-      onClose(tab.id);
-    }
+    if (event.button === MIDDLE_BUTTON) onClose(tab.id);
   };
 
   return (
     <Box
       role="tab"
       aria-selected={active}
-      tabIndex={0}
+      aria-keyshortcuts="Delete"
+      tabIndex={focusable ? 0 : -1}
       title={tab.label}
       data-tab-id={tab.id}
       className={cn(TAB_STYLES.container, tone.box)}
@@ -241,8 +290,8 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
       <Box as="span" className={cn(TAB_STYLES.content, tone.text)}>
         {tab.icon && (
           <tab.icon
-            size={14}
-            strokeWidth={1.75}
+            size={TAB_ICON_SIZE}
+            strokeWidth={TAB_ICON_STROKE_WIDTH}
             aria-hidden
             className={cn(TAB_STYLES.icon, tone.text)}
           />
@@ -259,9 +308,12 @@ function Tab({ tab, active, onActivate, onClose, onContextMenu }: TabProps) {
         </Typography>
       </Box>
 
+      {/* A tab's content is presentational (no focusable children), so the "x" is
+          pointer-only; the keyboard uses Delete. */}
       <Box
         as="span"
         aria-hidden
+        title={closeTabLabel}
         className={cn(
           TAB_STYLES.closeButton,
           tone.closeIcon,
@@ -304,52 +356,6 @@ function ScrollButton({ direction, label, onClick }: ScrollButtonProps) {
 }
 
 // -----------------------------------------------------------------------------
-// Context menu
-// -----------------------------------------------------------------------------
-
-/** Right-click menu positioned at the pointer. */
-function TabContextMenu({ menu, actions, onClose }: TabContextMenuProps) {
-  const handleBackdropContextMenu = (event: MouseEvent) => {
-    event.preventDefault();
-    onClose();
-  };
-
-  return (
-    <>
-      <Box
-        className={CONTEXT_MENU_STYLES.backdrop}
-        onClick={onClose}
-        onContextMenu={handleBackdropContextMenu}
-      />
-
-      <Box
-        role="menu"
-        className={CONTEXT_MENU_STYLES.container}
-        style={{
-          left: menu.x,
-          top: menu.y,
-        }}
-      >
-        {actions.map((action) => (
-          <Button
-            key={action.label}
-            variant="ghost"
-            role="menuitem"
-            className={CONTEXT_MENU_STYLES.action}
-            onClick={() => {
-              action.onSelect();
-              onClose();
-            }}
-          >
-            {action.label}
-          </Button>
-        ))}
-      </Box>
-    </>
-  );
-}
-
-// -----------------------------------------------------------------------------
 // Main component
 // -----------------------------------------------------------------------------
 
@@ -363,6 +369,7 @@ export function TabStrip({
   ariaLabel,
   scrollLeftLabel,
   scrollRightLabel,
+  closeTabLabel,
 }: TabStripProps) {
   const strip = useRef<HTMLDivElement>(null);
 
@@ -372,12 +379,16 @@ export function TabStrip({
 
   const menuActions = menu && contextActions ? contextActions(menu.tabId) : [];
 
+  // Roving tabindex lands on the active tab, or the first one if none is active.
+  const hasActiveTab = tabs.some((tab) => tab.id === activeId);
+  const focusableId = hasActiveTab ? activeId : tabs[0]?.id;
+
   // ---------------------------------------------------------------------------
   // Effects
   // ---------------------------------------------------------------------------
 
   useEffect(() => {
-    strip.current?.querySelector(`[data-tab-id="${activeId}"]`)?.scrollIntoView({
+    findTabElement(strip.current, activeId)?.scrollIntoView({
       inline: "nearest",
       block: "nearest",
     });
@@ -392,15 +403,35 @@ export function TabStrip({
 
     strip.current?.scrollBy({
       left: offset,
-      behavior: "smooth",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
   };
 
-  const handleContextMenu = (event: MouseEvent, tabId: string) => {
+  const handleTablistKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const elements = getTabElements(strip.current);
+    const current = elements.indexOf(event.target as HTMLElement);
+    if (current < 0) return;
+
+    const target = getFocusTargetIndex(event.key, current, elements.length);
+    if (target === null) return;
+
+    event.preventDefault();
+    elements[target]?.focus();
+  };
+
+  // The focused tab disappears: hand focus to its neighbour before closing it.
+  const handleKeyboardClose = (id: string) => {
+    const index = tabs.findIndex((tab) => tab.id === id);
+    const neighbour = tabs[index + 1] ?? tabs[index - 1];
+    if (neighbour) findTabElement(strip.current, neighbour.id)?.focus();
+    onClose(id);
+  };
+
+  const handleContextMenu = (event: MouseEvent<HTMLElement>, tab: TabStripTab) => {
     if (!contextActions) return;
 
     event.preventDefault();
-    setMenu(getTabContextMenuState(event, tabId));
+    setMenu({ tabId: tab.id, tabLabel: tab.label, point: getContextMenuPoint(event) });
   };
 
   const handleCloseMenu = () => {
@@ -425,7 +456,9 @@ export function TabStrip({
         ref={strip}
         role="tablist"
         aria-label={ariaLabel}
+        aria-orientation="horizontal"
         className="flex h-full min-w-0 items-center overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onKeyDown={handleTablistKeyDown}
       >
         {tabs.map((tab, index) => {
           const active = tab.id === activeId;
@@ -439,10 +472,13 @@ export function TabStrip({
               <Tab
                 tab={tab}
                 active={active}
+                focusable={tab.id === focusableId}
+                closeTabLabel={closeTabLabel}
                 onActivate={onActivate}
                 onClose={onClose}
+                onKeyboardClose={handleKeyboardClose}
                 onContextMenu={
-                  contextActions ? (event) => handleContextMenu(event, tab.id) : undefined
+                  contextActions ? (event) => handleContextMenu(event, tab) : undefined
                 }
               />
             </Fragment>
@@ -458,9 +494,19 @@ export function TabStrip({
         />
       )}
 
-      {menu && menuActions.length > 0 && (
-        <TabContextMenu menu={menu} actions={menuActions} onClose={handleCloseMenu} />
-      )}
+      <Menu
+        open={menu !== null && menuActions.length > 0}
+        onClose={handleCloseMenu}
+        point={menu?.point ?? ORIGIN}
+        ariaLabel={menu?.tabLabel ?? ""}
+        minWidth={CONTEXT_MENU_MIN_WIDTH}
+      >
+        {menuActions.map((action) => (
+          <MenuItem key={action.label} onSelect={action.onSelect}>
+            {action.label}
+          </MenuItem>
+        ))}
+      </Menu>
     </Box>
   );
 }

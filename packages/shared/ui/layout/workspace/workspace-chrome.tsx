@@ -6,7 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { pickMessages, useLocale } from "@archetype/i18n";
 import { clearCache } from "../../../hooks/useCache";
-import { useWorkspaceTabs } from "../../../hooks/useWorkspaceTabs";
+import { clearWorkspaceTabs, useWorkspaceTabs } from "../../../hooks/useWorkspaceTabs";
 import { Button } from "../../atoms/button";
 import { uiMutedIcon } from "../../utils/ui-surface";
 import type { CommandPaletteItem } from "../../overlays/command-palette";
@@ -57,6 +57,9 @@ export interface WorkspaceChromeProps {
   router: WorkspaceRouter;
   /** The signed-in user's name; the guest wording when absent. */
   accountName?: string;
+  /** The signed-in user's id: scopes the stored tabs/pins/recents to that user. Unknown =
+   * nothing is read or stored (no one sees another person's history). */
+  accountId?: string;
   /**
    * Which pages to offer (the shape of core's `MenuGrants`): a Set = only those paths;
    * `null` = not known yet / refused - only always-visible pages; `undefined` = no
@@ -64,7 +67,8 @@ export interface WorkspaceChromeProps {
    * current page always show. Hiding a link is UX only; the backend authorizes calls.
    */
   grantedPaths?: ReadonlySet<string> | null;
-  /** Shows a sign-out button; the chrome also clears the shared `useCache` store. */
+  /** Shows a sign-out button; the chrome also clears `useCache` and this user's stored
+   * workspace. */
   onSignOut?: () => void;
   children: ReactNode;
 }
@@ -97,6 +101,7 @@ export function WorkspaceChrome({
   currentPageId,
   router,
   accountName,
+  accountId,
   grantedPaths,
   onSignOut,
   children,
@@ -134,7 +139,7 @@ export function WorkspaceChrome({
     if (page) navigateTo(page);
   };
 
-  const workspace = useWorkspaceTabs(currentPageId);
+  const workspace = useWorkspaceTabs(currentPageId, accountId);
 
   // Closing the active tab only moves `activeTabId`; this effect performs the navigation.
   useEffect(() => {
@@ -211,6 +216,7 @@ export function WorkspaceChrome({
                     className={uiMutedIcon}
                     onClick={() => {
                       clearCache();
+                      if (accountId !== undefined) clearWorkspaceTabs(accountId);
                       onSignOut();
                     }}
                   />
@@ -295,6 +301,7 @@ export function WorkspaceChrome({
             ariaLabel={t.tabsAriaLabel}
             scrollLeftLabel={t.scrollTabsLeftLabel}
             scrollRightLabel={t.scrollTabsRightLabel}
+            closeTabLabel={t.closeTabLabel}
           />
         </AppHeader>
       }

@@ -31,6 +31,7 @@ function renderNavigationButton(
       iconOnly
       icon={<Menu />}
       aria-label={openNavigationLabel}
+      aria-haspopup="dialog"
       aria-expanded={frame.sidebarOpen}
       className={cn(uiMutedIcon, "md:hidden")}
       onClick={frame.openSidebar}

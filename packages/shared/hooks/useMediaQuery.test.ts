@@ -49,4 +49,37 @@ describe("useMediaQuery", () => {
 
     expect(result.current).toBe(true);
   });
+
+  it("subscribes once, not again on every render", () => {
+    const list = stubMatchMedia(false);
+    const add = vi.spyOn(list, "addEventListener");
+    const remove = vi.spyOn(list, "removeEventListener");
+
+    const { rerender } = renderHook(() => useMediaQuery("(min-width: 768px)"));
+    rerender();
+    rerender();
+
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("shares one listener per query and removes it with the last subscriber", () => {
+    const list = stubMatchMedia(false);
+    const add = vi.spyOn(list, "addEventListener");
+    const remove = vi.spyOn(list, "removeEventListener");
+
+    const a = renderHook(() => useMediaQuery("(min-width: 1024px)"));
+    const b = renderHook(() => useMediaQuery("(min-width: 1024px)"));
+    expect(add).toHaveBeenCalledTimes(1);
+
+    list.matches = true;
+    act(() => list.fire());
+    expect(a.result.current).toBe(true);
+    expect(b.result.current).toBe(true);
+
+    a.unmount();
+    expect(remove).not.toHaveBeenCalled();
+    b.unmount();
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
 });

@@ -72,4 +72,37 @@ describe("useSort", () => {
 
     expect(rows).toEqual(original);
   });
+
+  it("two toggleSort calls in one batch see each other (asc, then desc)", () => {
+    const { result } = renderHook(() => useSort<Row, keyof typeof comparators>({ comparators }));
+
+    act(() => {
+      result.current.toggleSort("age");
+      result.current.toggleSort("age");
+    });
+
+    expect(result.current.sortKey).toBe("age");
+    expect(result.current.direction).toBe("desc");
+  });
+
+  it("sorts by an empty-string key instead of treating it as no key", () => {
+    const byEmpty = { "": (a: Row, b: Row) => a.age - b.age };
+    const { result } = renderHook(() =>
+      useSort<Row, keyof typeof byEmpty>({ comparators: byEmpty, initialKey: "" }),
+    );
+
+    expect(result.current.sort(rows).map((r) => r.id)).toEqual(["a", "c", "b"]);
+  });
+
+  it("returns items unchanged when the active key has no comparator", () => {
+    const { result, rerender } = renderHook(
+      ({ current }: { current: Record<string, (a: Row, b: Row) => number> }) =>
+        useSort<Row, string>({ comparators: current, initialKey: "age" }),
+      { initialProps: { current: comparators as Record<string, (a: Row, b: Row) => number> } },
+    );
+
+    rerender({ current: { name: comparators.name } });
+
+    expect(result.current.sort(rows)).toBe(rows);
+  });
 });

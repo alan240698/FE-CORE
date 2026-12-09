@@ -13,11 +13,7 @@ export type AsProp<C extends React.ElementType> = {
 /** Removes props owned by the component from the underlying element props. */
 export type PropsToOmit<C extends React.ElementType, P> = keyof (AsProp<C> & P);
 
-/**
- * Combines component-owned props with the props of the selected element.
- *
- * The component's own props take precedence over conflicting element props.
- */
+/** Component props merged with the element's props; component props win on conflict. */
 export type PolymorphicComponentProp<
   C extends React.ElementType,
   Props = object,
@@ -35,11 +31,7 @@ export type PolymorphicComponentPropWithRef<
   ref?: PolymorphicRef<C>;
 };
 
-/**
- * Public generic signature of a polymorphic component.
- *
- * Preserves own props and element-specific props when using `as`.
- */
+/** Public generic signature of a polymorphic component (keeps element props for `as`). */
 export type PolymorphicComponent<DefaultElement extends React.ElementType, OwnProps> = {
   <C extends React.ElementType = DefaultElement>(
     props: PolymorphicComponentPropWithRef<C, OwnProps>,
@@ -60,18 +52,14 @@ export type PolymorphicRender<DefaultElement extends React.ElementType, OwnProps
 // Helpers
 // -----------------------------------------------------------------------------
 
-/**
- * Wraps React.forwardRef while preserving the generic `as` prop.
- *
- * React.forwardRef normally erases the generic element parameter.
- * This helper restores the public polymorphic component signature.
- */
-export function forwardPolymorphicRef<
-  DefaultElement extends React.ElementType,
-  OwnProps,
-  Component = PolymorphicComponent<DefaultElement, OwnProps>,
->(render: PolymorphicRender<DefaultElement, OwnProps>): Component {
+/** React.forwardRef that keeps the generic `as` parameter (forwardRef erases it). */
+export function forwardPolymorphicRef<DefaultElement extends React.ElementType, OwnProps>(
+  render: PolymorphicRender<DefaultElement, OwnProps>,
+): PolymorphicComponent<DefaultElement, OwnProps> {
+  // forwardRef's types are not generic over the element: the generic render must be
+  // widened to its plain signature, and the result narrowed back to the generic call
+  // signature it really has at runtime. Neither type overlaps the other, hence `unknown`.
   return forwardRef(
     render as unknown as React.ForwardRefRenderFunction<unknown, object>,
-  ) as unknown as Component;
+  ) as unknown as PolymorphicComponent<DefaultElement, OwnProps>;
 }

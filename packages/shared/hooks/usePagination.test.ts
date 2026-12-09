@@ -52,7 +52,7 @@ describe("usePagination", () => {
     act(() => result.current.nextPage());
     expect(result.current.page).toBe(3);
 
-    // Already on the last page - stepping further does not go past it.
+    // Already on the last page: stays there.
     act(() => result.current.nextPage());
     expect(result.current.page).toBe(3);
 
@@ -99,6 +99,61 @@ describe("usePagination", () => {
     rerender({ totalItems: 12 });
 
     expect(result.current.totalPages).toBe(2);
+    expect(result.current.page).toBe(2);
+  });
+
+  it.each([0, -5, Number.NaN, 0.5])("falls back to the default page size for %s", (size) => {
+    const { result } = renderHook(() => usePagination({ totalItems: 100, initialPageSize: size }));
+
+    expect(result.current.pageSize).toBe(20);
+    expect(result.current.totalPages).toBe(5);
+    expect(result.current.endIndex).toBe(20);
+  });
+
+  it("treats a NaN or negative totalItems as 0", () => {
+    for (const totalItems of [Number.NaN, -3]) {
+      const { result } = renderHook(() => usePagination({ totalItems, initialPageSize: 10 }));
+
+      expect(result.current.totalPages).toBe(1);
+      expect(result.current.startIndex).toBe(0);
+      expect(result.current.endIndex).toBe(0);
+    }
+  });
+
+  it("normalizes a NaN or fractional page", () => {
+    const { result } = renderHook(() => usePagination({ totalItems: 50, initialPageSize: 10 }));
+
+    act(() => result.current.goToPage(2.7));
+    expect(result.current.page).toBe(2);
+    expect(result.current.startIndex).toBe(10);
+
+    act(() => result.current.goToPage(Number.NaN));
+    expect(result.current.page).toBe(1);
+  });
+
+  it("two nextPage calls in one batch move two pages", () => {
+    const { result } = renderHook(() => usePagination({ totalItems: 50, initialPageSize: 10 }));
+
+    act(() => {
+      result.current.nextPage();
+      result.current.nextPage();
+    });
+
+    expect(result.current.page).toBe(3);
+  });
+
+  it("nextPage on the last page does not jump ahead once more items arrive", () => {
+    const { result, rerender } = renderHook(
+      ({ totalItems }) => usePagination({ totalItems, initialPageSize: 10 }),
+      { initialProps: { totalItems: 20 } },
+    );
+
+    act(() => result.current.nextPage());
+    act(() => result.current.nextPage());
+    expect(result.current.page).toBe(2);
+
+    rerender({ totalItems: 50 });
+
     expect(result.current.page).toBe(2);
   });
 });

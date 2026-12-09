@@ -49,13 +49,8 @@ describe("useThrottle", () => {
   });
 
   it("cancels the STALE pending timer on every re-render within the same window - exactly 1 timer is ever pending, not 1 per rerender", () => {
-    // This is what the previous test's final-value check cannot prove on its own:
-    // React 18 auto-batches every setState that fires within the same
-    // vi.advanceTimersByTime() tick, so even WITHOUT clearTimeout, 3 stale timers all
-    // targeting the same t=100 would still collapse to the same end result ("d") -
-    // the bug clearTimeout prevents is 3 pending timers instead of 1, not a wrong
-    // final value in this specific scenario. vi.getTimerCount() checks the thing that
-    // actually distinguishes "cleaned up" from "not cleaned up".
+    // React batches setStates in one advanceTimersByTime() tick, so 3 stale timers would
+    // still end at "d". Only the pending timer count proves cleanup.
     const { rerender } = renderHook(({ value }) => useThrottle(value, 100), {
       initialProps: { value: "a" },
     });

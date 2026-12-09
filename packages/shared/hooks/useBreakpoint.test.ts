@@ -3,10 +3,8 @@ import { renderHook, act } from "@testing-library/react";
 import { useBreakpoint } from "./useBreakpoint";
 
 /**
- * jsdom does not implement `window.matchMedia` at all - every test in this file
- * provides its own minimal, real `MediaQueryList`-shaped mock (addEventListener/
- * removeEventListener + a way to fire a "change" event), not a loose stub, so the
- * hook's actual event-wiring code path is exercised, not just its initial read.
+ * jsdom lacks `window.matchMedia`; each test supplies a MediaQueryList-shaped mock that
+ * can fire "change", so the hook's event wiring is exercised, not just its first read.
  */
 function mockMatchMedia(initiallyMatches: boolean) {
   const listeners = new Set<(event: MediaQueryListEvent) => void>();
@@ -41,14 +39,8 @@ describe("useBreakpoint", () => {
     vi.unstubAllGlobals();
   });
 
-  // NOTE: `renderHook` (React Testing Library) renders on the client from the start,
-  // unlike a real browser, where React hydrates against server-rendered HTML first.
-  // So this test harness cannot observe the "false" server/first-paint value the way a
-  // real hydration pass would (`useSyncExternalStore`'s `getServerSnapshot` path, used
-  // via `useMediaQuery`'s `serverValue` argument, is reviewed at the source instead -
-  // see useBreakpoint.ts's own doc comment). What IS tested below is the part that
-  // both environments share: the value is read via matchMedia, with the correct
-  // query, and stays in sync.
+  // `renderHook` renders client-side from the start, so the server/first-paint `false`
+  // can't be observed here. Tested: the right query is read and stays in sync.
 
   it("corrects to the real value right after mount (post-effect)", async () => {
     const { mql } = mockMatchMedia(true);

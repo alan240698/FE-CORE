@@ -56,8 +56,8 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
    `headers()` that redefines one fails the build). The **CSP** is nonce-based and set
    per request by each app's `proxy.ts` through `createAppProxy()` from
    `@archetype/core/proxy` — scripts run only with that request's nonce (no
-   `'unsafe-inline'`). Extra image hosts go in the `CSP_IMG_SRC` runtime env, nowhere
-   else.
+   `'unsafe-inline'`). Extra hosts go in the `CSP_IMG_SRC` / `CSP_CONNECT_SRC` /
+   `CSP_FRAME_SRC` runtime env vars, nowhere else.
    9b. **Every app has a `proxy.ts` built on `createAppProxy()`**: it also sends an
    anonymous visitor of a non-public page to `/login?returnTo=...` (an optimistic
    session-cookie check; `useWorkspaceSession()` catches a session that ends later).

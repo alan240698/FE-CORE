@@ -6,6 +6,11 @@ export { checkSignIn } from "./proxy/sessionGuard";
 export {
   buildContentSecurityPolicy,
   createNonce,
-  parseImageSources,
+  CSP_EXTRA_SOURCE_ENV,
+  parseCspSources,
+  readCspExtraSources,
 } from "./proxy/contentSecurityPolicy";
-export type { ContentSecurityPolicyOptions } from "./proxy/contentSecurityPolicy";
+export type {
+  ContentSecurityPolicyOptions,
+  CspExtraDirective,
+} from "./proxy/contentSecurityPolicy";

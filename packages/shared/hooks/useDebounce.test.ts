@@ -42,11 +42,8 @@ describe("useDebounce", () => {
     });
     rerender({ value: "abcd" }); // must cancel the "abc" timer, schedule a new one for t=500
 
-    // t=300: if the FIRST ("ab") timer was not cancelled, it fires here and the value
-    // becomes the STALE "ab" - this is the exact moment that distinguishes real
-    // debounce (cleanup cancels stale timers) from "last write wins eventually" (every
-    // stale timer still fires, just overwritten later by the final one - same end
-    // result, wrong intermediate state).
+    // t=300: an uncancelled "ab" timer would fire here and show the stale "ab" - the
+    // end value alone can't tell real debounce apart.
     act(() => {
       vi.advanceTimersByTime(100);
     });

@@ -1,15 +1,24 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useId, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Typography } from "../atoms/typography";
 import { cn } from "../utils/cn";
 import { CONTROL_SIZE } from "../utils/control-size";
 import { uiControl, uiControlShadow, uiOverlayPanel, uiScrimBackdrop } from "../utils/ui-surface";
+import { getNextListIndex } from "./list-navigation";
 import { PanelSearchField } from "./panel-search-field";
-import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { foldSearchText, includesEveryWord, toSearchWords } from "./search-text";
+import { useModalDialog } from "./use-modal-dialog";
+
+// -----------------------------------------------------------------------------
+// Constants
+// -----------------------------------------------------------------------------
+
+const TRIGGER_ICON_SIZE = 14;
+const COLLAPSED_TRIGGER_ICON_SIZE = 15;
 
 // -----------------------------------------------------------------------------
 // Types
@@ -32,6 +41,7 @@ export interface CommandPaletteLabels {
   searchLabel: string;
   resultsLabel: string;
   placeholder: string;
+  /** Shown and announced when nothing matches. */
   emptyMessage: string;
   escapeHint: string;
 }
@@ -44,22 +54,64 @@ interface CommandPaletteProps {
   labels: CommandPaletteLabels;
 }
 
+interface ResultGroup {
+  name: string;
+  entries: { item: CommandPaletteItem; index: number }[];
+}
+
 // -----------------------------------------------------------------------------
-// Search
+// Helpers
 // -----------------------------------------------------------------------------
 
-function matches(item: CommandPaletteItem, query: string): boolean {
-  if (!query) return true;
+// Folded once per item object, not on every keystroke.
+const foldedTextByItem = new WeakMap<CommandPaletteItem, string>();
 
-  const text = [item.label, item.caption ?? "", item.group, item.keywords ?? ""]
-    .join(" ")
-    .toLowerCase();
+function getFoldedText(item: CommandPaletteItem): string {
+  let text = foldedTextByItem.get(item);
 
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => text.includes(word));
+  if (text === undefined) {
+    text = foldSearchText(
+      [item.label, item.caption ?? "", item.group, item.keywords ?? ""].join(" "),
+    );
+    foldedTextByItem.set(item, text);
+  }
+
+  return text;
+}
+
+/**
+ * Matching items grouped by their group, groups in order of first appearance. `visible`
+ * and each entry's `index` follow the display order, so arrows move down the screen.
+ */
+function searchCommandItems(items: readonly CommandPaletteItem[], query: string) {
+  const words = toSearchWords(query);
+  const groups: ResultGroup[] = [];
+  const groupByName = new Map<string, ResultGroup>();
+
+  for (const item of items) {
+    if (words.length > 0 && !includesEveryWord(getFoldedText(item), words)) continue;
+
+    let group = groupByName.get(item.group);
+
+    if (!group) {
+      group = { name: item.group, entries: [] };
+      groupByName.set(item.group, group);
+      groups.push(group);
+    }
+
+    group.entries.push({ item, index: -1 });
+  }
+
+  const visible: CommandPaletteItem[] = [];
+
+  for (const group of groups) {
+    for (const entry of group.entries) {
+      entry.index = visible.length;
+      visible.push(entry.item);
+    }
+  }
+
+  return { visible, groups };
 }
 
 // -----------------------------------------------------------------------------
@@ -93,90 +145,20 @@ function CommandPalettePanel({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  const listId = useId();
+  const baseId = useId();
+  const listId = `${baseId}-list`;
+  // Index-based: an item id may hold characters that are not valid in an IDREF.
+  const optionId = (index: number) => `${baseId}-option-${index}`;
 
-  // ---------------------------------------------------------------------------
-  // Focus management
-  // ---------------------------------------------------------------------------
+  useModalDialog(dialogRef, { initialFocusRef: inputRef });
 
-  useFocusTrap(dialogRef, true);
+  const { visible, groups } = searchCommandItems(items, query);
 
-  useEffect(() => {
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    inputRef.current?.focus();
-
-    return () => {
-      const previousFocus = previousFocusRef.current;
-      previousFocusRef.current = null;
-
-      if (previousFocus?.isConnected) {
-        previousFocus.focus();
-      }
-    };
-  }, []);
-
-  // ---------------------------------------------------------------------------
-  // Scroll lock
-  // ---------------------------------------------------------------------------
-
-  useEffect(() => {
-    const body = document.body;
-
-    const previousOverflow = body.style.overflow;
-    const previousPaddingRight = body.style.paddingRight;
-
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-
-    const currentPaddingRight = Number.parseFloat(window.getComputedStyle(body).paddingRight) || 0;
-
-    body.style.overflow = "hidden";
-
-    if (scrollbarWidth > 0) {
-      body.style.paddingRight = `${currentPaddingRight + scrollbarWidth}px`;
-    }
-
-    return () => {
-      body.style.overflow = previousOverflow;
-      body.style.paddingRight = previousPaddingRight;
-    };
-  }, []);
-
-  // ---------------------------------------------------------------------------
-  // Search results
-  // ---------------------------------------------------------------------------
-
-  const visible = useMemo(
-    () => items.filter((item) => matches(item, query.trim())),
-    [items, query],
-  );
-
-  const groups = useMemo(() => {
-    const byGroup = new Map<string, CommandPaletteItem[]>();
-
-    for (const item of visible) {
-      const groupItems = byGroup.get(item.group);
-
-      if (groupItems) {
-        groupItems.push(item);
-      } else {
-        byGroup.set(item.group, [item]);
-      }
-    }
-
-    return [...byGroup.entries()];
-  }, [visible]);
-
-  // Clamped during render, not in an effect - `highlight` itself is free to point past
-  // the end for a tick (e.g. right after a keystroke narrows `visible`); `active` is
-  // the one value anything ever reads (render output, Enter-to-select below), so
-  // there's nothing left for an effect to correct a render behind. Re-deriving it here
-  // instead of chasing it with `setHighlight` in an effect skips a whole extra
-  // re-render on every keystroke that shrinks the result list.
+  // Clamped during render, not in an effect: `highlight` may point past the end, but
+  // only `active` is read, so this avoids an extra render per narrowing keystroke.
   const active = Math.min(highlight, Math.max(visible.length - 1, 0));
+  const hasResults = visible.length > 0;
 
   // ---------------------------------------------------------------------------
   // Actions
@@ -189,52 +171,34 @@ function CommandPalettePanel({
     onClose();
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    switch (event.key) {
-      case "Escape":
-        event.preventDefault();
-        onClose();
-        break;
-
-      case "ArrowDown":
-        event.preventDefault();
-
-        setHighlight((current) => (current + 1) % Math.max(visible.length, 1));
-        break;
-
-      case "ArrowUp":
-        event.preventDefault();
-
-        setHighlight(
-          (current) => (current - 1 + Math.max(visible.length, 1)) % Math.max(visible.length, 1),
-        );
-        break;
-
-      case "Enter":
-        event.preventDefault();
-        choose(visible[active]);
-        break;
-
-      default:
-        break;
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      // Marked handled: an enclosing drawer must not close on the same press.
+      event.preventDefault();
+      onClose();
+      return;
     }
+
+    // Keys confirming an IME composition (Vietnamese Telex/VNI) are not commands.
+    if (event.nativeEvent.isComposing) return;
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      choose(visible[active]);
+      return;
+    }
+
+    // Home/End stay with the text field (caret), as in an editable combobox.
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+
+    event.preventDefault();
+
+    const next = getNextListIndex(event.key, active, visible.length);
+    if (next === null) return;
+
+    setHighlight(next);
+    document.getElementById(optionId(next))?.scrollIntoView({ block: "nearest" });
   };
-
-  // ---------------------------------------------------------------------------
-  // Render data
-  // ---------------------------------------------------------------------------
-
-  const groupedItems = useMemo(() => {
-    let index = 0;
-
-    return groups.map(([group, groupItems]) => ({
-      group,
-      items: groupItems.map((item) => ({
-        item,
-        index: index++,
-      })),
-    }));
-  }, [groups]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -255,7 +219,7 @@ function CommandPalettePanel({
         tabIndex={-1}
         className={cn(
           uiOverlayPanel,
-          "motion-switcher-pop relative flex max-h-[min(32rem,70vh)] w-full max-w-lg flex-col overflow-hidden rounded-lg border",
+          "motion-switcher-pop relative flex max-h-[min(32rem,70vh)] w-full max-w-lg flex-col overflow-hidden rounded-lg border focus:outline-none",
         )}
       >
         <PanelSearchField
@@ -268,9 +232,10 @@ function CommandPalettePanel({
           placeholder={labels.placeholder}
           aria-label={labels.searchLabel}
           role="combobox"
-          aria-expanded={true}
+          aria-autocomplete="list"
+          aria-expanded={hasResults}
           aria-controls={listId}
-          aria-activedescendant={visible[active] ? `${listId}-${visible[active].id}` : undefined}
+          aria-activedescendant={hasResults ? optionId(active) : undefined}
           shortcut={[labels.escapeHint]}
           className="border-neutral-200 px-4 py-3"
         />
@@ -279,29 +244,37 @@ function CommandPalettePanel({
           id={listId}
           role="listbox"
           aria-label={labels.resultsLabel}
+          hidden={!hasResults}
           className="min-h-0 flex-1 overflow-y-auto p-1.5"
         >
-          {visible.length === 0 ? (
-            <Typography variant="small" tone="muted" className="px-3 py-6 text-center">
-              {labels.emptyMessage}
-            </Typography>
-          ) : (
-            groupedItems.map(({ group, items: groupItems }) => (
-              <div key={group} role="group" aria-label={group} className="pb-1">
-                <Typography as="span" size="xs" tone="muted" className="block px-3 pb-1 pt-2">
-                  {group}
+          {groups.map((group, groupIndex) => {
+            const headingId = `${baseId}-group-${groupIndex}`;
+
+            return (
+              <div key={group.name} role="group" aria-labelledby={headingId} className="pb-1">
+                <Typography
+                  as="span"
+                  id={headingId}
+                  size="xs"
+                  tone="muted"
+                  truncate
+                  className="block px-3 pb-1 pt-2"
+                >
+                  {group.name}
                 </Typography>
 
-                {groupItems.map(({ item, index }) => {
+                {group.entries.map(({ item, index }) => {
                   const selected = index === active;
 
                   return (
                     <div
                       key={item.id}
-                      id={`${listId}-${item.id}`}
+                      id={optionId(index)}
                       role="option"
                       aria-selected={selected}
                       onMouseMove={() => setHighlight(index)}
+                      // Keeps focus (and the caret) in the search field.
+                      onMouseDown={(event) => event.preventDefault()}
                       onClick={() => choose(item)}
                       className={cn(
                         "flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2",
@@ -332,7 +305,16 @@ function CommandPalettePanel({
                   );
                 })}
               </div>
-            ))
+            );
+          })}
+        </div>
+
+        {/* Always mounted: a live region only announces changes made after it exists. */}
+        <div role="status">
+          {hasResults ? null : (
+            <Typography variant="small" tone="muted" className="px-3 py-6 text-center">
+              {labels.emptyMessage}
+            </Typography>
           )}
         </div>
       </div>
@@ -369,6 +351,7 @@ export function CommandPaletteTrigger({
     <button
       type="button"
       onClick={onOpen}
+      aria-haspopup="dialog"
       aria-label={collapsed ? labels.triggerLabel : undefined}
       title={collapsed ? labels.triggerLabel : undefined}
       className={cn(
@@ -385,7 +368,7 @@ export function CommandPaletteTrigger({
       )}
     >
       <Search
-        size={collapsed ? 15 : 14}
+        size={collapsed ? COLLAPSED_TRIGGER_ICON_SIZE : TRIGGER_ICON_SIZE}
         className={cn("shrink-0 stroke-[1.5]", collapsed ? "text-neutral-400" : "text-neutral-500")}
         aria-hidden="true"
       />

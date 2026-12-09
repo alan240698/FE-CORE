@@ -2,16 +2,13 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
+const DEFAULT_DELAY_MS = 150;
+
 export interface UsePrefetchOptions {
-  /** Called once real intent is detected - what to warm is entirely the caller's own
-   * choice (an RTK Query `usePrefetch()` trigger, a `next/dynamic` import, a route
-   * prefetch). This hook never calls an API itself - see
-   * `.claude/rules/components-and-hooks.md` Hooks #5 - it only detects intent and
-   * invokes whatever callback the caller already has. */
+  /** Called once intent is detected; the caller decides what to warm (RTK Query
+   * prefetch, `next/dynamic` import, route prefetch). */
   onIntent: () => void;
-  /** Minimum hover/focus dwell time before firing, filtering out an accidental
-   * mouse pass-over - the same "really about to interact" threshold `next/link`'s own
-   * hover-prefetch uses. */
+  /** Hover/focus dwell time before firing, to ignore accidental pass-overs. */
   delayMs?: number;
 }
 
@@ -23,23 +20,20 @@ export interface UsePrefetchHandlers {
 }
 
 /**
- * Detects "the user is probably about to use this" (a hover or keyboard focus that
- * lasts past `delayMs`) and calls `onIntent` - spread the returned handlers onto
- * whatever element should trigger it (`<Link {...usePrefetch({ onIntent })}>`).
- * Fires at most once per mounted instance - a 2nd hover/focus after the first firing
- * is a no-op, the same "warm it once, not on every pass" semantics as a real prefetch.
- *
- * STATUS (2026-12-07): 0 real consumer in apps/ yet - only this file's own test. See
- * usePagination.ts's own doc comment for the full rationale behind this round of
- * common hooks. TRIGGER to wire up a real consumer: a nav link/button whose target
- * page does real data fetching on mount gets a hover-prefetch to shave off that
- * request's latency.
+ * Calls `onIntent` when hover or focus lasts past `delayMs`. Spread the handlers onto
+ * the trigger (`<Link {...usePrefetch({ onIntent })}>`). Fires at most once per mount.
  */
-export function usePrefetch({ onIntent, delayMs = 150 }: UsePrefetchOptions): UsePrefetchHandlers {
+export function usePrefetch({
+  onIntent,
+  delayMs = DEFAULT_DELAY_MS,
+}: UsePrefetchOptions): UsePrefetchHandlers {
   const firedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const start = useCallback(() => {
+    // Hover then focus would otherwise start a second timer, leaking the first past
+    // `cancel` and firing `onIntent` twice.
+    clearTimeout(timerRef.current);
     if (firedRef.current) return;
 
     timerRef.current = setTimeout(() => {

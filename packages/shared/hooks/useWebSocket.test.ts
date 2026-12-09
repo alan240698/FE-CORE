@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useWebSocket } from "./useWebSocket";
+import { isAllowedWebSocketUrl, useWebSocket } from "./useWebSocket";
 
 /**
- * jsdom has no real network stack, so this is a minimal, controllable fake - not a
- * loose stub: it records every instance and lets a test trigger open/message/close/
- * error the same way a real server round-trip would, through the SAME
- * `onopen`/`onmessage`/`onclose`/`onerror` properties the hook itself assigns to.
+ * jsdom has no network: a controllable fake that records instances and fires
+ * open/message/close/error through the same `on*` properties the hook assigns.
  */
 class FakeWebSocket {
   static instances: FakeWebSocket[] = [];
@@ -33,7 +31,7 @@ class FakeWebSocket {
     this.sent.push(data);
   }
 
-  /** Simulates the CALLER (this hook's own `close()`) closing the socket - always clean. */
+  /** Simulates the hook's own `close()`: always clean. */
   close(code = 1000) {
     this.closedCode = code;
     this.readyState = FakeWebSocket.CLOSED;
@@ -45,7 +43,7 @@ class FakeWebSocket {
     this.onopen?.();
   }
 
-  /** Simulates the SERVER/network dropping the connection. */
+  /** Simulates the server/network dropping the connection. */
   triggerServerClose(wasClean: boolean, code = 1006) {
     this.readyState = FakeWebSocket.CLOSED;
     this.onclose?.({ wasClean, code } as CloseEvent);
@@ -103,8 +101,7 @@ describe("useWebSocket", () => {
 
     act(() => FakeWebSocket.instances[0]?.triggerMessage("hello"));
 
-    // Only ONE socket was ever created (a fresh inline callback each render must not
-    // tear down and reconnect it), and the CURRENT callback is the one that fires.
+    // One socket only (a new inline callback must not reconnect), and the latest callback fires.
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(onMessage1).not.toHaveBeenCalled();
     expect(onMessage2).toHaveBeenCalledTimes(1);
@@ -224,4 +221,47 @@ describe("useWebSocket", () => {
     });
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
+
+  it("refuses an invalid URL and does not connect", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useWebSocket({ url: "not a url" }));
+
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(result.current.readyState).toBe("closed");
+    vi.restoreAllMocks();
+  });
+
+  it("waits between half and all of the backoff delay (jitter)", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    renderHook(() => useWebSocket({ url: "wss://example.test", reconnectDelayMs: 1000 }));
+
+    act(() => FakeWebSocket.instances[0]?.triggerServerClose(false));
+    act(() => {
+      vi.advanceTimersByTime(499);
+    });
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("isAllowedWebSocketUrl", () => {
+  it("accepts wss everywhere and ws only on a non-HTTPS page", () => {
+    expect(isAllowedWebSocketUrl("wss://example.test/stream")).toBe(true);
+    expect(isAllowedWebSocketUrl("ws://localhost:6001")).toBe(true); // jsdom page is http
+
+    vi.stubGlobal("location", { ...window.location, protocol: "https:" });
+    expect(isAllowedWebSocketUrl("ws://example.test")).toBe(false);
+    expect(isAllowedWebSocketUrl("wss://example.test")).toBe(true);
+  });
+
+  it.each(["https://example.test", "javascript:alert(1)", "", "//example.test"])(
+    "rejects %s",
+    (url) => {
+      expect(isAllowedWebSocketUrl(url)).toBe(false);
+    },
+  );
 });

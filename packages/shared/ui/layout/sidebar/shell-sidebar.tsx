@@ -2,7 +2,7 @@
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Badge } from "../../atoms/badge";
 import { Box } from "../../atoms/box";
@@ -11,20 +11,11 @@ import { Divider } from "../../atoms/divider";
 import { Typography } from "../../atoms/typography";
 import { useStoredFlag } from "../../../hooks/useStoredFlag";
 
-// Ported from /home/luong/streamlined-intranet-layout (2026-12-01), with ONE
-// deliberate simplification: the template's own ShellSidebar also supports an
-// `item.href` row rendered through `next/link`, but its own real usage (LayoutDemo.tsx)
-// never actually drives it that way - every row goes through `item.onSelect`. Since
-// this package stays Next.js-free (.claude/rules/architecture.md #4), the `href`/
-// `next/link` branch is dropped entirely rather than solved with a `linkComponent`
-// injection prop that would have 0 real caller. Every row here is an `onSelect`
-// button (plain navigation, e.g. a cross-zone `window.location` jump or a same-zone
-// router.push, is the caller's job - see apps/*/app/providers.tsx).
+// Every row is an `onSelect` button, no `href`: this package stays Next.js-free, so
+// navigation (router.push or a cross-zone `window.location`) is the caller's job.
 
 export interface ShellSidebarItem {
-  /** A stable identity for this row, used as its React key instead of the (possibly
-   * non-unique, e.g. 2 recent pages that happen to share a label) `label` - falls
-   * back to `label` only when the caller genuinely has no better id. */
+  /** Stable React key; labels may repeat. Falls back to `label`. */
   id?: string;
   label: string;
   /** No route: the row is a button and calls this instead of navigating. */
@@ -71,15 +62,17 @@ const BRANCH_INDENT = 28;
 const GROUP_PADDING_PX = 12;
 // Before the rows are measured, the branches are drawn for rows of this height.
 const FALLBACK_ROW_HEIGHT_PX = 32;
+const CHEVRON_SIZE = 14;
+
+// Stable fallback, so a group without `children` doesn't re-run the measuring effect.
+const NO_CHILDREN: ShellSidebarItem[] = [];
 
 /** Icons are drawn at 15 px with a lighter stroke and softer grey tones. */
 const ICON_CLASS = "shrink-0 [&_svg]:size-[15px] [&_svg]:stroke-[1.5] transition-colors";
 
 type RowIconState = "disabled" | "active" | "default";
 
-/** A clean lookup keyed by the row's own state, instead of an if/else-if chain
- * (.claude/rules/components-and-hooks.md #11). `disabled` and `active` are mutually
- * exclusive by construction (see `rowIconState` below), so this never needs a 4th case. */
+/** Icon tone per row state; `disabled` wins over `active` (see `rowIconState`). */
 const ROW_ICON_TONE: Record<RowIconState, string> = {
   disabled: "text-neutral-300",
   active: "text-neutral-900",
@@ -92,19 +85,13 @@ function rowIconState(item: Pick<ShellSidebarItem, "disabled" | "active">): RowI
   return "default";
 }
 
-/** A stable React key for a row (.claude/rules/components-and-hooks.md #8: a real id
- * from the data, never the array index) - `item.id` when the caller supplied one,
- * `item.label` otherwise (acceptable fallback only for callers with no better id). */
+/** React key for a row: `item.id`, else `item.label` - never the array index. */
 function rowKey(item: Pick<ShellSidebarItem, "id" | "label">): string {
   return item.id ?? item.label;
 }
 
-/** Turns a bare `LucideIcon` into the `ReactNode` a `ShellSidebarItem.icon` wants.
- * `ShellSidebar` already sizes/colours every row's icon itself via `ICON_CLASS`'s
- * `[&_svg]:...` rules (real CSS, which wins over an SVG's own size/strokeWidth
- * presentation attributes), so this only renders the icon, not styles it. Shared by
- * every caller that builds `ShellSidebarItem`s from its own `LucideIcon` data
- * (SidebarPinned, SidebarRecents) instead of each repeating the same wrapper. */
+/** Renders a `LucideIcon` for `ShellSidebarItem.icon`; sizing and colour come from
+ * `ICON_CLASS`. */
 export function renderShellSidebarIcon(Icon: LucideIcon | undefined): ReactNode {
   return Icon ? <Icon aria-hidden /> : undefined;
 }
@@ -200,13 +187,9 @@ function SidebarSection({
 
 /** An entry with pages under it. It is open while it holds the current page; the user can pin others open. */
 function SidebarGroup({ item }: { item: ShellSidebarItem }) {
-  // Not a perf optimization (general.md #7) - `item.children ?? []` without this would
-  // create a brand new empty array on every render even when `item.children` is
-  // consistently undefined, making the measuring effect below think its real
-  // dependency changed on every single render (caught by exhaustive-deps).
-  const itemChildren = item.children;
-  const children = useMemo(() => itemChildren ?? [], [itemChildren]);
-  const [pinned, setPinned] = useStoredFlag(`${GROUP_STORAGE_PREFIX}${item.label}`);
+  const children = item.children ?? NO_CHILDREN;
+  // Keyed by id when there is one: a label changes with the locale.
+  const [pinned, setPinned] = useStoredFlag(`${GROUP_STORAGE_PREFIX}${rowKey(item)}`);
   const hasActive = children.some((child) => child.active);
   // A manual toggle lasts while the "holds the current page" state stays the same.
   const [manual, setManual] = useState<{ forActive: boolean; open: boolean } | null>(null);
@@ -223,6 +206,7 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
 
   const Chevron = open ? ChevronDown : ChevronRight;
   const traceGradientId = useId();
+  const listId = useId();
 
   const list = useRef<HTMLUListElement>(null);
   const [middles, setMiddles] = useState<number[]>([]);
@@ -271,6 +255,8 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
         type="button"
         onClick={toggle}
         aria-expanded={open}
+        aria-controls={listId}
+        title={item.label}
         className={cn(
           "group flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left motion-colors hover:bg-neutral-100/70",
           hasActive && "text-neutral-900",
@@ -295,7 +281,7 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
           {item.label}
         </Typography>
         <Chevron
-          size={14}
+          size={CHEVRON_SIZE}
           className={cn(
             "shrink-0 transition-colors",
             hasActive ? "text-neutral-700" : ROW_ICON_TONE.default,
@@ -305,7 +291,7 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
       </button>
       <div
         className={cn(
-          "grid transition-[grid-template-rows] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
+          "grid transition-[grid-template-rows] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
           open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
         )}
       >
@@ -313,7 +299,7 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
           <div className="relative box-border" style={{ height: open ? bodyH : 0 }}>
             <svg
               className={cn(
-                "pointer-events-none absolute left-0 top-0 overflow-visible transition-opacity duration-200",
+                "pointer-events-none absolute left-0 top-0 overflow-visible transition-opacity duration-200 motion-reduce:transition-none",
                 open ? "opacity-100" : "opacity-0",
               )}
               width={indent}
@@ -368,8 +354,9 @@ function SidebarGroup({ item }: { item: ShellSidebarItem }) {
             </svg>
             <ul
               ref={list}
+              id={listId}
               className={cn(
-                "relative flex flex-col pb-1.5 pt-1.5 transition-opacity duration-[140ms] ease-[cubic-bezier(0.4,0,0.2,1)]",
+                "relative flex flex-col pb-1.5 pt-1.5 transition-opacity duration-[140ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
                 open ? "opacity-100" : "opacity-0",
               )}
               aria-label={item.label}
@@ -435,6 +422,9 @@ function SidebarRow({
     </>
   );
 
+  // Labels truncate (and are hidden in the icon rail), so the full text is a tooltip.
+  const rowTitle = item.caption && !collapsed ? `${item.label} - ${item.caption}` : item.label;
+
   const rowClass = cn(
     "group relative flex items-center motion-colors rounded-full",
     collapsed
@@ -452,9 +442,8 @@ function SidebarRow({
       {item.onSelect ? (
         <button
           type="button"
-          title={collapsed ? item.label : undefined}
+          title={rowTitle}
           aria-current={item.active ? "page" : undefined}
-          aria-disabled={item.disabled ?? false}
           disabled={item.disabled}
           onClick={item.disabled ? undefined : item.onSelect}
           className={cn(rowClass, !collapsed && "w-full", "text-left")}
@@ -462,11 +451,7 @@ function SidebarRow({
           {content}
         </button>
       ) : (
-        <span
-          title={collapsed ? item.label : undefined}
-          className={rowClass}
-          aria-current={item.active ? "page" : undefined}
-        >
+        <span title={rowTitle} className={rowClass} aria-current={item.active ? "page" : undefined}>
           {content}
         </span>
       )}

@@ -4,31 +4,69 @@ import { useCallback } from "react";
 import { useFileUpload } from "./useFileUpload";
 import type { UseFileUploadOptions, UseFileUploadResult } from "./useFileUpload";
 
+/** Raster formats only: SVG can carry script, so it must be opted into explicitly. */
+export const DEFAULT_IMAGE_MIME_TYPES: readonly string[] = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+];
+
+export const DEFAULT_IMAGE_EXTENSIONS: readonly string[] = ["jpg", "jpeg", "png", "webp", "gif"];
+
+const DEFAULT_QUALITY = 0.8;
+
+const EXTENSION_BY_IMAGE_TYPE: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+
 export interface ImageResizeOptions {
   maxWidthPx?: number;
   maxHeightPx?: number;
   /** 0-1, JPEG/WebP quality. Default `0.8`. */
   quality?: number;
-  /** Output MIME type. Default keeps the original file's own type. */
+  /** Output MIME type. Defaults to the original file's type. */
   outputType?: string;
 }
 
+function isPositive(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value) && value > 0;
+}
+
+/** Keeps the extension in step with the encoded type, so the server's checks agree. */
+function renameForType(fileName: string, type: string): string {
+  const extension = EXTENSION_BY_IMAGE_TYPE[type];
+  if (!extension) return fileName;
+
+  const dot = fileName.lastIndexOf(".");
+  const base = dot > 0 ? fileName.slice(0, dot) : fileName;
+  return `${base}.${extension}`;
+}
+
 /**
- * Downscales `file` to fit within `maxWidthPx`/`maxHeightPx` via `createImageBitmap` +
- * `<canvas>` - both real, standard browser APIs, no image-processing dependency.
- * Fails OPEN (returns the original `file` untouched) whenever resizing isn't possible
- * or isn't needed: no `maxWidthPx`/`maxHeightPx` given, no `createImageBitmap`/canvas
- * support (SSR, an old browser), or the image is already within bounds - resizing is
- * an optimization, never a correctness requirement, so a failure here must never block
- * the upload itself.
+ * Downscales `file` to fit `maxWidthPx`/`maxHeightPx` via `createImageBitmap` + canvas.
+ * Fails open (returns `file` unchanged) when no valid bounds are given, the APIs are
+ * missing, decoding fails, or it already fits: resizing is an optimization and must
+ * never block the upload.
  */
 export async function resizeImage(file: File, options: ImageResizeOptions): Promise<File> {
-  const { maxWidthPx, maxHeightPx, quality = 0.8, outputType } = options;
+  const { quality = DEFAULT_QUALITY, outputType } = options;
+  const maxWidthPx = isPositive(options.maxWidthPx) ? options.maxWidthPx : undefined;
+  const maxHeightPx = isPositive(options.maxHeightPx) ? options.maxHeightPx : undefined;
 
   if (!maxWidthPx && !maxHeightPx) return file;
   if (typeof document === "undefined" || typeof createImageBitmap === "undefined") return file;
 
-  const bitmap = await createImageBitmap(file);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch (err) {
+    console.error(err);
+    return file;
+  }
 
   const scale = Math.min(
     1,
@@ -57,23 +95,23 @@ export async function resizeImage(file: File, options: ImageResizeOptions): Prom
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close?.();
 
-  const type = outputType ?? file.type ?? "image/jpeg";
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  const requestedType = outputType ?? (file.type || "image/jpeg");
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, requestedType, quality),
+  );
+  if (!blob) return file;
 
-  return blob ? new File([blob], file.name, { type }) : file;
+  // Browsers fall back to PNG for a type they can't encode.
+  const type = blob.type || requestedType;
+  const name = type === file.type ? file.name : renameForType(file.name, type);
+  return new File([blob], name, { type });
 }
 
 export interface UseImageUploadOptions extends UseFileUploadOptions, ImageResizeOptions {}
 
 /**
- * `useFileUpload`, specialized for images: defaults `allowedMimeTypes` to `["image/"]`
- * and resizes the file client-side (optimizing upload time/bandwidth, never a security
- * boundary) before handing it to the caller's own `upload` function.
- *
- * STATUS (2026-12-07): 0 real consumer in apps/ yet - only this file's own test. See
- * usePagination.ts's own doc comment for the full rationale behind this round of
- * common hooks. TRIGGER to wire up a real consumer: either app ships a real
- * image-upload UI (an avatar, an attachment picker) - none exists today.
+ * `useFileUpload` for images: defaults to raster MIME types and extensions (no SVG) and
+ * resizes client-side first (a bandwidth optimization, not a security boundary).
  */
 export function useImageUpload({
   maxWidthPx,
@@ -81,16 +119,18 @@ export function useImageUpload({
   quality,
   outputType,
   upload,
-  allowedMimeTypes = ["image/"],
+  allowedMimeTypes = DEFAULT_IMAGE_MIME_TYPES,
+  allowedExtensions = DEFAULT_IMAGE_EXTENSIONS,
   ...rest
 }: UseImageUploadOptions): UseFileUploadResult {
   const resizingUpload = useCallback(
     async (file: File, onProgress: (percent: number) => void, signal: AbortSignal) => {
       const resized = await resizeImage(file, { maxWidthPx, maxHeightPx, quality, outputType });
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       return upload(resized, onProgress, signal);
     },
     [upload, maxWidthPx, maxHeightPx, quality, outputType],
   );
 
-  return useFileUpload({ ...rest, allowedMimeTypes, upload: resizingUpload });
+  return useFileUpload({ ...rest, allowedMimeTypes, allowedExtensions, upload: resizingUpload });
 }

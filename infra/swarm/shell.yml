@@ -13,6 +13,8 @@ services:
       AUTH_REFRESH_TOKEN_TTL_SECONDS: "${AUTH_REFRESH_TOKEN_TTL_SECONDS:-7200}"
       AUTH_TRUSTED_PROXY_HOPS: "${AUTH_TRUSTED_PROXY_HOPS:-1}"
       CSP_IMG_SRC: "${CSP_IMG_SRC:-}"
+      CSP_CONNECT_SRC: "${CSP_CONNECT_SRC:-}"
+      CSP_FRAME_SRC: "${CSP_FRAME_SRC:-}"
       AUTH_COOKIE_SECRET_FILE: "/run/secrets/auth_cookie_secret"
       RELEASE_SHA: "${IMAGE_TAG}"
       ZONE_URL_IT_TICKET: "http://it-ticket-web:3000"
