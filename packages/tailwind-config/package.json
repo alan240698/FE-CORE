@@ -2,6 +2,10 @@
   "name": "@archetype/tailwind-config",
   "version": "0.0.0",
   "private": true,
+  "exports": {
+    "./theme.css": "./theme.css",
+    "./package.json": "./package.json"
+  },
   "files": [
     "theme.css"
   ]

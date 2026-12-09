@@ -2,6 +2,11 @@
   "name": "@archetype/tsconfig",
   "version": "0.0.0",
   "private": true,
+  "exports": {
+    "./base.json": "./base.json",
+    "./nextjs.json": "./nextjs.json",
+    "./package.json": "./package.json"
+  },
   "files": [
     "base.json",
     "nextjs.json"

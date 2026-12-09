@@ -1,28 +1,34 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { useDispatch } from "react-redux";
 import { setupServer } from "msw/node";
 import { fireEvent, screen } from "@testing-library/react";
 import { clearCredentials, setCredentials } from "@archetype/core";
-import { renderWithProviders } from "@archetype/test-utils";
-import { navigateAfterSignIn, startSsoSignIn } from "@archetype/core";
+import { mockBrowserNavigation, renderWithProviders } from "@archetype/test-utils";
+import type { BrowserNavigationMock } from "@archetype/test-utils";
+import { buildSsoCallbackPath } from "@archetype/core";
 import { MOCK_VALID_PASSWORD, sessionHandlers } from "../../mocks/handlers";
 import { LoginView } from "./LoginView";
 
-// Leaving the page is a real browser navigation - mocked at the module the core hooks
-// import it from, so the tests can assert WHERE the page would go.
-vi.mock("@archetype/core/auth/signInNavigation", () => ({
-  navigateAfterSignIn: vi.fn(),
-  startSsoSignIn: vi.fn(),
-}));
-
 const server = setupServer(...sessionHandlers);
 
+/** The `return` target the SSO start URL asked the backend to come back to. */
+function ssoReturnPath({ assign }: BrowserNavigationMock): string | null {
+  const target = assign.mock.calls[0]?.[0];
+  return target === undefined ? null : new URL(String(target)).searchParams.get("return");
+}
+
+// Leaving the page is a real browser navigation - asserted on a mocked window.location.
+let navigation: BrowserNavigationMock;
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeEach(() => {
+  navigation = mockBrowserNavigation();
+});
 afterEach(() => {
   server.resetHandlers();
-  vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 afterAll(() => server.close());
 
@@ -50,7 +56,7 @@ describe("LoginView", () => {
       </WithSession>,
     );
 
-    await vi.waitFor(() => expect(navigateAfterSignIn).toHaveBeenCalledWith("/it-ticket"));
+    await vi.waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/it-ticket"));
   });
 
   describe("password method", () => {
@@ -74,7 +80,7 @@ describe("LoginView", () => {
       renderPasswordLogin();
       await submit(MOCK_VALID_PASSWORD);
 
-      await vi.waitFor(() => expect(navigateAfterSignIn).toHaveBeenCalledWith("/it-ticket"));
+      await vi.waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/it-ticket"));
     });
 
     it("shows the localized error on wrong credentials and stays on the page", async () => {
@@ -82,7 +88,7 @@ describe("LoginView", () => {
       await submit("wrong-password");
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect email or password.");
-      expect(navigateAfterSignIn).not.toHaveBeenCalled();
+      expect(navigation.replace).not.toHaveBeenCalled();
     });
 
     it("uses the browser's own credential autofill hints", async () => {
@@ -109,7 +115,7 @@ describe("LoginView", () => {
 
       fireEvent.click(button);
 
-      expect(startSsoSignIn).toHaveBeenCalledWith("/it-ticket");
+      expect(ssoReturnPath(navigation)).toBe(buildSsoCallbackPath("/it-ticket"));
     });
   });
 
@@ -144,7 +150,7 @@ describe("LoginView", () => {
       renderBoth();
 
       fireEvent.click(await screen.findByRole("button", { name: "Sign in with Microsoft" }));
-      expect(startSsoSignIn).toHaveBeenCalledWith("/it-ticket");
+      expect(ssoReturnPath(navigation)).toBe(buildSsoCallbackPath("/it-ticket"));
 
       fireEvent.change(screen.getByLabelText("Email or username"), {
         target: { value: "a@archetype-group.com" },
@@ -154,7 +160,7 @@ describe("LoginView", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-      await vi.waitFor(() => expect(navigateAfterSignIn).toHaveBeenCalledWith("/it-ticket"));
+      await vi.waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/it-ticket"));
     });
   });
 });
