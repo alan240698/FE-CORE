@@ -9,15 +9,8 @@ import { makeAuthState, makeSessionPayload } from "./testing/fixtures";
 import { baseApi } from "../store/baseApi";
 
 /**
- * This is the single most important test in this package. It directly verifies the
- * fix for a real concurrency bug: before the mutex was added, N concurrent requests
- * hitting 401 at the same time would each independently refresh. This fires 3
- * concurrent requests against 3 DIFFERENT cache keys (so RTK Query doesn't simply
- * dedupe them into one call) and asserts the refresh happens exactly ONCE.
- *
- * The refresh goes to this app's own same-origin session route (`/api/session/refresh`
- * - the refresh token lives in its HttpOnly cookie, see sessionContract.ts), never to
- * Laravel directly. jsdom env: the session URL is built from `window.location`.
+ * Concurrent 401s must trigger exactly one refresh. Uses 3 different cache keys so
+ * RTK Query can't dedupe them. jsdom: the session URL is built from `window.location`.
  */
 
 let refreshCallCount = 0;
@@ -63,7 +56,7 @@ function makeTestStore(auth: AuthState) {
   });
 }
 
-// An expired access token, so the first real request hits 401 and takes the refresh path.
+// Expired token: the first request hits 401 and takes the refresh path.
 const expiredSession = makeAuthState({
   accessToken: "expired-token",
   loginMethod: "password",

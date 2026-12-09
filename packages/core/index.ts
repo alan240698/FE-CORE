@@ -1,8 +1,5 @@
-// THE ONLY public surface of @archetype/core - every other app/module MUST import
-// only from here, never import deep into packages/core/auth/*, packages/core/store/*
-// ... (ESLint boundaries block this). The export list below is INTENTIONAL, never
-// "export *" (see nguyen-tac-code-fe-va-tai-lieu-cho-ai.md section 2.1 - the real
-// performance cost of barrel files).
+// Public client surface of @archetype/core; deep imports are blocked by ESLint.
+// Explicit exports, never `export *` (barrel-file cost).
 
 export { setCredentials, clearCredentials, authReducer, useAuth, SESSION_STATUSES } from "./auth";
 export type { AuthState, AuthUser, SetCredentialsPayload, SessionStatus } from "./auth";
@@ -50,6 +47,7 @@ export type { MenuItem } from "./menu/useMenu";
 export { useQueryParam } from "./url/useQueryParam";
 export { sanitizeReturnPath } from "./url/sanitizeReturnPath";
 export { readSearchParam } from "./url/readSearchParam";
+export { isSafeHref } from "./url/safeHref";
 export type { SearchParamsRecord } from "./url/readSearchParam";
 
 export { parseApiResponse } from "./api-client/parseApiResponse";
@@ -87,5 +85,4 @@ export type {
   DateFormatContext,
 } from "./datetime";
 
-// serverFetch() is NOT exported here - see server.ts and its own doc comment for why
-// it needs a SEPARATE entry point from this file.
+// Server-only APIs (serverFetch, ...) live in server.ts.

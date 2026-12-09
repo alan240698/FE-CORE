@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { render, waitFor } from "@testing-library/react";
@@ -8,21 +8,19 @@ import { configureStore } from "@reduxjs/toolkit";
 import { authReducer } from "./authSlice";
 import type { AuthState } from "./authSlice";
 import { SessionBootstrap } from "./SessionBootstrap";
+import { broadcastSessionEvent } from "./sessionBroadcast";
 import { makeAuthState, makeSessionPayload } from "./testing/fixtures";
 
-let refreshCalls = 0;
-
 const server = setupServer(
-  http.post("*/api/session/refresh", () => {
-    refreshCalls += 1;
-    return HttpResponse.json(makeSessionPayload({ loginMethod: "sso" }));
-  }),
+  http.post("*/api/session/refresh", () =>
+    HttpResponse.json(makeSessionPayload({ loginMethod: "sso" })),
+  ),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers();
-  refreshCalls = 0;
+  vi.restoreAllMocks();
 });
 afterAll(() => server.close());
 
@@ -53,11 +51,23 @@ describe("SessionBootstrap", () => {
     await waitFor(() => expect(store.getState().auth.sessionStatus).toBe("anonymous"));
   });
 
-  it("does nothing when a session is already in memory", async () => {
+  it("does nothing when a session is already in memory", () => {
+    // The restore request would start synchronously inside the mount effect.
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
     renderBootstrap(makeAuthState({ accessToken: "already", sessionStatus: "authenticated" }));
 
-    // Give a would-be request time to happen.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(refreshCalls).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("signs this tab out when another tab signs out", async () => {
+    const store = renderBootstrap(
+      makeAuthState({ accessToken: "already", sessionStatus: "authenticated" }),
+    );
+
+    broadcastSessionEvent("signedOut");
+
+    await waitFor(() => expect(store.getState().auth.sessionStatus).toBe("anonymous"));
+    expect(store.getState().auth.accessToken).toBeNull();
   });
 });

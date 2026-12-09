@@ -1,7 +1,4 @@
-// The ONE place dates are parsed, validated and formatted for display (see
-// .claude/rules/general.md "Dates and time zones"). ESLint blocks the raw APIs
-// (Intl.DateTimeFormat, toLocale*String, date libraries, z.string().datetime())
-// everywhere else, so every module shows dates the same way.
+// The only place dates are parsed and formatted; ESLint blocks the raw APIs elsewhere.
 export {
   DATE_TIME_PRESETS,
   CALENDAR_DATE_PRESETS,

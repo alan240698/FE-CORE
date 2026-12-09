@@ -7,21 +7,17 @@ import {
 } from "./sessionContract";
 import type { SessionAction, SessionPayload } from "./sessionContract";
 
-/** Upper bound for one session round trip (browser -> session route -> Laravel and back)
- * - a hung backend must not leave the app stuck on `sessionStatus: "unknown"`. */
+/** A hung backend must not leave the app stuck on `sessionStatus: "unknown"`. */
 export const SESSION_REQUEST_TIMEOUT_MS = 15_000;
 
-/** The headers every session-route request carries (the CSRF header - see
- * `sessionContract.ts`). */
+/** Headers for every session-route request (the CSRF header). */
 export const SESSION_REQUEST_HEADERS: Readonly<Record<string, string>> = {
   [SESSION_CSRF_HEADER]: SESSION_CSRF_VALUE,
 };
 
 /**
- * Absolute same-origin URL of one session action. Relative in a non-browser context
- * (never actually called there - every caller runs client-side), absolute in the
- * browser so it works identically from any zone and any `basePath` (it-ticket's
- * `/it-ticket` basePath must NOT be prepended - the handlers live at the origin's root).
+ * Absolute same-origin URL of a session action, so no zone's `basePath` gets prepended
+ * (the handlers live at the origin root).
  */
 export function sessionActionUrl(action: SessionAction): string {
   const path = `${SESSION_API_BASE}/${action}`;
@@ -29,21 +25,14 @@ export function sessionActionUrl(action: SessionAction): string {
 }
 
 /**
- * Runs `task` while holding the cross-tab/cross-zone session lock (Web Locks API). The
- * refresh token is single-use and rotates on every refresh; without this, 2 tabs (or a
- * shell tab + an it-ticket tab) refreshing at the same moment would send the same
- * cookie twice and the second would be rejected, logging that tab out. Serialized,
- * the second request simply carries the cookie the first one just rotated in. The
- * browser releases the lock by itself if its holder's page goes away.
- *
- * Falls back to running unlocked where the API is missing (it's "Baseline: widely
- * available", but a test env or an old embedded browser may lack it) - the server-side
- * grace period requested in backend ticket IAM/001 is the backstop there.
+ * Runs `task` under the cross-tab session lock. Refresh tokens are single-use and
+ * rotate, so two tabs refreshing at once would reuse a cookie and log one out.
+ * Runs unlocked where Web Locks is missing; the server grace period (IAM/001) is the
+ * backstop.
  */
 export async function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
   if (typeof navigator !== "undefined" && navigator.locks?.request) {
-    // `await`: the DOM typings model request() with an async callback as
-    // Promise<Promise<T>>; at runtime it resolves to T, which `await` also expresses.
+    // DOM typings give Promise<Promise<T>>; `await` flattens it to T.
     return await navigator.locks.request(SESSION_LOCK_NAME, task);
   }
   return task();
@@ -59,7 +48,7 @@ async function requestRefresh(): Promise<SessionPayload | null> {
       signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS),
     });
 
-    // 401 = no session (no cookie, or it expired/was revoked) - an expected outcome.
+    // 401 = no session; expected.
     if (!response.ok) return null;
 
     const parsed = SessionPayloadSchema.safeParse(await response.json());
@@ -77,14 +66,8 @@ async function requestRefresh(): Promise<SessionPayload | null> {
 let inflight: Promise<SessionPayload | null> | null = null;
 
 /**
- * Asks the session route for a fresh access token using the HttpOnly refresh cookie.
- * Resolves to the new session, or `null` when there is none (or it can't be reached).
- * Never throws.
- *
- * The ONE refresh entry point for the whole app - used both to restore a session when
- * a zone loads (`<SessionBootstrap/>`) and to recover from a 401 (`jwtBearerStrategy`).
- * Concurrent calls in the same tab share one request (`inflight`); calls in other tabs
- * or zones queue behind the Web Lock.
+ * The app's single refresh entry point: new session from the refresh cookie, or `null`.
+ * Never throws. Same-tab calls share one request; other tabs queue on the Web Lock.
  */
 export function refreshSession(): Promise<SessionPayload | null> {
   inflight ??= withSessionLock(requestRefresh).finally(() => {

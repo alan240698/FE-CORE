@@ -1,4 +1,4 @@
-import { serverEnvironment, sharedEnvironment } from "../../../environments.config";
+import { SERVER_SECRETS, serverEnvironment, sharedEnvironment } from "../../../environments.config";
 import { featureFlagDefaults } from "../../../feature-flags.config";
 
 function toEnvLines(values: Record<string, string | number | boolean>): string {
@@ -16,6 +16,9 @@ ${toEnvLines(sharedEnvironment)}
 # Server-only (read at request time, never in the client bundle) - see
 # environments.config.ts's serverEnvironment
 ${toEnvLines(serverEnvironment)}
+
+# Server-only SECRETS - set a real value per environment, never commit one
+${toEnvLines(SERVER_SECRETS)}
 
 # Feature flags - see feature-flags.config.ts
 ${toEnvLines(featureFlagDefaults)}

@@ -10,16 +10,11 @@ import type { LoginCredentials } from "./authSession";
 import type { AuthState, SessionStatus } from "./authSlice";
 import { navigateAfterSignIn } from "./signInNavigation";
 
-/**
- * The sign-in pages' BEHAVIOUR, separate from how they look - any login UI (the shell's
- * pages today, a re-login dialog tomorrow) reuses these instead of re-deriving it.
- */
+/** Sign-in page behaviour, reusable by any login UI. */
 
 /**
- * Leaves for `returnTo` as soon as there is a session - whether it was restored by
- * `<SessionBootstrap/>` (already signed in when the page opened) or just created by a
- * login. Returns the current status, so the page can hold off rendering a form while
- * it is still `"unknown"`.
+ * Leaves for `returnTo` once a session exists (restored or just created). Returns the
+ * status so the page can hold off rendering while `"unknown"`.
  */
 export function useRedirectWhenSignedIn(returnTo: string): SessionStatus {
   const sessionStatus = useSelector((state: { auth: AuthState }) => state.auth.sessionStatus);
@@ -38,8 +33,7 @@ export interface PasswordSignIn {
   errorKind: AuthErrorKind | null;
 }
 
-/** Password sign-in. Success needs no handling here: the login mutation stores the
- * session, and `useRedirectWhenSignedIn()` takes it from there. */
+/** Password sign-in. On success `useRedirectWhenSignedIn()` takes over. */
 export function usePasswordSignIn(): PasswordSignIn {
   const [login, { isLoading, error, isError }] = useLoginMutation();
 
@@ -60,8 +54,7 @@ export function usePasswordSignIn(): PasswordSignIn {
 export type SsoCallbackState =
   { status: "exchanging" } | { status: "error"; reason: "missingCode" | AuthErrorKind };
 
-/** Removes the one-time code from the address bar (and so from history, and from the
- * `Referer` of anything this page loads) before it is used. */
+/** Removes the one-time code from the URL so it can't leak via history or `Referer`. */
 function dropCodeFromUrl(): void {
   const url = new URL(window.location.href);
   if (!url.searchParams.has(SSO_CODE_PARAM)) return;
@@ -70,10 +63,8 @@ function dropCodeFromUrl(): void {
 }
 
 /**
- * Finishes an SSO sign-in on the callback page: exchanges the one-time `code` for a
- * session, then leaves for `returnTo`. The code is single-use, so the exchange runs at
- * most once per mount - React StrictMode's double effect in development would
- * otherwise send it twice and the 2nd call would always fail.
+ * Exchanges the SSO code for a session, then leaves for `returnTo`. Runs once per mount:
+ * the code is single-use and StrictMode's double effect would make the 2nd call fail.
  */
 export function useSsoCallback(code: string | null, returnTo: string): SsoCallbackState {
   const [exchangeSso] = useExchangeSsoMutation();

@@ -1,11 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   getSessionCookieName,
-  isSessionCookieName,
   readCookie,
   serializeExpiredSessionCookie,
   serializeSessionCookie,
-  withoutSessionCookies,
 } from "./cookies";
 
 describe("getSessionCookieName", () => {
@@ -30,7 +28,7 @@ describe("serializeSessionCookie", () => {
     expect(attributes).toEqual(
       expect.arrayContaining(["Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=7200", "Secure"]),
     );
-    // __Host- forbids a Domain attribute - it must never be set.
+    // __Host- forbids a Domain attribute.
     expect(cookie).not.toMatch(/Domain=/i);
   });
 
@@ -68,19 +66,5 @@ describe("readCookie", () => {
 
   it("does not match a cookie whose name merely contains the wanted name", () => {
     expect(readCookie("x-archetype-rt=nope", "archetype-rt")).toBeNull();
-  });
-});
-
-describe("withoutSessionCookies / isSessionCookieName", () => {
-  it("strips both name variants and keeps every other cookie", () => {
-    expect(withoutSessionCookies("a=1; archetype-rt=x; __Host-archetype-rt=y; b=2")).toBe(
-      "a=1; b=2",
-    );
-  });
-
-  it("recognizes only the session cookie's names", () => {
-    expect(isSessionCookieName("__Host-archetype-rt")).toBe(true);
-    expect(isSessionCookieName("archetype-rt")).toBe(true);
-    expect(isSessionCookieName("laravel_session")).toBe(false);
   });
 });

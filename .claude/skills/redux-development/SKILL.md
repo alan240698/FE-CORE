@@ -47,8 +47,8 @@ existing state-management code for consistency with `docs/HANDBOOK.md` §7 and
 3. `transformResponse` always through `parseApiResponse(schema, raw, "endpointName")`
    — never a bare `.parse()` or `as T`.
 4. If this is the one call a Server Component needs before hydration, use
-   `serverFetch(path, fallback, schema)` from `@archetype/core/server` — always pass
-   a `fallback`, treat the result as a placeholder.
+   `serverFetch(path, { schema, fallback })` from `@archetype/core/server` (add
+   `auth: "anonymous"` for public data) — treat the result as a placeholder.
 
 ### Reviewing existing Redux code
 

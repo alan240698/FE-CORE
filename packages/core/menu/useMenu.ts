@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { baseApi } from "../store/baseApi";
 import { parseApiResponse } from "../api-client/parseApiResponse";
+import { isSafeHref } from "../url/safeHref";
+
+/** The signed-in user's menu, already permission-filtered by the backend. */
+export const MENU_PATH = "/me/menu";
 
 export interface MenuItem {
   label: string;
@@ -8,10 +12,7 @@ export interface MenuItem {
   children?: MenuItem[];
 }
 
-// MenuItem is recursive (children: MenuItem[]), so the type must be hand-written and
-// the schema typed explicitly as z.ZodType<MenuItem> - z.infer cannot resolve a type
-// that references itself through z.lazy() (this is Zod's own documented pattern for
-// recursive schemas, not a workaround specific to this repo).
+// Recursive type: hand-written, since z.infer can't resolve z.lazy() self-references.
 const MenuItemSchema: z.ZodType<MenuItem> = z.lazy(() =>
   z.object({
     label: z.string(),
@@ -20,11 +21,26 @@ const MenuItemSchema: z.ZodType<MenuItem> = z.lazy(() =>
   }),
 );
 
+/**
+ * Drops (and logs) items with an unsafe `path`: it goes into `<Link href>`, so a
+ * `javascript:`/`data:` value would be XSS. The rest of the menu still renders.
+ */
+export function keepSafeMenuItems(items: MenuItem[]): MenuItem[] {
+  return items.flatMap((item) => {
+    if (!isSafeHref(item.path)) {
+      console.error(`getMenu: dropped a menu item with an unsafe path: ${item.label}`);
+      return [];
+    }
+    return [item.children ? { ...item, children: keepSafeMenuItems(item.children) } : item];
+  });
+}
+
 const menuApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getMenu: builder.query<MenuItem[], void>({
-      query: () => "/me/menu",
-      transformResponse: (raw) => parseApiResponse(z.array(MenuItemSchema), raw, "getMenu"),
+      query: () => MENU_PATH,
+      transformResponse: (raw) =>
+        keepSafeMenuItems(parseApiResponse(z.array(MenuItemSchema), raw, "getMenu")),
     }),
   }),
 });

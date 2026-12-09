@@ -4,19 +4,17 @@ import { setupServer } from "msw/node";
 import { SESSION_CSRF_HEADER, SESSION_CSRF_VALUE } from "../sessionContract";
 import { makeErrorEnvelope, makeTokenEnvelope, makeUserPayload } from "../testing/fixtures";
 import { handleSessionRequest, SESSION_ERROR_CODES } from "./sessionHandler";
+import { openSealedToken } from "./sealedToken";
 import { DEFAULT_REFRESH_TOKEN_TTL_SECONDS } from "./sessionServerConfig";
 
 /**
- * The server half of the session - the security-critical part: CSRF rejection, the
- * refresh token never reaching the JSON body, cookie flags, and what happens to the
- * cookie on every kind of upstream failure. Laravel is mocked with msw at the real
- * (still UNCONFIRMED) `/api/auth/*` paths; `NEXT_PUBLIC_API_BASE_URL` is
- * `http://localhost:3000` in this package's vitest config.
+ * Security-critical: CSRF rejection, refresh token never in the body, cookie flags, and
+ * cookie handling on upstream failures. Laravel is mocked with msw at `/api/auth/*`.
  */
 
 const APP_ORIGIN = "https://intranet.example.com";
 const UPSTREAM = "http://localhost:3000/api/auth";
-const DEV_COOKIE = "archetype-rt"; // NODE_ENV is "test" here -> not Secure, no prefix
+const DEV_COOKIE = "archetype-rt"; // NODE_ENV "test": not Secure, no prefix
 
 interface UpstreamCall {
   path: string;
@@ -53,6 +51,7 @@ afterEach(() => {
   server.resetHandlers();
   upstreamCalls = [];
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 afterAll(() => server.close());
 
@@ -161,11 +160,84 @@ describe("login", () => {
   it("sends the credentials to Laravel and forwards the client IP for per-user throttling", async () => {
     await sessionRequest("login", {
       body: { email: "a@archetype-group.com", password: "secret" },
-      headers: { "x-forwarded-for": "203.0.113.7, 10.0.0.1" },
+      headers: { "x-forwarded-for": "203.0.113.7" },
     });
 
     expect(upstreamCalls[0]?.body).toEqual({ email: "a@archetype-group.com", password: "secret" });
     expect(upstreamCalls[0]?.headers.get("x-forwarded-for")).toBe("203.0.113.7");
+  });
+
+  it("ignores client-forged X-Forwarded-For entries left of the trusted proxy's", async () => {
+    // Client sent "1.1.1.1"; the trusted proxy appended what it saw.
+    await sessionRequest("login", {
+      body: { email: "a@b.com", password: "x" },
+      headers: { "x-forwarded-for": "1.1.1.1, 203.0.113.7" },
+    });
+
+    expect(upstreamCalls[0]?.headers.get("x-forwarded-for")).toBe("203.0.113.7");
+  });
+
+  it("counts AUTH_TRUSTED_PROXY_HOPS entries from the right", async () => {
+    vi.stubEnv("AUTH_TRUSTED_PROXY_HOPS", "2");
+
+    await sessionRequest("login", {
+      body: { email: "a@b.com", password: "x" },
+      headers: { "x-forwarded-for": "1.1.1.1, 203.0.113.7, 10.0.0.2" },
+    });
+
+    expect(upstreamCalls[0]?.headers.get("x-forwarded-for")).toBe("203.0.113.7");
+  });
+
+  it("forwards no IP when the chain is shorter than the trusted hops", async () => {
+    vi.stubEnv("AUTH_TRUSTED_PROXY_HOPS", "2");
+
+    await sessionRequest("login", {
+      body: { email: "a@b.com", password: "x" },
+      headers: { "x-forwarded-for": "1.1.1.1" },
+    });
+
+    expect(upstreamCalls[0]?.headers.get("x-forwarded-for")).toBeNull();
+  });
+
+  it("413s an oversized body without calling Laravel", async () => {
+    const response = await sessionRequest("login", {
+      body: { email: "a@b.com", password: "x".repeat(10_000) },
+    });
+
+    expect(response.status).toBe(413);
+    expect(await errorCode(response)).toBe(SESSION_ERROR_CODES.bodyTooLarge);
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it("relays only the error envelope's declared fields (no debug details)", async () => {
+    server.use(
+      http.post(`${UPSTREAM}/login`, () =>
+        HttpResponse.json(
+          { ...makeErrorEnvelope("server_error", "Oops"), trace: ["/var/www/app/Foo.php:12"] },
+          { status: 500 },
+        ),
+      ),
+    );
+
+    const response = await sessionRequest("login", { body: { email: "a@b.com", password: "x" } });
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(500);
+    expect(body).not.toHaveProperty("trace");
+    expect(body).toMatchObject({ errors: [{ code: "server_error", message: "Oops" }] });
+  });
+
+  it("replaces a non-envelope upstream error body with its own", async () => {
+    server.use(
+      http.post(`${UPSTREAM}/login`, () =>
+        HttpResponse.json({ message: "Server Error", exception: "PDOException" }, { status: 500 }),
+      ),
+    );
+
+    const response = await sessionRequest("login", { body: { email: "a@b.com", password: "x" } });
+
+    expect(response.status).toBe(500);
+    expect(await errorCode(response)).toBe(SESSION_ERROR_CODES.upstreamInvalidResponse);
   });
 
   it("400s an invalid body without calling Laravel", async () => {
@@ -178,7 +250,7 @@ describe("login", () => {
   it("relays Laravel's own error (status + message) and sets no cookie", async () => {
     server.use(
       http.post(`${UPSTREAM}/login`, () =>
-        HttpResponse.json(makeErrorEnvelope("invalid_credentials", "Sai mật khẩu"), {
+        HttpResponse.json(makeErrorEnvelope("invalid_credentials", "Wrong password"), {
           status: 422,
         }),
       ),
@@ -262,6 +334,18 @@ describe("refresh", () => {
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 
+  it.each([408, 425, 429])(
+    "keeps the cookie on a Laravel %i - throttled/timed out is not a logout",
+    async (status) => {
+      server.use(http.post(`${UPSTREAM}/refresh`, () => new HttpResponse(null, { status })));
+
+      const response = await sessionRequest("refresh", { cookie: `${DEV_COOKIE}=tok` });
+
+      expect(response.status).toBe(503);
+      expect(response.headers.get("set-cookie")).toBeNull();
+    },
+  );
+
   it("keeps the cookie on a Laravel 5xx - a backend outage is not a logout", async () => {
     server.use(http.post(`${UPSTREAM}/refresh`, () => new HttpResponse(null, { status: 500 })));
 
@@ -307,6 +391,72 @@ describe("logout", () => {
     const response = await sessionRequest("logout");
     expect(response.status).toBe(204);
     expect(upstreamCalls).toHaveLength(0);
+  });
+});
+
+describe("sealed access-token cookie", () => {
+  const SECRET = "k".repeat(32);
+
+  function setCookies(response: Response): string[] {
+    return response.headers.getSetCookie();
+  }
+
+  it("is set (HttpOnly, sealed - never the raw token) when AUTH_COOKIE_SECRET is set", async () => {
+    vi.stubEnv("AUTH_COOKIE_SECRET", SECRET);
+
+    const response = await sessionRequest("login", { body: { email: "a@b.com", password: "x" } });
+    const access = setCookies(response).find((cookie) => cookie.startsWith("archetype-at="));
+
+    expect(access).toBeDefined();
+    expect(access).toContain("HttpOnly");
+    expect(access).toContain("SameSite=Strict");
+    expect(access).not.toContain("access-token-1");
+
+    const sealed = decodeURIComponent(access?.split(";")[0]?.split("=")[1] ?? "");
+    await expect(openSealedToken(sealed, [SECRET])).resolves.toBe("access-token-1");
+  });
+
+  it("is not set when the sealed cookie would exceed the browser's 4096-byte limit", async () => {
+    vi.stubEnv("AUTH_COOKIE_SECRET", SECRET);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server.use(
+      http.post(`${UPSTREAM}/login`, () =>
+        HttpResponse.json(makeTokenEnvelope({ token: "x".repeat(4000) })),
+      ),
+    );
+
+    const response = await sessionRequest("login", { body: { email: "a@b.com", password: "x" } });
+    const access = setCookies(response).find((cookie) => cookie.startsWith("archetype-at="));
+
+    expect(response.status).toBe(200);
+    expect(access).toContain("Max-Age=0");
+  });
+
+  it("is expired (not set) when no secret is configured", async () => {
+    const response = await sessionRequest("login", { body: { email: "a@b.com", password: "x" } });
+    const access = setCookies(response).find((cookie) => cookie.startsWith("archetype-at="));
+
+    expect(access).toContain("Max-Age=0");
+  });
+
+  it("is cleared together with the refresh cookie on logout", async () => {
+    const response = await sessionRequest("logout", { cookie: `${DEV_COOKIE}=tok` });
+    const cookies = setCookies(response);
+
+    expect(cookies.some((c) => c.startsWith("archetype-rt=;") && c.includes("Max-Age=0"))).toBe(
+      true,
+    );
+    expect(cookies.some((c) => c.startsWith("archetype-at=;") && c.includes("Max-Age=0"))).toBe(
+      true,
+    );
+  });
+
+  it("rejects a secret that is too short instead of using it", async () => {
+    vi.stubEnv("AUTH_COOKIE_SECRET", "short");
+
+    await expect(
+      sessionRequest("login", { body: { email: "a@b.com", password: "x" } }),
+    ).rejects.toThrow(/AUTH_COOKIE_SECRET/);
   });
 });
 

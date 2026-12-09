@@ -99,7 +99,10 @@ route.ts`, 3 lines), whose logic is `handleSessionRequest` in
 
 - **Refresh token**: only in the `__Host-archetype-rt` cookie (`HttpOnly; Secure;
 SameSite=Strict; Path=/`) — no JavaScript can read it, never in Redux or a JSON body.
-- **Access token**: only in Redux memory (`auth.accessToken`).
+- **Access token**: in Redux memory (`auth.accessToken`) for the browser, plus a SEALED
+  copy (AES-256-GCM, `auth/server/sealedToken.ts`) in the `__Host-archetype-at` cookie,
+  only so Server Components can call the API through `serverFetch()`. Same cookie flags;
+  set and cleared together with the refresh cookie; never outlives the token.
 - **Cross-zone**: every zone is the same origin, so after a cross-zone full page load
   `<SessionBootstrap/>` (mounted once in each app's `providers.tsx`) calls
   `refreshSession()` and the cookie restores the session — no re-login.
@@ -112,6 +115,28 @@ SameSite=Strict; Path=/`) — no JavaScript can read it, never in Redux or a JSO
   `environments.config.ts` -> generated `.env.example`.
 - **Contract** (paths, header names, payload schema) lives in ONE file both halves
   import: `auth/sessionContract.ts`. Shared test fixtures: `auth/testing/fixtures.ts`.
+
+#### Operational notes — read before deploying or debugging the session
+
+- **`AUTH_COOKIE_SECRET`** (server-only secret, generated into `.env.example` EMPTY):
+  - set it in EVERY app's container with the SAME value — the shell seals the cookie,
+    the other zones (it-ticket, ...) open it. Different values = SSR silently anonymous;
+  - at least 32 characters (`openssl rand -base64 32`); too short = session route throws;
+  - rotate with `new,old` (comma list: the first seals, all are tried when opening);
+    drop `old` once the longest token lifetime has passed;
+  - unset = no sealed cookie, Server Components fetch anonymously (one warning logged).
+- **`AUTH_TRUSTED_PROXY_HOPS`** (default 1 = Traefik only): must equal the number of
+  proxies that append to `X-Forwarded-For`. Too low = per-IP login throttling counts a
+  proxy's IP for everyone; too high = no client IP forwarded.
+- **4096-byte cookie limit**: if the sealed cookie would exceed it (a very large JWT),
+  it is not set and an error is logged — SSR then falls back to anonymous. Check the
+  logs for "Sealed access-token cookie exceeds 4096 bytes".
+- **First load from another site** (link in an email, Teams, another domain):
+  `SameSite=Strict` cookies aren't sent on that navigation, so the first server render
+  uses `fallback` and the client-side hook loads the data. Expected, not a bug.
+- **Not yet verified end to end** against a real backend (login -> sealed cookie ->
+  SSR with Bearer): the Laravel `/api/auth/*` routes are still unconfirmed (IAM/002,
+  IAM/003). Covered by unit tests only — verify on staging once the backend is live.
 
 ### 4c. Showing dates — `datetime/` (the only place dates are formatted)
 
@@ -170,7 +195,9 @@ ACTUALLY needed, not ahead of time.
 - **`@archetype/core`** (`index.ts`) — the surface for EVERYWHERE (both Client and
   Server Components).
 - **`@archetype/core/server`** (`server.ts`) — a surface JUST for Server Components,
-  currently only `serverFetch()`.
+  `serverFetch()`, `getRequestLocale()`, `getRequestTimeZone()`, the session route
+  handler. Guarded by `import "server-only"`: importing it from a Client Component
+  fails the build.
 
 **Why split into 2, instead of merging into `index.ts`:** `serverFetch()` imports
 `next/headers` (only usable in a Server Component). `index.ts` is also imported by
@@ -183,11 +210,11 @@ A single barrel export mixing server-only code with client-usable code only work
 long as NONE of its exports need a server-only API — the moment one does, splitting
 becomes mandatory.
 
-`@archetype/core/server` is a DELIBERATE exception in the ESLint boundaries
-(`packages/eslint-config/boundaries.js`'s `noDeepImportArchetype`) — it IS a clearly
-named public surface, not a deep import into an internal file. Never deep-import any
-other way (`@archetype/core/auth/authSlice`...) — the rule still correctly blocks every
-other case.
+Both are declared in `package.json`'s `exports` map, so they are the ONLY paths that
+resolve at all: a deep import (`@archetype/core/auth/authSlice`...) fails module
+resolution, not just ESLint (`noDeepImportArchetype` in
+`packages/eslint-config/boundaries.js` stays as the earlier, clearer error). Every
+internal package has an `exports` map the same way.
 
 ## `api-client/apiBaseUrl.ts` — validates `NEXT_PUBLIC_API_BASE_URL` independently
 

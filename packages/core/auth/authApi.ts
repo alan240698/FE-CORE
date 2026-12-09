@@ -8,41 +8,27 @@ import type { AuthStrategy } from "./authStrategy";
 import { refreshSession } from "./sessionClient";
 
 /**
- * CLOSED - the mutex/401-retry sequence below is fixed for every auth strategy (see
- * authStrategy.ts). Do NOT inline a new auth mechanism here; write an AuthStrategy and
- * call createBaseQueryWithReauth(yourStrategy) instead.
- *
- * This file does NOT import from packages/core/store/index.ts to avoid a circular
- * import - it only uses the AuthState type from authSlice.ts itself.
+ * Fixed mutex/401-retry sequence for every auth strategy. Don't add a mechanism here;
+ * write an AuthStrategy. Don't import store/index.ts (circular import).
  */
 export function createBaseQueryWithReauth(
   strategy: AuthStrategy,
 ): BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> {
   const rawBaseQuery = fetchBaseQuery({
     baseUrl: apiBaseUrl,
-    // Bearer-only: requests to the Laravel API (a DIFFERENT origin) carry no cookies.
-    // The only cookie this app's auth depends on (the refresh token) belongs to THIS
-    // app's own origin and is only ever read by its own session route handlers - it
-    // has no business being sent cross-origin. This also means the Laravel API needs
-    // no `supports_credentials` CORS mode (see backend ticket IAM/003).
+    // Bearer-only: the refresh cookie must never go cross-origin to Laravel, so the API
+    // also needs no `supports_credentials` CORS mode.
     credentials: "omit",
     prepareHeaders: (headers, { getState }) =>
       strategy.prepareHeaders(headers, getState() as { auth: AuthState }),
   });
 
-  // A single mutex shared by every query/mutation that runs through this baseQuery.
-  // Without it, N concurrent requests hitting 401 at the same time (e.g. a page that
-  // fires several RTK Query hooks at once right when the access token expires) would
-  // each independently trigger strategy.refresh() - a real race condition, not a
-  // hypothetical one, and the exact in-app version of the cross-zone refresh race
-  // already flagged in audit-best-practice-structure.md §1.5. This is RTK Query's own
-  // official pattern for "automatic re-authorization", not a custom invention.
-  // Confirmed with a real red/green test in authApi.test.ts: without this mutex, 3
-  // concurrent 401s triggered 3 separate refresh calls instead of 1.
+  // One mutex per baseQuery so concurrent 401s trigger a single refresh
+  // (RTK Query's "automatic re-authorization" pattern).
   const mutex = new Mutex();
 
   return async (args, api, extraOptions) => {
-    // If another request is already refreshing, wait for it instead of racing it.
+    // Wait for any in-progress refresh instead of racing it.
     await mutex.waitForUnlock();
     let result = await rawBaseQuery(args, api, extraOptions);
 
@@ -50,9 +36,7 @@ export function createBaseQueryWithReauth(
       if (!mutex.isLocked()) {
         const release = await mutex.acquire();
         try {
-          // Re-check: another request may have already refreshed while we were
-          // waiting to acquire the lock, in which case retrying with the already
-          // up-to-date credential might succeed without needing a second refresh.
+          // Re-check: another request may have refreshed while we waited for the lock.
           result = await rawBaseQuery(args, api, extraOptions);
           if (result.error?.status === 401) {
             const refreshed = await strategy.refresh(rawBaseQuery, api, extraOptions);
@@ -64,8 +48,7 @@ export function createBaseQueryWithReauth(
           release();
         }
       } else {
-        // Someone else is already refreshing - wait for them to finish, then retry
-        // with whatever credential they ended up setting (or fail the same way they did).
+        // Another request is refreshing; wait, then retry with its result.
         await mutex.waitForUnlock();
         result = await rawBaseQuery(args, api, extraOptions);
       }
@@ -76,14 +59,8 @@ export function createBaseQueryWithReauth(
 }
 
 /**
- * The ONE real AuthStrategy - attaches the in-memory Bearer access token; on a 401,
- * gets a new one through `refreshSession()` (this app's own same-origin session route,
- * which holds the refresh token in an HttpOnly cookie - see `sessionContract.ts`).
- * Used identically regardless of which login method produced the session (see
- * authStrategy.ts's own doc comment).
- *
- * `rawBaseQuery` (the Laravel-bound fetcher) is deliberately NOT used for the refresh:
- * the browser never talks to Laravel's refresh endpoint directly anymore.
+ * Bearer access token from memory; on 401, refreshes via the same-origin session route.
+ * `rawBaseQuery` is unused on purpose: the browser never calls Laravel's refresh directly.
  */
 export const jwtBearerStrategy: AuthStrategy = {
   prepareHeaders(headers, state) {

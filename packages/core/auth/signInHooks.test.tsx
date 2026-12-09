@@ -119,7 +119,7 @@ describe("useSsoCallback", () => {
     renderHook(() => useSsoCallback("secret", "/"), { wrapper });
 
     expect(window.location.search).toBe("?returnTo=%2F");
-    // Let this test's own exchange finish, so it can't leak into the next test.
+    // Let the exchange finish so it can't leak into the next test.
     await waitFor(() => expect(navigateAfterSignIn).toHaveBeenCalled());
   });
 

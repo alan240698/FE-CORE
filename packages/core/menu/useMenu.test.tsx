@@ -1,19 +1,12 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { render, screen, waitFor } from "@testing-library/react";
 import { StoreProvider } from "../store/Provider";
-import { useGetMenuQuery } from "./useMenu";
+import { keepSafeMenuItems, useGetMenuQuery } from "./useMenu";
 
-/**
- * Direct test for useMenu.ts's Zod validation (transformResponse) - same gap as
- * ticketApi.ts's own test file: this mechanism had 0 dedicated test proving it
- * actually REJECTS malformed data, only ever exercised indirectly via
- * apps/shell/app/components/Nav.test.tsx's happy-path + network-error cases (neither
- * of which is a schema-invalid JSON response) - see
- * audit-deep-codebase-2026-11-27.md finding #7.
- */
+/** Proves useMenu's Zod validation rejects malformed data. */
 const server = setupServer();
 beforeAll(() => server.listen());
 afterEach(() => server.resetHandlers());
@@ -44,7 +37,7 @@ describe("useMenu - getMenu Zod validation", () => {
 
   it("rejects a response missing a required field - surfaces as isError, not a silent pass-through", async () => {
     server.use(
-      // Missing "path" - MenuItemSchema requires it.
+      // Missing required "path".
       http.get("*/me/menu", () => HttpResponse.json([{ label: "IT Ticket" }])),
     );
 
@@ -57,5 +50,34 @@ describe("useMenu - getMenu Zod validation", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("ERROR");
     });
+  });
+});
+
+describe("keepSafeMenuItems", () => {
+  it("drops items (and their children) whose path is not a safe link, keeps the rest", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const menu = keepSafeMenuItems([
+      { label: "Home", path: "/" },
+      { label: "Bad", path: "javascript:alert(1)", children: [{ label: "Child", path: "/x" }] },
+      {
+        label: "Tickets",
+        path: "/it-ticket",
+        children: [
+          { label: "Docs", path: "https://docs.example.com" },
+          { label: "Data", path: "data:text/html,x" },
+        ],
+      },
+    ]);
+
+    expect(menu).toEqual([
+      { label: "Home", path: "/" },
+      {
+        label: "Tickets",
+        path: "/it-ticket",
+        children: [{ label: "Docs", path: "https://docs.example.com" }],
+      },
+    ]);
+    vi.restoreAllMocks();
   });
 });

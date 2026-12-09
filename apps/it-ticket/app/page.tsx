@@ -8,27 +8,16 @@ import { en } from "./messages/en";
 import { vi } from "./messages/vi";
 
 /**
- * Server Component - fetches the initial ticket list so the first HTML response
- * already has real data in it, instead of a blank shell that waits for
- * useGetTicketsQuery() to run client-side after hydration (see
- * audit-nextjs-core-principal-architect-2026-11-26.md, finding PERF-1).
- *
- * Calling serverFetch() (which reads cookies()) makes this route dynamic - the
- * correct trade-off for a per-user ticket list, not a regression; see
- * packages/core/api-client/serverFetch.ts's doc comment.
+ * Server Component - fetches the initial ticket list as the signed-in user, so the
+ * first HTML already has real data; useGetTicketsQuery() takes over client-side.
  */
-// Declared up front so `next build` doesn't attempt a static render first and log a
-// "couldn't be rendered statically" error for every build - it was always going to be
-// dynamic anyway (see above), this just skips the failed attempt.
+// Per-user data: always rendered per request.
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  // Parallel, not sequential - fetching the ticket list and reading the locale cookie
-  // are completely independent, so there's no reason for one to wait on the other
-  // (a real waterfall found by a performance audit: the ticket fetch alone measured
-  // ~4.4s in that audit, and it was blocking the locale read too).
+  // Independent - fetched in parallel.
   const [initialTickets, locale] = await Promise.all([
-    serverFetch<Ticket[]>(TICKETS_PATH, [], z.array(TicketSchema)),
+    serverFetch<Ticket[]>(TICKETS_PATH, { schema: z.array(TicketSchema), fallback: [] }),
     getRequestLocale(),
   ]);
   const t = pickMessages(locale, { en, vi });

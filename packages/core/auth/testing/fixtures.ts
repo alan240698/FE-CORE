@@ -2,12 +2,7 @@ import type { AuthState } from "../authSlice";
 import type { SessionPayload } from "../sessionContract";
 import type { AuthUserPayload, TokenResponsePayload } from "../tokenResponseSchema";
 
-/**
- * Shared test fixtures for the auth/session tests - ONE copy of the real backend's
- * response shape (DML's `AuthSessionController` + `LoginResource` +
- * `SessionUserResource`, see tokenResponseSchema.ts), so no test hand-types its own
- * slightly different variant of it.
- */
+/** Shared auth/session fixtures matching the backend's response shape. */
 
 export function makeUserPayload(overrides: Partial<AuthUserPayload> = {}): AuthUserPayload {
   return {
@@ -45,7 +40,7 @@ export function makeErrorEnvelope(code: string, message: string) {
   return { data: null, request_id: "req-1", errors: [{ code, field: null, message }] };
 }
 
-/** What this app's own session route handlers return on success. */
+/** Session route success body. */
 export function makeSessionPayload(overrides: Partial<SessionPayload> = {}): SessionPayload {
   return {
     accessToken: "access-token-1",

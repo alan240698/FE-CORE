@@ -1,8 +1,4 @@
-/**
- * Minimal, dependency-free cookie helpers for the session route handlers - plain
- * `Request`/`Response` headers in and out, so the handlers stay framework-agnostic and
- * unit-testable without Next.js.
- */
+/** Dependency-free cookie helpers, so the session handlers are testable without Next.js. */
 
 export interface CookieOptions {
   maxAgeSeconds: number;
@@ -10,28 +6,29 @@ export interface CookieOptions {
 }
 
 /**
- * The refresh-token cookie's name. `__Host-` (MDN/OWASP's strictest form) makes the
- * browser itself refuse the cookie unless it is `Secure`, `Path=/` and has no
- * `Domain` - i.e. locked to this exact origin, unreachable from any subdomain. The
- * prefix REQUIRES `Secure`, so plain-HTTP local development uses the unprefixed name.
+ * Refresh-token cookie name. The `__Host-` prefix (MDN/OWASP) locks it to this origin
+ * (`Secure`, `Path=/`, no `Domain`); it requires `Secure`, so plain-HTTP dev drops it.
  */
 export const SESSION_COOKIE_BASE_NAME = "archetype-rt";
 
-export function getSessionCookieName(secure: boolean): string {
-  return secure ? `__Host-${SESSION_COOKIE_BASE_NAME}` : SESSION_COOKIE_BASE_NAME;
+/** Sealed access-token cookie for Server Components; same `__Host-` rules. */
+export const ACCESS_COOKIE_BASE_NAME = "archetype-at";
+
+function hostCookieName(baseName: string, secure: boolean): string {
+  return secure ? `__Host-${baseName}` : baseName;
 }
 
-/** True for either variant of the session cookie's name - lets other server code
- * (e.g. `serverFetch`) make sure it never forwards the refresh token anywhere. */
-export function isSessionCookieName(name: string): boolean {
-  return name === SESSION_COOKIE_BASE_NAME || name === `__Host-${SESSION_COOKIE_BASE_NAME}`;
+export function getSessionCookieName(secure: boolean): string {
+  return hostCookieName(SESSION_COOKIE_BASE_NAME, secure);
+}
+
+export function getAccessCookieName(secure: boolean): string {
+  return hostCookieName(ACCESS_COOKIE_BASE_NAME, secure);
 }
 
 /**
- * `Set-Cookie` value for the refresh token: `HttpOnly` (no JavaScript can read it),
- * `SameSite=Strict` (never sent on a cross-site request), `Path=/` (every zone of this
- * origin), no `Domain` (this host only). RFC 10017 §6.1.3.2 + OWASP's recommended
- * session-cookie configuration.
+ * Session `Set-Cookie`: `HttpOnly` (no JS), `SameSite=Strict` (no cross-site sends),
+ * `Path=/` (every zone), no `Domain` (this host only). RFC 10017 §6.1.3.2, OWASP.
  */
 export function serializeSessionCookie(
   name: string,
@@ -49,7 +46,7 @@ export function serializeSessionCookie(
   return attributes.join("; ");
 }
 
-/** `Set-Cookie` value that deletes the cookie (same name/path/flags, `Max-Age=0`). */
+/** `Set-Cookie` that deletes the cookie (`Max-Age=0`). */
 export function serializeExpiredSessionCookie(name: string, secure: boolean): string {
   return serializeSessionCookie(name, "", { maxAgeSeconds: 0, secure });
 }
@@ -72,13 +69,4 @@ export function readCookie(cookieHeader: string | null, name: string): string | 
   }
 
   return null;
-}
-
-/** The `Cookie` header with every session-cookie variant removed. */
-export function withoutSessionCookies(cookieHeader: string): string {
-  return cookieHeader
-    .split(";")
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0 && !isSessionCookieName(part.split("=")[0]?.trim() ?? ""))
-    .join("; ");
 }

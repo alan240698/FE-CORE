@@ -19,20 +19,17 @@ import {
 } from "./parse";
 import type { InstantInput } from "./parse";
 
-/** Who a date is formatted for. Both are always passed explicitly - never taken from
- * the machine the code happens to run on (the server's zone is not the viewer's). */
+/** The viewer. Always explicit: the server's zone is not the viewer's. */
 export interface DateFormatContext {
   locale: Locale;
   /** An IANA zone already validated by `isTimeZone()`. */
   timeZone: string;
 }
 
-/** Calendar dates are formatted in UTC from their UTC-midnight Date, so the day shown
- * is always the day written, whatever the viewer's zone. */
+/** Calendar dates format in UTC from UTC midnight, so the day shown is the day written. */
 const CALENDAR_DATE_TIME_ZONE = "UTC";
 
-// One cache for every formatter instance: creating an Intl formatter is far slower than
-// using one (GitLab measured ~300x), and a table can format hundreds of cells.
+// Creating an Intl formatter is far slower than using one (~300x), so cache them.
 const formatterCache = new Map<string, Intl.DateTimeFormat | Intl.RelativeTimeFormat>();
 
 function cached<T extends Intl.DateTimeFormat | Intl.RelativeTimeFormat>(
@@ -44,9 +41,7 @@ function cached<T extends Intl.DateTimeFormat | Intl.RelativeTimeFormat>(
     return hit as T;
   }
 
-  // A plain size cap, not an LRU: the working set per process is small (2 locales x
-  // the zones actually in use x ~10 presets), so hitting the cap at all means something
-  // unusual - start over rather than grow without bound.
+  // Plain cap, not LRU: the working set is small, so hitting it is unusual; start over.
   if (formatterCache.size >= MAX_CACHED_FORMATTERS) {
     formatterCache.clear();
   }
@@ -80,9 +75,9 @@ export interface DateFormatter {
   readonly timeZone: string;
   /** One moment in time, shown in the viewer's zone. */
   formatInstant(value: InstantInput | null | undefined, preset?: DateTimePreset): string;
-  /** A day on the calendar ("YYYY-MM-DD") - never shifted by any zone. */
+  /** A calendar day ("YYYY-MM-DD"), never shifted by any zone. */
   formatCalendarDate(value: string | null | undefined, preset?: CalendarDatePreset): string;
-  /** From-to between 2 instants, without repeating the shared parts ("7-9 Dec 2026"). */
+  /** Range between 2 instants, sharing common parts ("7-9 Dec 2026"). */
   formatInstantRange(
     start: InstantInput | null | undefined,
     end: InstantInput | null | undefined,
@@ -90,15 +85,13 @@ export interface DateFormatter {
   ): string;
   /** "3 minutes ago" / "in 2 days", relative to `now`. */
   formatRelativeTime(value: InstantInput | null | undefined, now: InstantInput): string;
-  /** The canonical ISO string for a `<time dateTime>` attribute, or null if invalid. */
+  /** ISO string for `<time dateTime>`, or null if invalid. */
   toIsoString(value: InstantInput | null | undefined): string | null;
 }
 
 /**
- * Creates the formatter for one viewer. Pure - works the same in a Server Component
- * (`getRequestDateFormatter()` in @archetype/core/server), a Client Component
- * (`useDateFormatter()`), a test, or a CSV export. Invalid input renders
- * INVALID_DATE_TEXT instead of throwing or showing "Invalid Date".
+ * Pure formatter for one viewer; same output on server and client. Invalid input renders
+ * INVALID_DATE_TEXT instead of throwing.
  */
 export function createDateFormatter({ locale, timeZone }: DateFormatContext): DateFormatter {
   return {
@@ -128,7 +121,7 @@ export function createDateFormatter({ locale, timeZone }: DateFormatContext): Da
         return INVALID_DATE_TEXT;
       }
 
-      // formatRange throws when start > end - order them instead of failing.
+      // formatRange throws when start > end.
       const [first, last] = from <= to ? [from, to] : [to, from];
       return getDateTimeFormat(locale, timeZone, preset).formatRange(first, last);
     },

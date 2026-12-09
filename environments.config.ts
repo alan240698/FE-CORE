@@ -61,10 +61,28 @@ const ServerEnvironmentSchema = z.object({
   // value - TEMPORARY until the backend confirms its real TTL (ticket IAM/003). Must
   // not exceed the backend's real refresh-token lifetime.
   AUTH_REFRESH_TOKEN_TTL_SECONDS: z.number().int().positive(),
+  // How many reverse proxies in front of the shell APPEND to X-Forwarded-For (Traefik
+  // = 1). The session route reads the client IP that many entries from the RIGHT -
+  // everything left of it is client-supplied and spoofable (see sessionServerConfig.ts).
+  AUTH_TRUSTED_PROXY_HOPS: z.number().int().min(1).max(10),
 });
+
+/**
+ * SERVER-ONLY SECRETS - written into apps/<app>/.env.example with an EMPTY value, never
+ * a real one (generate one per environment, e.g. `openssl rand -base64 32`, and keep it
+ * in the deployment's secret store).
+ */
+export const SERVER_SECRETS = {
+  // Encrypts the sealed access-token cookie Server Components use to call the API as
+  // the signed-in user (packages/core/auth/server/sealedToken.ts). At least 32
+  // characters; comma-separate several to rotate (the first one encrypts). Unset = SSR
+  // fetches anonymously.
+  AUTH_COOKIE_SECRET: "",
+} as const;
 
 export type ServerEnvironment = z.infer<typeof ServerEnvironmentSchema>;
 
 export const serverEnvironment: ServerEnvironment = ServerEnvironmentSchema.parse({
   AUTH_REFRESH_TOKEN_TTL_SECONDS: 7200,
+  AUTH_TRUSTED_PROXY_HOPS: 1,
 });

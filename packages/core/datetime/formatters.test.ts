@@ -17,7 +17,7 @@ describe("createDateFormatter - instants", () => {
   it("can cross the date line for the viewer", () => {
     const losAngeles = createDateFormatter({ locale: "en", timeZone: "America/Los_Angeles" });
 
-    // 03:00 UTC on 7 Dec is still the evening of 6 Dec in Los Angeles.
+    // 03:00 UTC on 7 Dec is still 6 Dec in Los Angeles.
     expect(losAngeles.formatInstant(INSTANT, "dateNumeric")).toBe("06/12/2026");
   });
 
@@ -65,7 +65,7 @@ describe("createDateFormatter - calendar dates", () => {
       const format = createDateFormatter({ locale: "en", timeZone });
 
       expect(format.formatCalendarDate("2026-12-07", "dateNumeric")).toBe("07/12/2026");
-      // The legacy midnight-UTC form too - the bug this exists to prevent.
+      // The legacy midnight-UTC form must not shift a day either.
       expect(format.formatCalendarDate("2026-12-07T00:00:00.000000Z", "dateNumeric")).toBe(
         "07/12/2026",
       );

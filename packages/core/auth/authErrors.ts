@@ -1,7 +1,6 @@
 /**
- * What went wrong with a sign-in attempt, as a small closed set the UI maps to its own
- * localized message (via a `Record<AuthErrorKind, string>`) - never the backend's raw
- * text, whose language/wording the UI doesn't control.
+ * Sign-in failure kinds. The UI maps each to its own localized message, never the
+ * backend's raw text.
  */
 export const AUTH_ERROR_KINDS = [
   "invalidCredentials",
@@ -25,10 +24,8 @@ function statusOf(error: unknown): unknown {
 }
 
 /**
- * Classifies an error from `useLoginMutation()`/`useExchangeSsoMutation()` (RTK Query's
- * `FetchBaseQueryError` or `SerializedError`). The session route relays the backend's
- * own status (wrong password -> 401/422, throttled -> 429) and answers 503 when Laravel
- * is unreachable (`server/sessionHandler.ts`).
+ * Classifies a login/SSO mutation error. The session route relays the backend status
+ * (401/422 wrong password, 429 throttled) and answers 503 when Laravel is unreachable.
  */
 export function getAuthErrorKind(error: unknown): AuthErrorKind {
   const status = statusOf(error);

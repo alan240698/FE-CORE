@@ -16,11 +16,7 @@ interface InstantTextProps {
   className?: string;
 }
 
-/**
- * The standard way to SHOW a moment in time: a semantic `<time>` (machine-readable
- * `dateTime`), formatted in the viewer's zone, with the exact moment and zone in the
- * tooltip. Presentational only - styling comes from `className`.
- */
+/** An instant as `<time>` in the viewer's zone, with exact moment and zone in the tooltip. */
 export function FormattedInstant({
   value,
   preset = DEFAULT_INSTANT_PRESET,
@@ -40,8 +36,7 @@ export function FormattedInstant({
   );
 }
 
-/** The standard way to show a calendar date (birthday, leave day): never shifted by
- * the viewer's zone. */
+/** A calendar date, never shifted by the viewer's zone. */
 export function FormattedCalendarDate({
   value,
   preset = DEFAULT_CALENDAR_DATE_PRESET,
@@ -62,10 +57,8 @@ export function FormattedCalendarDate({
 }
 
 /**
- * "3 minutes ago", kept up to date by the page's one shared timer (`useNow()`). Server
- * render and hydration show the absolute date instead (no "now" to agree on), then it
- * switches to the relative wording - so no hydration mismatch and no
- * `suppressHydrationWarning`.
+ * "3 minutes ago", updated by the shared `useNow()` timer. SSR and hydration show the
+ * absolute date, avoiding a hydration mismatch.
  */
 export function RelativeTime({ value, className }: InstantTextProps) {
   const format = useDateFormatter();

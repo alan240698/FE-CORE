@@ -6,15 +6,9 @@ import { makeStore } from "./index";
 import type { ReducersMapObject } from "./index";
 
 /**
- * OPEN/CLOSED: accepts "extraReducers" via props - any app that needs its own state
- * (e.g. IT Ticket's ticketReducer) passes it in here, never edit this file. Follows
- * the official Redux Toolkit pattern recommended for Next.js App Router: create a NEW
- * store on every mount, keep it stable across re-renders via useRef.
- *
- * MUST be called from a dedicated "use client" providers.tsx in each app, never
- * directly from layout.tsx - see the top-level comment in apps/it-ticket/app/providers.tsx
- * for why (a reducer function cannot be passed as a prop across the Server->Client
- * Component boundary).
+ * One store per mount (RTK's Next.js App Router pattern); apps pass `extraReducers`.
+ * Use from a "use client" providers.tsx, not layout.tsx: reducers can't cross the
+ * Server->Client boundary.
  */
 export function StoreProvider<TExtra extends ReducersMapObject>({
   extraReducers,

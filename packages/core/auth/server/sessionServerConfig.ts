@@ -1,22 +1,29 @@
 import { z } from "zod";
-import { getSessionCookieName } from "./cookies";
+import { getAccessCookieName, getSessionCookieName } from "./cookies";
+import { parseCookieSecrets } from "./sealedToken";
 
 /**
- * TEMPORARY default, pending backend confirmation (ticket IAM/003): 120 minutes - the
- * refresh-token lifetime written in the backend's own original JWT design
- * (`docs/dml/jwt-auth-design.md`: "120 phút refresh token single-use xoay vòng"). Change
- * it per deployment with `AUTH_REFRESH_TOKEN_TTL_SECONDS` (generated into every app's
- * `.env.example` from `environments.config.ts`) - no rebuild needed, it's read at
- * request time on the server.
- *
- * It must not EXCEED the backend's real refresh-token lifetime (the cookie would
- * outlive a token the backend no longer accepts - harmless but pointless: the next
- * refresh just fails and clears it). Shorter is safe (users re-login sooner).
+ * 120 min, the backend's designed refresh-token lifetime (unconfirmed: IAM/003).
+ * Override with `AUTH_REFRESH_TOKEN_TTL_SECONDS`. Must not exceed the backend's real
+ * lifetime; shorter is safe.
  */
 export const DEFAULT_REFRESH_TOKEN_TTL_SECONDS = 7200;
 
-/** Upper bound for one server-to-server call from a session route handler to Laravel. */
+/**
+ * Reverse proxies that append to `X-Forwarded-For` (Traefik = 1). The client IP is this
+ * many entries from the right; entries further left are client-forgeable (MDN).
+ * Next.js adds no hop. Override with `AUTH_TRUSTED_PROXY_HOPS`.
+ */
+export const DEFAULT_TRUSTED_PROXY_HOPS = 1;
+
+/** Sealed access-token cookie lifetime when the token carries no readable `exp`. */
+export const DEFAULT_ACCESS_COOKIE_MAX_AGE_SECONDS = 300;
+
+/** Timeout for one session-route call to Laravel. */
 export const SESSION_UPSTREAM_TIMEOUT_MS = 10_000;
+
+/** Larger session request bodies are rejected before parsing (a login is < 1 KB). */
+export const MAX_SESSION_REQUEST_BODY_BYTES = 4096;
 
 const SessionServerEnvSchema = z.object({
   AUTH_REFRESH_TOKEN_TTL_SECONDS: z.coerce
@@ -24,6 +31,12 @@ const SessionServerEnvSchema = z.object({
     .int()
     .positive()
     .default(DEFAULT_REFRESH_TOKEN_TTL_SECONDS),
+  AUTH_TRUSTED_PROXY_HOPS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(10)
+    .default(DEFAULT_TRUSTED_PROXY_HOPS),
 });
 
 export interface SessionServerConfig {
@@ -31,18 +44,24 @@ export interface SessionServerConfig {
   /** `Secure` cookies (+ the `__Host-` prefix). Off only for local plain-HTTP dev. */
   secureCookies: boolean;
   cookieName: string;
+  /** Sealed access-token cookie name. */
+  accessCookieName: string;
+  /** `AUTH_COOKIE_SECRET` list (first seals). Empty = no sealed cookie; Server
+   * Components fetch anonymously. */
+  cookieSecrets: string[];
   upstreamTimeoutMs: number;
+  trustedProxyHops: number;
+  maxRequestBodyBytes: number;
 }
 
 /**
- * Read per request (cheap), not at module load: the value must stay changeable per
- * deployment via the container's environment, the same reason `apps/shell/proxy.ts`
- * reads its env at request time. An invalid value (e.g. `AUTH_REFRESH_TOKEN_TTL_SECONDS=abc`)
- * throws - a misconfiguration should fail loudly, not silently fall back.
+ * Read per request so the container env can change it without a rebuild. Throws on an
+ * invalid value: misconfiguration must fail loudly.
  */
 export function getSessionServerConfig(): SessionServerConfig {
   const env = SessionServerEnvSchema.parse({
     AUTH_REFRESH_TOKEN_TTL_SECONDS: process.env.AUTH_REFRESH_TOKEN_TTL_SECONDS,
+    AUTH_TRUSTED_PROXY_HOPS: process.env.AUTH_TRUSTED_PROXY_HOPS,
   });
   const secureCookies = process.env.NODE_ENV === "production";
 
@@ -50,6 +69,10 @@ export function getSessionServerConfig(): SessionServerConfig {
     refreshTokenTtlSeconds: env.AUTH_REFRESH_TOKEN_TTL_SECONDS,
     secureCookies,
     cookieName: getSessionCookieName(secureCookies),
+    accessCookieName: getAccessCookieName(secureCookies),
+    cookieSecrets: parseCookieSecrets(process.env.AUTH_COOKIE_SECRET),
     upstreamTimeoutMs: SESSION_UPSTREAM_TIMEOUT_MS,
+    trustedProxyHops: env.AUTH_TRUSTED_PROXY_HOPS,
+    maxRequestBodyBytes: MAX_SESSION_REQUEST_BODY_BYTES,
   };
 }

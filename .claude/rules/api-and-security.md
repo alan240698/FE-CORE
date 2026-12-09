@@ -10,10 +10,12 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
 1. **Every call to the Laravel backend goes through `baseApi.injectEndpoints()`**
    (client) or `@archetype/core/server`'s `serverFetch()` (Server Component). Never a
    raw `fetch()` in a component or `useEffect`.
-2. **`serverFetch(path, fallback, schema)` always takes a `schema`** (no default) —
-   its result is a placeholder for the client-side RTK Query hook that mounts right
-   after, never the sole source of truth. Never `throw` from it; on any failure,
-   return `fallback`.
+2. **`serverFetch(path, { schema, fallback, auth })`** — `schema` and `fallback` are
+   required. `auth: "user"` (default) calls the API as the signed-in user via the sealed
+   access-token cookie; `auth: "anonymous"` is for public data. Its result is a
+   placeholder for the client-side RTK Query hook that mounts right after, never the
+   sole source of truth. It never throws; on any failure it returns `fallback`.
+   Modules never read or pass a token themselves.
 3. **`baseUrl` always through `apiBaseUrl` / `environments.config.ts`** — never read
    `process.env.NEXT_PUBLIC_API_BASE_URL` directly anywhere else. A missing/invalid
    value must fail the build immediately (Zod), not silently fall back.
@@ -30,14 +32,20 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
    UI convenience; actual permission enforcement must happen server-side. If a feature
    needs real access control and the backend hasn't confirmed server-side enforcement,
    that's a blocker to flag, not something the FE can compensate for.
-7. **Token storage (owner-approved 2026-12-07, RFC 10017 §6.2 "Token-Mediating
-   Backend")**: the ACCESS token lives only in Redux memory; the REFRESH token lives
-   only in the `__Host-archetype-rt` cookie (`HttpOnly; Secure; SameSite=Strict;
-Path=/`) set by the shell's own session route handlers
-   (`packages/core/auth/server/sessionHandler.ts`) — JavaScript can never read it.
-   Never `localStorage`, `sessionStorage`, or a JS-readable cookie for either token, and
-   never put the refresh token in a JSON body or Redux. Any other change to where auth
-   state lives needs a dedicated security review.
+7. **Token storage (owner-approved 2026-12-07, extended 2026-12-09; RFC 10017 §6.2
+   "Token-Mediating Backend" + the BFF pattern for Server Components)**:
+   - the ACCESS token lives in Redux memory for the browser, and a SEALED copy
+     (AES-256-GCM, key from the `AUTH_COOKIE_SECRET` server secret) lives in the
+     `__Host-archetype-at` cookie, only so Server Components can call the API
+     (`serverFetch`). The cookie lives no longer than the token itself;
+   - the REFRESH token lives only in the `__Host-archetype-rt` cookie;
+   - both cookies are `HttpOnly; Secure; SameSite=Strict; Path=/`, set and cleared
+     together by the shell's session route handlers
+     (`packages/core/auth/server/sessionHandler.ts`) — JavaScript can never read them.
+     Never `localStorage`, `sessionStorage`, or a JS-readable cookie for either token;
+     never put the refresh token in a JSON body or Redux; never commit a real
+     `AUTH_COOKIE_SECRET`. Any other change to where auth state lives needs a dedicated
+     security review.
 8. **0 secrets in the bundle.** Only `NEXT_PUBLIC_*` values that are genuinely public
    may exist client-side; anything else belongs server-side only.
 9. **CSP/HSTS/Permissions-Policy/Referrer-Policy/`X-Powered-By: off`** are configured
