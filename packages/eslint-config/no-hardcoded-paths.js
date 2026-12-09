@@ -1,25 +1,18 @@
-// Require <Link>/next/image or router APIs instead of hand-written internal paths.
-// Reason: Next.js's basePath does NOT automatically get prepended to a hand-written
-// <a href> / <img src> - only <Link>/<Image>/router APIs handle this correctly. Without
-// enforcing this from day one, promoting a module from "internal" (path-based) to
-// "standalone" (its own domain, no basePath) would silently break links/images. See
-// module-noi-bo-vs-standalone-domain.md section 2.
-
-// Selectors only, not a config block: combined with the other `no-restricted-syntax`
-// selectors into ONE block in restricted-syntax.js (flat config does not merge two
-// blocks that set the same rule - the later one silently replaces the earlier).
+// A hand-written <a href="/..."> or <img src="/..."> doesn't get the basePath; <Link>,
+// <Image> and router APIs do (.claude/rules/architecture.md #7).
+// Selectors only - combined into one block in restricted-syntax.js.
 /** @type {Array<{selector: string, message: string}>} */
 module.exports = [
   {
     selector:
       "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > Literal[value=/^\\//]",
     message:
-      'Use <Link href=...> (next/link) instead of a hand-written <a href="/...">; basePath will not be applied automatically once the module is promoted to its own domain.',
+      'Use <Link href=...> (next/link) instead of a hand-written <a href="/...">; basePath is not applied to it automatically.',
   },
   {
     selector:
       "JSXOpeningElement[name.name='img'] > JSXAttribute[name.name='src'] > Literal[value=/^\\//]",
     message:
-      'Use <Image src=...> (next/image) instead of a hand-written <img src="/...">; basePath will not be applied automatically once the module is promoted to its own domain.',
+      'Use <Image src=...> (next/image) instead of a hand-written <img src="/...">; basePath is not applied to it automatically.',
   },
 ];

@@ -1,5 +1,5 @@
-// Shared entry point - every Next.js app spreads this array TOGETHER WITH its own
-// eslint-config-next (see apps/shell/eslint.config.mjs for usage).
+// Shared rules: every app spreads this together with eslint-config-next; packages spread
+// it after @eslint/js + typescript-eslint.
 module.exports = [
   ...require("./boundaries"),
   ...require("./restricted-syntax"),

@@ -1,22 +1,18 @@
-// Locale constants/types shared by index.ts AND LocaleProvider.tsx - split out into
-// its own file specifically to avoid a circular import between those 2 (index.ts
-// re-exports LocaleProvider, so LocaleProvider importing locale constants back FROM
-// index.ts would be a real cycle - confirmed by depcruise's no-circular check).
+// Split from index.ts so LocaleProvider.tsx can import these without an import cycle.
 
-export type Locale = "en" | "vi";
+/** Every supported locale - add one here and the `Locale` type follows. */
+export const SUPPORTED_LOCALES = ["en", "vi"] as const;
 
-// English is the default - deliberate product decision, not just "first in the list".
+export type Locale = (typeof SUPPORTED_LOCALES)[number];
+
+/** English is the default: a product decision, not list order. */
 export const DEFAULT_LOCALE: Locale = "en";
 
-export const SUPPORTED_LOCALES: readonly Locale[] = ["en", "vi"];
-
-// No explicit Domain attribute when this is written (see LocaleProvider.tsx) - a
-// host-only cookie is already sent on every request to this app's own domain
-// regardless of path, which is enough for every "internal" zone module today (proxied
-// under the SAME domain, see apps/shell/proxy.ts) without needing cross-domain cookie
-// scoping. A future "standalone" zone module (its own domain) would need its own
-// cookie-domain decision - not solved here, since no standalone module exists yet.
+/** Host-only cookie (no Domain), so every zone proxied under this host reads it. */
 export const LOCALE_COOKIE_NAME = "locale";
+
+/** Lifetime of the locale/time-zone preference cookies: one year. */
+export const PREFERENCE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 export function isLocale(value: string | undefined | null): value is Locale {
   return (SUPPORTED_LOCALES as readonly string[]).includes(value ?? "");

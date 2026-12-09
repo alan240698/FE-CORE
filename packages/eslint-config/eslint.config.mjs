@@ -1,16 +1,11 @@
 import js from "@eslint/js";
 
-// This package CANNOT spread its own `index.js` export (archetypeRules) - that would
-// be a circular self-dependency. A standalone, minimal config instead: these are
-// plain CommonJS `.js` files (rule definitions, no TypeScript, no JSX), so only
-// `@eslint/js`'s base recommended rules + Node's CommonJS globals are needed, not the
-// full `@archetype/eslint-config` stack this package itself produces.
+// Can't spread its own index.js (self-dependency): these are plain CommonJS rule files,
+// so @eslint/js recommended + the baseline rules from code-quality.js are enough.
 export default [
   js.configs.recommended,
   {
-    // Only the CommonJS `.js` rule files - NOT this config file itself, which is
-    // `.mjs`/ESM (confirmed by a real parse error before scoping this the same way in
-    // packages/next-config/eslint.config.mjs).
+    // The CommonJS rule files only; this .mjs file is ESM.
     files: ["**/*.js"],
     languageOptions: {
       sourceType: "commonjs",
@@ -26,6 +21,9 @@ export default [
       "no-debugger": "error",
       "no-constant-condition": "error",
       "no-console": ["error", { allow: ["warn", "error"] }],
+      "no-eval": "error",
+      "no-new-func": "error",
+      "no-script-url": "error",
     },
   },
   {

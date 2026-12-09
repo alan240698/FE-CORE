@@ -1,43 +1,39 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
-// THE ONLY public surface of @archetype/env-schema - named exports only, never
-// "export *" (see nguyen-tac-code-fe-va-tai-lieu-cho-ai.md section 2.1).
+// Public surface: named exports only.
+
+type ClientSchema = Record<`NEXT_PUBLIC_${string}`, z.ZodTypeAny>;
 
 /**
- * Validate environment variables AT BUILD TIME - fail fast on missing/invalid values
- * instead of discovering it only in production (see nghien-cuu-cong-cu-fe-chuyen-nghiep.md
- * audit section + best-practice-structure.md).
+ * Validates an app's NEXT_PUBLIC_* variables at build time (fail fast, not in production).
  *
- * Each app calls createArchetypeEnv({...}) in its own env.ts file, passing the list of
- * NEXT_PUBLIC_* variables that app actually uses.
- *
- * TYPE NOTE: @t3-oss/env-nextjs uses a "branded key type" to enforce keys starting
- * with "NEXT_PUBLIC_" at compile time - this wrapper CANNOT make the generic match
- * that type with full type-safety (confirmed by a real TS2322 error when trying
- * Record<string, ZodTypeAny> as the constraint). Accepting "as never" at the
- * createEnv() call site - still correct at runtime (t3-env validates the prefix
- * itself), only losing the wrong-variable-name warning AT THE TIME THIS WRAPPER IS
- * WRITTEN (still intact at every app's own createArchetypeEnv call).
+ * `runtimeEnv` must spell out every `process.env.NEXT_PUBLIC_X` read literally: Next.js
+ * inlines only static reads into the client bundle, so a dynamic `process.env[key]` is
+ * `undefined` in the browser (t3-env's documented requirement). The mapped type makes a
+ * missing key a compile error. Empty strings count as unset.
  */
-export function createArchetypeEnv<TClient extends Record<string, z.ZodTypeAny>>(
-  clientSchema: TClient,
+export function createArchetypeEnv<TClient extends ClientSchema>(
+  client: TClient,
+  runtimeEnv: { [K in keyof TClient]: string | undefined },
 ) {
-  const runtimeEnv = Object.keys(clientSchema).reduce<Record<string, string | undefined>>(
-    (acc, key) => {
-      acc[key] = process.env[key];
-      return acc;
-    },
-    {},
-  );
-
   return createEnv({
-    client: clientSchema as never,
+    // t3-env's own branded key type can't be expressed through this generic.
+    client: client as never,
     experimental__runtimeEnv: runtimeEnv,
-  });
+    emptyStringAsUndefined: true,
+  }) as unknown as Readonly<z.infer<z.ZodObject<TClient>>>;
 }
 
-// Minimal schema shared by every app - each app extends it with its own extra variables.
+/** An absolute http(s) URL - `z.string().url()` alone also accepts `javascript:` etc. */
+export const httpUrlSchema = z
+  .string()
+  .url()
+  .refine((value) => ["http:", "https:"].includes(new URL(value).protocol), {
+    message: "Must be an http(s) URL",
+  });
+
+/** Variables every app needs; apps extend it with their own. */
 export const baseClientEnvSchema = {
-  NEXT_PUBLIC_API_BASE_URL: z.string().url(),
+  NEXT_PUBLIC_API_BASE_URL: httpUrlSchema,
 };

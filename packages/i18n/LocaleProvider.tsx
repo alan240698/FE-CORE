@@ -2,12 +2,13 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { LOCALE_COOKIE_NAME } from "./constants";
+import { LOCALE_COOKIE_NAME, PREFERENCE_COOKIE_MAX_AGE_SECONDS, isLocale } from "./constants";
 import type { Locale } from "./constants";
 import { TIME_ZONE_COOKIE_NAME, isTimeZone } from "./timeZone";
 
 interface LocaleContextValue {
   locale: Locale;
+  /** Ignores a value that isn't a supported locale. */
   setLocale: (locale: Locale) => void;
   /** The IANA time zone every date on the page is shown in. */
   timeZone: string;
@@ -17,29 +18,24 @@ interface LocaleContextValue {
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
-// 1 year, root path, Lax - UI preferences, not security-sensitive values, so no
-// httpOnly/Secure restriction is needed. Path=/ (not the current basePath) so they're
-// sent on every request to this domain, including a proxied "internal" module's own
-// path (see apps/shell/proxy.ts).
+/**
+ * UI preferences, not secrets, so readable by JS (no HttpOnly). `Path=/` so every zone
+ * gets them; `Secure` whenever the page itself is HTTPS.
+ */
 function writePreferenceCookie(name: string, value: string) {
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`;
+  const secure = window.location.protocol === "https:" ? "; secure" : "";
+  document.cookie =
+    `${name}=${encodeURIComponent(value)}; path=/; ` +
+    `max-age=${PREFERENCE_COOKIE_MAX_AGE_SECONDS}; samesite=lax${secure}`;
 }
 
 /**
- * Client-side regional settings - the locale AND the time zone - seeded from the
- * server-read cookies: each app's layout.tsx reads them (`getRequestLocale()`,
- * `getRequestTimeZone()`) and passes the results in as `initialLocale` /
- * `initialTimeZone`. Mirrors StoreProvider's own "seed once from the server, then own
- * the state client-side" shape (see @archetype/core/store/Provider.tsx).
+ * Client-side locale and time zone, seeded from the server-read cookies (each app's
+ * layout passes `initialLocale`/`initialTimeZone`), so the server and the first client
+ * render format identically (no hydration mismatch).
  *
- * Seeding from the server's values is what keeps dates hydration-safe: the server and
- * the browser's first render format with the SAME zone, and a later change (the
- * user's profile zone, see `<TimeZoneSync/>` in @archetype/core) is a normal re-render.
- *
- * Each setter does 2 things: updates this Context's state (an INSTANT re-render of
- * every consumer, no network round-trip) and writes the cookie (so the NEXT full page
- * load/Server Component render starts with the new value too - Server Components don't
- * subscribe to this Context, so there is no other way to tell them about the change).
+ * A setter updates the context (instant re-render) and the cookie (so the next server
+ * render agrees). Changing the locale also updates `<html lang>` for screen readers.
  */
 export function LocaleProvider({
   initialLocale,
@@ -55,8 +51,12 @@ export function LocaleProvider({
   const [timeZone, setTimeZoneState] = useState(initialTimeZone);
 
   const setLocale = useCallback((next: Locale) => {
+    if (!isLocale(next)) {
+      return;
+    }
     setLocaleState(next);
     writePreferenceCookie(LOCALE_COOKIE_NAME, next);
+    document.documentElement.lang = next;
   }, []);
 
   const setTimeZone = useCallback((next: string) => {

@@ -36,10 +36,14 @@ describe("useCache", () => {
     const { result } = renderHook(() => useCache<string>("ttl-key"));
 
     act(() => result.current[1]("soon-gone", 1000));
-    act(() => vi.advanceTimersByTime(999));
+    act(() => {
+      vi.advanceTimersByTime(999);
+    });
     expect(result.current[0]).toBe("soon-gone");
 
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(result.current[0]).toBeUndefined();
   });
 
@@ -48,9 +52,13 @@ describe("useCache", () => {
     const { result } = renderHook(() => useCache<string>("rewritten"));
 
     act(() => result.current[1]("first", 1000));
-    act(() => vi.advanceTimersByTime(800));
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
     act(() => result.current[1]("second"));
-    act(() => vi.advanceTimersByTime(5000));
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
 
     expect(result.current[0]).toBe("second");
   });
@@ -61,11 +69,15 @@ describe("useCache", () => {
     const { result, rerender } = renderHook(() => useCache<string>("long-lived"));
 
     act(() => result.current[1]("kept", thirtyDays));
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(result.current[0]).toBe("kept");
 
     // Past the TTL, the next read evicts it.
-    act(() => vi.advanceTimersByTime(thirtyDays));
+    act(() => {
+      vi.advanceTimersByTime(thirtyDays);
+    });
     rerender();
     expect(result.current[0]).toBeUndefined();
   });
@@ -84,7 +96,9 @@ describe("useCache", () => {
     act(() => result.current[1]("a", 1000));
     act(() => result.current[2]());
     act(() => result.current[1]("b"));
-    act(() => vi.advanceTimersByTime(2000));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
 
     expect(result.current[0]).toBe("b");
   });

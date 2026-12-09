@@ -1,14 +1,7 @@
-// Every module shows dates the same way: through @archetype/core's datetime module
-// (packages/core/datetime - useDateFormatter(), <FormattedInstant/>, InstantSchema...),
-// never by calling the raw APIs itself. Each banned API below is a real way to show
-// the wrong time: it formats in the zone of whatever machine runs it (the server's on
-// SSR, not the viewer's - also a hydration mismatch), picks its own format instead of
-// the shared presets, or reads an ambiguous string the wrong way. See
-// .claude/rules/general.md "Dates and time zones".
-//
-// The date LIBRARIES (moment, dayjs, ...) are banned in boundaries.js instead - same
-// rule name (no-restricted-imports) as the package boundary, and flat config doesn't
-// merge two blocks setting the same rule (the later one silently wins).
+// Dates are shown only through @archetype/core's datetime module. Each API below formats
+// in the zone of whatever machine runs it (the server's on SSR - also a hydration
+// mismatch) or with its own format. Date libraries are banned in boundaries.js and
+// z.string().datetime() in no-raw-date-schema.js (same-rule blocks don't merge).
 
 const USE_DATETIME_MODULE =
   "Use @archetype/core's datetime module instead (useDateFormatter(), <FormattedInstant/>, " +
@@ -39,14 +32,6 @@ module.exports = [
             "A time-zone offset is per date (daylight saving) and per viewer - never do zone " +
             "math by hand. " +
             USE_DATETIME_MODULE,
-        },
-        {
-          property: "datetime",
-          message:
-            "Use InstantSchema (a moment in time) or CalendarDateSchema (a day, 'YYYY-MM-DD') " +
-            "from @archetype/core for date fields - one definition of a valid backend date " +
-            "for the whole app (z.string().datetime() alone rejects the '+00:00' offset the " +
-            "backend sends).",
         },
       ],
     },

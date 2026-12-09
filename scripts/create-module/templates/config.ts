@@ -132,10 +132,11 @@ export default nextConfig;
 }
 
 export function envTsTemplate(): string {
-  return `import { createArchetypeEnv, baseClientEnvSchema } from "@archetype/env-schema";
+  return `import { baseClientEnvSchema, createArchetypeEnv } from "@archetype/env-schema";
 
-export const env = createArchetypeEnv({
-  ...baseClientEnvSchema,
+// Every NEXT_PUBLIC_* read must be written out literally - see createArchetypeEnv().
+export const env = createArchetypeEnv(baseClientEnvSchema, {
+  NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
 });
 `;
 }

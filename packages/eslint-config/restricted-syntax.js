@@ -1,22 +1,30 @@
-// ONE `no-restricted-syntax` block for every syntax ban in this config.
-//
-// Why one block: in ESLint flat config, two blocks that set the same rule for the same
-// files do NOT merge - the later block's options silently REPLACE the earlier ones.
-// Before this file existed, no-hardcoded-paths.js and no-hardcoded-env-fallback.js
-// were 2 separate blocks, so only the env-fallback selector was ever active and the
-// <a href="/..."> / <img src="/..."> bans were dead (verified with
-// `eslint --print-config`, 2026-12-07). Add a new syntax ban by adding its selectors
-// to the list below - never as another `no-restricted-syntax` block.
+// ONE `no-restricted-syntax` block per file group for every syntax ban: flat config
+// doesn't merge two blocks setting the same rule (the later one silently replaces the
+// earlier). Add a ban by adding its selectors to a selector file, never as another block.
+
+const SELECTORS = [
+  ...require("./no-hardcoded-paths"),
+  ...require("./no-hardcoded-env-fallback"),
+  ...require("./no-unsafe-html"),
+  ...require("./no-raw-date-schema"),
+];
+
+// ESLint accepts only { selector, message } - drop the local `allowInTests` flag.
+const toOption = ({ selector, message }) => ({ selector, message });
 
 /** @type {import('eslint').Linter.Config[]} */
 module.exports = [
   {
     files: ["**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", ...SELECTORS.map(toOption)] },
+  },
+  {
+    // Test files re-list every ban except the ones marked `allowInTests`.
+    files: ["**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",
-        ...require("./no-hardcoded-paths"),
-        ...require("./no-hardcoded-env-fallback"),
+        ...SELECTORS.filter((item) => !item.allowInTests).map(toOption),
       ],
     },
   },

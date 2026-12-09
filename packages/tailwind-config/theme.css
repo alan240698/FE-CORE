@@ -1,23 +1,12 @@
 /*
-  Shared brand color/spacing/typography token preset for EVERY app (Tailwind v4,
-  CSS-first config). Each app imports this file in its own globals.css:
+  Shared design tokens for every app (Tailwind v4, CSS-first). Each app's globals.css:
 
     @import "tailwindcss";
     @import "@archetype/tailwind-config/theme.css";
-    @source "../../../packages/shared/**";   <- so Tailwind can scan classes used in packages/shared/ui
+    plus an @source line for packages/shared (see apps/shell/app/globals.css).
 
-  Ported from the real Archetype Group Design System mockup (/home/luong/new-intranet-mockup,
-  "New Intranet Project" - layout/branding starter) 2026-12-01, replacing the
-  placeholder `--color-ag-*` tokens that existed until then (see this file's own prior
-  comment: "replace with the real brand hex values before production, this is an
-  initial placeholder" - this IS that replacement, confirmed by `--color-brand-teal`
-  below matching the placeholder's `--color-ag-teal-700` hex value exactly).
-
-  IMPORTANT: uses "@theme static" (not plain "@theme") - confirmed with a real build:
-  Tailwind v4 by default ONLY emits a theme variable if a utility class that actually
-  uses it was found during content scanning (tree-shaken by usage). Since this is the
-  shared brand token set for every app, it must always be present in :root regardless
-  of whether any given page uses it yet - it must not be allowed to get tree-shaken away.
+  "@theme static", not "@theme": Tailwind v4 otherwise emits only the variables a scanned
+  utility uses, and these brand tokens must always exist in :root.
 */
 
 @theme static {

@@ -1,152 +1,141 @@
 /**
- * Base Next.js config shared by EVERY app (shell and each module).
- * Each app calls withBaseConfig({...its own overrides}) in its own next.config.ts/js.
+ * Base Next.js config for every app: `withBaseConfig({ ...appOverrides })`.
  *
- * This is mostly a shallow merge (spread "...config" comes after), EXCEPT for 2 fields
- * that are deliberately merged instead of overwritten, because silently losing either
- * one is a real security/build footgun, not just a style preference:
- *   - "headers" - see mergeHeaders() below. An app defining its own headers() used to
- *     completely replace these 3 security headers + CSP/HSTS/Permissions-Policy with
- *     no warning.
- *   - "transpilePackages" - the internal @archetype/* packages ship raw TypeScript (not
- *     pre-built), so any app that imports them must transpile them; this list must
- *     always be present regardless of what the app declares on top.
- *
+ * A shallow merge, except for what must never be lost or weakened by an app:
+ * - security headers: always sent; an app's own headers() is merged in, and may not
+ *   redefine one of them (throws - change it here, for every app);
+ * - transpilePackages / optimizePackageImports: the app's entries are appended;
+ * - poweredByHeader: always false.
+ */
+
+/** Internal packages ship raw TypeScript, so every app must transpile them. */
+const BASE_TRANSPILE_PACKAGES = [
+  "@archetype/env-schema",
+  "@archetype/core",
+  "@archetype/shared",
+  "@archetype/i18n",
+];
+
+/** Rewrites `import { X } from "lucide-react"` to per-icon imports (no barrel cost). */
+const BASE_OPTIMIZE_PACKAGE_IMPORTS = ["lucide-react"];
+
+/** HSTS: 2 years. No `preload` - joining the browsers' preload list is hard to undo. */
+const HSTS_MAX_AGE_SECONDS = 63072000;
+
+/**
+ * The API's origin for CSP `connect-src`, from the same env var the apps call it with
+ * (one source of truth). Next.js loads `.env*` before this file runs. Throws on a
+ * missing or non-http(s) value: a broken CSP would silently block every API call.
+ */
+function readApiOrigin() {
+  const raw = process.env.NEXT_PUBLIC_API_BASE_URL;
+  let url;
+  try {
+    url = new URL(raw ?? "");
+  } catch {
+    url = null;
+  }
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
+    throw new Error(
+      "withBaseConfig(): NEXT_PUBLIC_API_BASE_URL must be an http(s) URL (it builds the " +
+        "CSP connect-src). Copy .env.example to .env.local before building.",
+    );
+  }
+  return url.origin;
+}
+
+/**
+ * CSP. `'unsafe-inline'` stays for scripts/styles until nonce-based CSP is wired (App
+ * Router's inline hydration scripts); everything else is locked to this origin and the
+ * API. Images from another host (e.g. avatars) need that host added to `img-src`.
+ */
+function buildCsp(apiOrigin) {
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self' data:",
+    `connect-src 'self' ${apiOrigin}`,
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+}
+
+/** The headers every response carries (OWASP Secure Headers Project). */
+function buildSecurityHeaders(apiOrigin) {
+  return [
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    { key: "X-Frame-Options", value: "DENY" },
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    { key: "Content-Security-Policy", value: buildCsp(apiOrigin) },
+    {
+      key: "Strict-Transport-Security",
+      value: `max-age=${HSTS_MAX_AGE_SECONDS}; includeSubDomains`,
+    },
+    // Isolates this window from cross-origin pages it opens or is opened by.
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    {
+      key: "Permissions-Policy",
+      value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
+    },
+  ];
+}
+
+/** Header names (lower-case) an app may not redefine. */
+const PROTECTED_HEADER_NAMES = new Set(
+  buildSecurityHeaders("https://placeholder.invalid").map(({ key }) => key.toLowerCase()),
+);
+
+/**
+ * "/:path*", not "/(.*)": with a basePath, Next.js prefixes the source, and "/(.*)" would
+ * no longer match the basePath's own root (e.g. "/it-ticket").
+ */
+const ALL_PATHS = "/:path*";
+
+/**
  * @param {import('next').NextConfig} [config]
  * @returns {import('next').NextConfig}
  */
 function withBaseConfig(config = {}) {
-  const baseTranspilePackages = [
-    "@archetype/env-schema",
-    "@archetype/core",
-    "@archetype/shared",
-    "@archetype/i18n",
-  ];
-  // Pulled out of `config` so the later "...restConfig" spread can never put a raw,
-  // unmerged "headers" function back into the returned object.
+  // Taken out so the spread below can't put the app's raw headers() back.
   const { headers: appHeaders, ...restConfig } = config;
 
-  async function baseHeaders() {
-    // CSP is intentionally permissive on 'unsafe-inline' for script/style - Next.js
-    // App Router embeds inline hydration/flight-data scripts with no nonce wiring in
-    // this codebase yet, so a strict CSP would break every page. This is still a real
-    // second line of defense (blocks third-party script/iframe injection, restricts
-    // connect-src to our own API), just not maximally strict - tightening to
-    // nonce-based CSP is a separate, larger follow-up (see audit roadmap P2).
-    //
-    // connect-src reads the SAME env var every app already requires for its own API
-    // calls (NEXT_PUBLIC_API_BASE_URL, ultimately from environments.config.ts via
-    // scripts/generate-infra.ts) - this used to be a 2nd, independent hardcoded copy
-    // of the API origin (see audit-devops-deployment-2026-11-30.md's CFG-1 finding:
-    // the 2 values could silently drift, e.g. a future staging environment changing
-    // the API origin would leave CSP still pointing at the old one and silently
-    // block every API call via connect-src, not via any error that names the real
-    // cause). Verified empirically (not assumed) that Next.js loads .env.local/
-    // .env.* BEFORE requiring this file - process.env.NEXT_PUBLIC_API_BASE_URL is
-    // already populated here at next.config evaluation time.
-    //
-    // Fails loudly here (not silently falling back to a broken CSP directive) if the
-    // var is somehow missing - this actually surfaces the problem EARLIER than
-    // packages/core/api-client/apiBaseUrl.ts's own Zod check, since next.config.js is
-    // evaluated before any app source (including apiBaseUrl.ts) is compiled.
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!apiBaseUrl) {
-      throw new Error(
-        "withBaseConfig(): NEXT_PUBLIC_API_BASE_URL is not set - required to build " +
-          "the Content-Security-Policy's connect-src directive. Copy .env.example to " +
-          ".env.local (see CONTRIBUTING.md) before building.",
-      );
-    }
-
-    const csp = [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data:",
-      "font-src 'self' data:",
-      `connect-src 'self' ${apiBaseUrl}`,
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; ");
-
-    return [
-      {
-        // "/:path*" (Next.js's named catch-all syntax), NOT "/(.*)" (raw regex) - with
-        // a basePath set, Next.js auto-prefixes "source" with it, so "/(.*)" becomes
-        // "/<basePath>/(.*)" which requires a literal "/" before the capture group.
-        // A request for the basePath's own root (e.g. "/it-ticket", no trailing
-        // segment) then does NOT match, so the static root page for every "internal"
-        // module silently got NONE of these headers (confirmed for real: curl -I
-        // showed every OTHER route under that basePath had them, only the root
-        // didn't). "/:path*" handles the zero-segment case correctly.
-        source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Content-Security-Policy", value: csp },
-          // No "preload" - that requires submitting the domain to browsers' HSTS
-          // preload list, which is effectively irreversible. includeSubDomains is
-          // safe here since every known subdomain (api.archetype-group.com, any
-          // "standalone" zone module) is HTTPS-only already.
-          {
-            key: "Strict-Transport-Security",
-            value: "max-age=63072000; includeSubDomains",
-          },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
-          },
-        ],
-      },
-    ];
-  }
-
-  /**
-   * Merges the base security headers with an app's own headers() (if any), by
-   * "source" path - an app adding headers for the SAME source gets them appended to
-   * the base set (never replacing it); a different source is added as its own entry.
-   */
-  async function mergeHeaders() {
-    const base = await baseHeaders();
+  async function headers() {
+    const base = [{ source: ALL_PATHS, headers: buildSecurityHeaders(readApiOrigin()) }];
     if (!appHeaders) return base;
 
     const merged = base.map((entry) => ({ ...entry, headers: [...entry.headers] }));
     for (const entry of await appHeaders()) {
-      const existing = merged.find((e) => e.source === entry.source);
-      if (existing) {
-        existing.headers.push(...entry.headers);
-      } else {
-        merged.push(entry);
+      const overridden = entry.headers.find(({ key }) =>
+        PROTECTED_HEADER_NAMES.has(key.toLowerCase()),
+      );
+      if (overridden) {
+        throw new Error(
+          `withBaseConfig(): an app's headers() may not set "${overridden.key}" - it is a ` +
+            "base security header; change it in @archetype/next-config for every app.",
+        );
       }
+      const existing = merged.find((e) => e.source === entry.source);
+      if (existing) existing.headers.push(...entry.headers);
+      else merged.push(entry);
     }
     return merged;
   }
 
   return {
     output: "standalone",
-    images: {
-      remotePatterns: [],
-    },
-    // Removes the "X-Powered-By: Next.js" response header - framework/version
-    // fingerprinting, no functional purpose (see
-    // audit-architecture-security-review-2026-11-27.md, Low finding).
-    poweredByHeader: false,
+    images: { remotePatterns: [] },
     ...restConfig,
-    headers: mergeHeaders,
-    transpilePackages: [...baseTranspilePackages, ...(config.transpilePackages ?? [])],
+    poweredByHeader: false,
+    headers,
+    transpilePackages: [...BASE_TRANSPILE_PACKAGES, ...(config.transpilePackages ?? [])],
     experimental: {
       ...config.experimental,
-      // Transforms `import { X } from "lucide-react"` into a direct per-icon import at
-      // build time - without this, every one of the 13+ files across apps/ and
-      // packages/shared importing from lucide-react pays its full barrel-file cost
-      // (hundreds of re-exports, ~200-800ms per cold start/dev boot - see
-      // vercel-react-best-practices skill's bundle-barrel-imports rule). Merged with
-      // (not overwriting) whatever an app's own config already lists here, same
-      // append-not-replace convention as transpilePackages above.
       optimizePackageImports: [
-        "lucide-react",
+        ...BASE_OPTIMIZE_PACKAGE_IMPORTS,
         ...(config.experimental?.optimizePackageImports ?? []),
       ],
     },

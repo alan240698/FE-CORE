@@ -5,9 +5,7 @@ export default [
   js.configs.recommended,
   ...archetypeRules,
   {
-    // Only the CommonJS `.js` files (index.js) - NOT this config file itself, which is
-    // `.mjs`/ESM (confirmed by a real parse error before scoping this: "'import' and
-    // 'export' may appear only with 'sourceType: module'").
+    // index.js is CommonJS; this .mjs file and the tests are ESM.
     files: ["**/*.js"],
     languageOptions: {
       sourceType: "commonjs",
@@ -16,6 +14,7 @@ export default [
         require: "readonly",
         process: "readonly",
         __dirname: "readonly",
+        URL: "readonly",
       },
     },
   },

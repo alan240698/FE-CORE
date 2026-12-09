@@ -8,11 +8,13 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "lint": "eslint . --max-warnings=0"
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@archetype/eslint-config": "workspace:*",
     "@eslint/js": "^9.17.0",
-    "eslint": "^9"
+    "eslint": "^9",
+    "vitest": "^4.1.11"
   }
 }
