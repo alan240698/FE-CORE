@@ -2,9 +2,7 @@
 
 > This is a "how to" document, not a "why" one — see `docs/HANDBOOK.md` for the
 > reasoning behind each rule. This file only lists the real steps, with short examples
-> referencing real, verified files in this exact repo, for the tasks a new dev needs
-> most often (see `engineering-standards-audit-2026-11-26.md` section I/L.7 — the gap
-> "only learnable by example, no general HOWTO" is why this file exists).
+> referencing real files in this repo, for the tasks a new dev needs most often.
 
 ## 1. Creating a new UI component
 
@@ -13,9 +11,9 @@ component (rule-of-2, see `docs/HANDBOOK.md` section 2). A component used in onl
 module belongs in `modules/<module>/components/` (or `app/components/` if it's used in
 only 1 app and isn't a business module — see `apps/shell/app/components/Nav.tsx`).
 
-**Steps** (real example: `packages/shared/ui/layout/frame/page-header.tsx`, created when
-`apps/shell/app/page.tsx` and `apps/it-ticket/app/page.tsx` were found to have the exact
-same duplicated markup):
+**Steps** (real example: `packages/shared/ui/layout/frame/page-header.tsx`, extracted
+because `apps/shell/app/(workspace)/page.tsx` and `apps/it-ticket/app/page.tsx` had the
+exact same markup):
 
 1. File name `lowercase.tsx` if it's in `packages/shared/ui/` (shadcn/ui convention,
    deliberate), or `PascalCase.tsx` if it's in `modules/<module>/components/` or
@@ -78,8 +76,8 @@ export function useAuth(): AuthState {
 ```
 
 If the hook calls an API (rather than reading plain Redux state), that's an RTK Query
-endpoint, not a hand-written custom hook — see "2. Adding your own API endpoint" in
-`packages/core/CLAUDE.md`, use `baseApi.injectEndpoints()`, the hook (`useGetXxxQuery`)
+endpoint, not a hand-written custom hook — see "2. Adding an API endpoint of your own
+for your module" in `packages/core/CLAUDE.md`, use `baseApi.injectEndpoints()`, the hook (`useGetXxxQuery`)
 is auto-generated, not hand-written.
 
 File name `camelCase.ts`, starting with `use` (e.g. `useAuth.ts`, `useMenu.ts`).

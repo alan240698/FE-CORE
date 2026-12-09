@@ -46,8 +46,7 @@ forbids.
   values, persistence) — covering exactly the "Redux Rules" group the original request
   wanted a dedicated `REDUX_CONVENTIONS.md` for.
 - Added §19 (SEO & Web Standards for new modules) — short, because most of the classic
-  SEO checklist doesn't apply to a 100% behind-auth app (audited separately, see
-  `audit-seo-web-standards-2026-11-27.md`).
+  SEO checklist doesn't apply to a 100% behind-auth app.
 - Fixed every stale spot (section 4.4, section 9's incorrect example, the "not yet
   implemented" table at the end of the file).
 - Added to `docs/HOWTO.md`: section 4 (a Redux slice from start to finish) + section 5
@@ -60,11 +59,11 @@ hooks/components/api/security/performance/testing/constants`). Merged down to 6,
 because at this project's scale (51 source files, 1 business module) many of these
 groups have content so THIN that splitting them out would leave only a few lines each:
 
-| Merged                                                            | Why                                                                                                                                                                                                |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hooks` + `components` → `components-and-hooks.md`                | Both are short, on the same topic ("when should a new UI abstraction be created")                                                                                                                  |
-| `api` + `security` → `api-and-security.md`                        | In this project, API rules and security rules are nearly the same thing (every API rule carries a security reason with it — Zod validation, the 401 mutex, never calling `/auth/refresh` directly) |
-| `typescript`/`performance`/`constants` → merged into `general.md` | Each group has only 1-2 genuinely specific rules at this scale (e.g. performance = "don't memoize without evidence", one sentence) — splitting them out would leave an almost-empty file           |
+| Merged                                                            | Why                                                                                                                                                                                                    |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `hooks` + `components` → `components-and-hooks.md`                | Both are short, on the same topic ("when should a new UI abstraction be created")                                                                                                                      |
+| `api` + `security` → `api-and-security.md`                        | In this project, API rules and security rules are nearly the same thing (every API rule carries a security reason with it — Zod validation, the 401 mutex, refreshing only through `refreshSession()`) |
+| `typescript`/`performance`/`constants` → merged into `general.md` | Each group has only 1-2 genuinely specific rules at this scale (e.g. performance = "don't memoize without evidence", one sentence) — splitting them out would leave an almost-empty file               |
 
 Kept separate: `architecture.md` (enough content, a path-scope clearly different from
 `general`), `redux.md` (just got a deep audit, the most content, deserves its own file
@@ -158,9 +157,8 @@ SPECIFIC rules for a narrower scope, no rule says the opposite of another).
 **Are the instructions too long?** `docs/HANDBOOK.md` is now ~700 lines — LONG if read
 all at once, but this is a deliberate decision: it's read BY SECTION (via `CLAUDE.md`'s
 navigation table), not all at once every time — the actual number of lines needed for a
-specific task (e.g. "add a Redux slice") is only about 60-80 lines (§7 + rules/redux.md
-
-- HOWTO §4), not 700.
+specific task (e.g. "add a Redux slice") is only about 60-80 lines (§7 + rules/redux.md +
+HOWTO §4), not 700.
 
 **Any requirement that can't be enforced?** Already listed clearly in the Phase 5 table
 above — not pretending these are tool-enforced when they aren't.
@@ -173,10 +171,6 @@ during Phase 1 research, there's no "placeholder" file.
 - `docs/HANDBOOK.md`, `docs/HOWTO.md`, `CLAUDE.md`, `packages/core/CLAUDE.md` — updated
   in this same pass.
 - `.claude/rules/`, `.claude/skills/`, `.claude/commands/` — newly created in this pass.
-- `archetype-intranet-new/docs/fe-modular/audit-redux-architecture-2026-11-27.md` — the
-  main source for the new Redux content added to HANDBOOK §7.
-- `archetype-intranet-new/docs/fe-modular/audit-seo-web-standards-2026-11-27.md` — the
-  source for HANDBOOK §19.
 
 ## When to revisit this decision
 

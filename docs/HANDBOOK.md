@@ -1,25 +1,15 @@
 # Frontend Engineering Handbook — `archetype-frontend`
 
-> This is the OFFICIAL technical convention for this repo. Based on 11+ rounds of real
-> audits (2026-11-26 → 2026-11-27, see the full list in
-> `archetype-intranet-new/docs/fe-modular/`: core architecture, verification,
-> engineering standards, hooks/helpers foundation, architecture/security,
-> common/shared/constants, deep codebase, UI/UX/a11y, dependency/build, production
-> readiness, SEO/web-standards, Redux architecture) — every rule here comes from real
-> evidence in this exact codebase, not generic theory. Last updated: 2026-11-27 (after
-> the "Build a Complete AI-Ready Development Convention & Engineering Rules System"
-> pass).
+> This is the OFFICIAL technical convention for this repo — every rule here comes from
+> real evidence in this exact codebase, not generic theory.
 >
 > Read this file BEFORE writing new code. Also read `CLAUDE.md` (root) for repo-wide
 > rules, and `packages/core/CLAUDE.md` for the foundation package's Open/Closed
 > contract.
 >
-> Language convention: **code + comments are always English**, and **every `.md`
-> document in this repo (including this file) is always English too** (updated
-> 2026-11-30 — this file used to say UI text + `.md` docs were always Vietnamese; that
-> changed to keep all engineering documentation in English, while end-user-facing UI
-> text via `@archetype/i18n` — e.g. `apps/*/messages/vi.ts` — stays Vietnamese, since
-> that's a completely separate concern: the product's actual users).
+> Language convention: **code, comments and every `.md` document are English.**
+> End-user UI text is separate: it lives in per-locale message files
+> (`messages/en.ts`, `messages/vi.ts`) via `@archetype/i18n`.
 
 ---
 
@@ -30,7 +20,8 @@
 ```
 apps/<app>/
   app/                      - Next.js App Router (layout.tsx, page.tsx, providers.tsx)
-  app/messages/vi.ts        - this app's page-level UI text (via @archetype/i18n)
+  app/messages/{en,vi}.ts   - this app's page-level UI text (via @archetype/i18n)
+  proxy.ts                  - Next.js Proxy via createAppProxy() (sign-in redirect + CSP)
   app/components/           - components used only in this app (not a business module)
   modules/<module>/
     domain/                 - pure business logic, NO React/Next.js
@@ -38,7 +29,7 @@ apps/<app>/
     components/             - the module's React components
     types/                  - TypeScript types for domain data
     mocks/                  - MSW handlers for tests
-    messages/vi.ts          - module-level UI text (via @archetype/i18n)
+    messages/{en,vi}.ts     - module-level UI text (via @archetype/i18n)
     featureFlags.ts         - this module's own flag reader (if it has a flag)
 packages/<package>/
   index.ts                  - the ONE public surface, named exports only
@@ -78,12 +69,10 @@ apps/it-ticket/modules/it-ticket/ticketStuff.ts   // mixing slice + api into 1 "
 apps/it-ticket/TicketStore.ts                      // placed in app/ instead of modules/<name>/store/
 ```
 
-**A known exception:** `apps/it-ticket/modules/it-ticket/featureFlags.ts` currently
-lives at the module directory's ROOT, not matching the 6 subdirectories
-`create-module.ts` auto-generates (`engineering-standards-audit` finding ES-2). Until
-`create-module.ts` is updated, a NEW module should deliberately put `featureFlags.ts` at
-its root (like `it-ticket`) to stay consistent with the one real precedent that exists,
-rather than inventing a different location.
+**A known exception:** `featureFlags.ts` lives at the module directory's ROOT
+(`apps/it-ticket/modules/it-ticket/featureFlags.ts`), not in one of the 6 subdirectories
+`create-module.ts` generates. A new module puts it there too — the scaffolded
+`modules/<name>/README.md` says so.
 
 ---
 
@@ -104,32 +93,28 @@ rather than inventing a different location.
 5. A UI primitive in `packages/shared/ui/` only needs `forwardRef` once it genuinely
    composes with another primitive that needs the underlying DOM node (e.g. `Button`
    used as a `Dialog`'s trigger) — add it to that SPECIFIC component AT THAT POINT, not
-   ahead of time. As of 2026-11-30, 0 of the 4 existing primitives (`Button`, `Table`,
-   `PageHeader`, `ErrorFallback`) have it, because 0 composable primitive
-   (Dialog/Dropdown/Tooltip) exists yet to need it — this is a deliberate rule-of-2
-   deferral, not a gap (see `audit-frontend-common-core-2026-11-30.md` finding UI-1,
-   repo `archetype-intranet-new`, for why the older unconditional wording was corrected).
-6. **Icon library**: when the first real icon need appears, use `lucide-react` (the
-   standard pairing for this repo's shadcn/ui-style primitives) — decide once, here,
-   rather than letting the first urgent PR pick one under time pressure. Not installed
-   as of 2026-11-30 — 0 icon is used anywhere in the app today.
+   ahead of time (a deliberate rule-of-2 deferral, not a gap).
+6. **Icon library**: `lucide-react` (the standard pairing for shadcn/ui-style
+   primitives) — don't add a second icon library.
 
-**Why:** the early-return + `role="status"`/`"alert"` pattern has been verified for
-real accessibility correctness (an implicit ARIA live region) through a real audit —
-keep it as-is so every new component is accessible from the start with no extra
+**Why:** the early-return + `role="status"`/`"alert"` pattern is accessible by
+construction (an implicit ARIA live region) — keep it as-is so every new component is accessible from the start with no extra
 thought needed.
 
 **Correct example** (`apps/it-ticket/modules/it-ticket/components/TicketList.tsx`):
 
 ```tsx
 "use client";
+import { pickMessages, useLocale } from "@archetype/i18n";
+import { en } from "../messages/en";
 import { vi } from "../messages/vi";
 
 export function TicketList() {
+  const t = pickMessages(useLocale(), { en, vi });
   const { data, isLoading, isError } = useGetTicketsQuery();
 
-  if (isLoading) return <p role="status">{vi.loading}</p>;
-  if (isError) return <p role="alert">{vi.loadError}</p>;
+  if (isLoading) return <p role="status">{t.loading}</p>;
+  if (isError) return <p role="alert">{t.loadError}</p>;
 
   return <Table>{/* ... */}</Table>;
 }
@@ -141,7 +126,7 @@ export function TicketList() {
 export function TicketList() {
   const { data, isLoading, error } = useGetTicketsQuery();
   return (
-    <div>{isLoading ? <p>Dang tai...</p> : error ? <p>Loi</p> : <Table>{/* ... */}</Table>}</div>
+    <div>{isLoading ? <p>Loading...</p> : error ? <p>Error</p> : <Table>{/* ... */}</Table>}</div>
   );
   // wrong: hardcoded string, nested ternary, mixing the raw `error` object with the `isError` flag
 }
@@ -152,10 +137,6 @@ new module, before any real business logic exists) is allowed to have temporary
 hardcoded text — it MUST be replaced with `@archetype/i18n` before merging into `main`.
 
 ### 2.1 Organizing conditional rendering/actions — a Record lookup instead of a long if/else
-
-> Researched + measured for real on 2026-11-30 (not just repeating "common wisdom" from
-> blog posts) before writing this section — see "Why" for the exact numbers measured
-> and each tool's real limitations.
 
 **Rule:** when a conditional branch (which component to render, which handler to call,
 which label to show) depends on exactly ONE clean discriminant (a string union/enum,
@@ -179,7 +160,7 @@ has genuinely distinct logic/side-effects (not a simple value→value lookup) �
 or switch is still CORRECT in that case; forcing it into a Record would make the code
 more confusing, not better.
 
-**Why — CORRECTED after measuring for real (important)**: the RIGHT reason to use this
+**Why**: the RIGHT reason to use this
 pattern is **readability + maintainability + TypeScript's free exhaustiveness
 checking** — **NOT because it's faster**. A real benchmark was run (Node 24.22.3/V8, 20
 million calls, 4 cases, matching this project's real enum sizes — not guessed from a
@@ -229,10 +210,9 @@ faster, pick it because it's MORE READABLE + TYPE-SAFER.
    by reference), unmounting+remounting the entire subtree (losing state, destroying
    the DOM) — regardless of whether the Record itself is stable.
 
-**Automated tooling support (enabled, verified for real)**: ESLint's
-`react-hooks/static-components` catches the SIMPLE CASE (a component defined +
-rendered directly inside its parent) — confirmed with a real test. **A limitation
-confirmed with a real test**: this rule does NOT catch a component defined inline and
+**Automated tooling support**: ESLint's `react-hooks/static-components` catches the
+SIMPLE CASE (a component defined + rendered directly inside its parent). **Limitation**:
+this rule does NOT catch a component defined inline and
 then put into a `Record`/object before being rendered indirectly via `MAP[key]` —
 static analysis doesn't trace through that layer of indirection. So rule #4 above
 STILL must be followed through discipline/code review, not just relying on the tool.
@@ -245,23 +225,20 @@ STILL must be followed through discipline/code review, not just relying on the t
 
 1. Only write a hand-written hook when there's a **real use case, repeated in ≥2
    places**, or logic complex enough to need isolating for independent testing. Do NOT
-   write a hook "just in case" (see `packages/core/auth/useAuth.ts` — the ONLY current
-   case, and it's correct: single responsibility, SSR-safe since it's just a
-   `useSelector`).
+   write a hook "just in case" (see `packages/core/auth/useAuth.ts`: single
+   responsibility, SSR-safe since it's just a `useSelector`). A hook in
+   `packages/shared/hooks/` with no consumer yet must say so in its JSDoc, with the
+   condition for removing it.
 2. The hook's name MUST exactly match the behavior it returns — don't use a generic
    name (`useData`, `useLogic`).
 3. A hook using a browser API (window, document, localStorage) MUST guard
-   `typeof window !== "undefined"` itself — the current codebase does NOT yet have any
-   hook that needs this (0 hooks use a browser API), but every future hook must follow
-   this if needed.
+   `typeof window !== "undefined"` itself (SSR runs it without a `window`).
 4. A hook with a side effect (subscription, event listener) MUST clean up in its
-   `useEffect`'s return function — the current codebase has 0 `useEffect` anywhere (a
-   sign of good discipline, not a gap).
+   `useEffect`'s return function.
 
-**Why:** an audit confirmed 100% of the popular hooks (`useBoolean`, `useDebounce`,
-`useLocalStorage`...) have NO real use case in this repo — writing them ahead of time
-would be a dead abstraction, the exact anti-pattern that's already been removed
-multiple times (`httpClient` v1, `ticketSlice.statusFilter` before it was dogfooded).
+**Why:** a hook nobody calls is a dead abstraction — the exact anti-pattern already
+removed from this repo more than once (`httpClient`, `ticketSlice.statusFilter` before
+it was dogfooded).
 
 **Correct example:**
 
@@ -276,14 +253,13 @@ export function useAuth(): AuthState {
 
 ```ts
 // Writing a hook "just to be safe" even though nobody needs it yet
-export function useDebounce<T>(value: T, delay: number): T {
+export function useBoolean(initial: boolean) {
   // ... 20 lines of logic, 0 component calls this hook
 }
 ```
 
-**Exception:** if a PR adds a component that genuinely needs debouncing (e.g. a search
-box for a 2nd module), write the hook AT THE SAME TIME as that component, not ahead of
-it.
+**Exception:** if a PR adds a component that genuinely needs the behavior, write the
+hook AT THE SAME TIME as that component, not ahead of it.
 
 ---
 
@@ -300,13 +276,11 @@ it.
 3. `import type { X }` on its own line for a type-only import — don't mix
    `import { type X, y }`.
 4. **Data from an external API (Laravel) MUST be validated with Zod at runtime**, not
-   just a static type cast (`as T`). _(A rule from the `engineering-standards-audit`
-   finding TS-NEW-1 — **now fully applied** at all 3 real API call sites:
-   `ticketApi.ts`/`useMenu.ts` via the shared `parseApiResponse()`
-   (`packages/core/api-client/parseApiResponse.ts`, logs the error before rethrowing),
-   `authApi.ts`'s refresh response via `safeParse` + a `clearCredentials()` fallback.
-   `serverFetch()` also validates through the same mechanism — see
-   `audit-deep-codebase-2026-11-27.md`, repo `archetype-intranet-new`.)_
+   just a static type cast (`as T`). RTK Query endpoints (`ticketApi.ts`, `useMenu.ts`)
+   use the shared `parseApiResponse()` (`packages/core/api-client/parseApiResponse.ts`,
+   logs the error before rethrowing); `serverFetch()` requires a `schema`; the session
+   route validates Laravel's token response (`tokenResponseSchema.ts`) and
+   `refreshSession()` validates the session route's reply with `safeParse`.
 5. A `catch` block MUST bind the error variable and log it (`catch (err) {
 console.error(err); ... }`) unless there's a clear reason to swallow it (and that
    reason must be explained in a comment).
@@ -337,11 +311,10 @@ const ticketApi = baseApi.injectEndpoints({
 });
 ```
 
-**Incorrect example (no longer exists in the codebase — kept as a counter-example):**
+**Incorrect example:**
 
 ```ts
-// a direct cast, no parsing — this IS exactly the TS-NEW-1 gap that used to exist in
-// authApi.ts before it was fixed
+// a direct cast, no parsing
 api.dispatch(setCredentials(refreshResult.data as { accessToken: string }));
 ```
 
@@ -366,10 +339,9 @@ completely different risk from data coming from an external system.
    (client) or `@archetype/core/server`'s `serverFetch()` (Server Component) — do NOT
    hand-write scattered `fetch()` calls.
 
-**Why:** `cn()` (`clsx`+`tailwind-merge`) is the ONLY existing utility, and it's
-correct because it's used in ≥10 places (every UI component). `formatDate`/
-`isDefined`/`groupBy`... do NOT exist yet because there's 0 real use case — see
-`engineering-standards-audit` section F.
+**Why:** `cn()` (`clsx`+`tailwind-merge`) is correct as a shared utility because it's
+used in ≥10 places (every UI component). Generic helpers like `isDefined`/`groupBy` do
+NOT exist because there's no real use case yet.
 
 **Correct example:**
 
@@ -383,8 +355,8 @@ export function cn(...inputs: ClassValue[]) {
 **Incorrect example:**
 
 ```ts
-// Creating formatDate() even though no component displays a date to the user yet
-export function formatDate(iso: string): string {
+// Creating groupBy() even though nothing groups a list yet
+export function groupBy<T>(items: T[], key: keyof T): Record<string, T[]> {
   /* ... */
 }
 ```
@@ -403,17 +375,21 @@ rule-of-2 in that case.
    Query) — do NOT create your own `createApi()`, do NOT `fetch()` directly in a
    component.
 2. A Server Component that needs initial data uses `@archetype/core/server`'s
-   `serverFetch(path, { schema, fallback })` — always treat the result as
-   a PLACEHOLDER for the client-side RTK Query, never as the sole source of truth.
+   `serverFetch(path, { schema, fallback, auth })` (`auth: "user"` by default, via the
+   sealed access-token cookie; `"anonymous"` for public data) — always treat the result
+   as a PLACEHOLDER for the client-side RTK Query, never as the sole source of truth.
 3. `baseUrl` ALWAYS goes through `apiBaseUrl`
    (`packages/core/api-client/apiBaseUrl.ts`, self-validated with Zod) — do NOT read
    `process.env.NEXT_PUBLIC_API_BASE_URL` directly anywhere else.
 4. Auth headers/refresh ALWAYS go through `baseQueryWithReauth`/`AuthStrategy` — NO
-   module calls `/auth/refresh` itself.
+   module refreshes a token itself. The browser never calls Laravel's login/refresh: it
+   calls the shell's same-origin `/api/session/*` routes, and `refreshSession()`
+   (`packages/core/auth/sessionClient.ts`) is the single refresh entry point.
 
-**Why:** this is an Open/Closed mechanism that's been carefully verified (a mutex
-against the race condition, a red/green test) — reimplementing it loses the protection
-against the 401 race and risks reintroducing the exact bug already fixed before.
+**Why:** this is an Open/Closed mechanism with tests for the race (the 401 mutex in
+`createBaseQueryWithReauth`, the cross-tab Web Lock in `refreshSession()`) —
+reimplementing it loses that protection against sending a single-use refresh token
+twice.
 
 **Correct example:**
 
@@ -441,11 +417,6 @@ useEffect(() => {
 
 ## 7. State management & Redux standards
 
-> Deeply audited in `audit-redux-architecture-2026-11-27.md` (repo
-> `archetype-intranet-new`) — 0 Critical/High found, 1 Medium (fixed, see section 7.6).
-> This section expands on the previous version to fully reflect that audit's
-> conclusions.
-
 ### 7.1 Ownership — who owns which state
 
 1. App-wide shared state (auth) → `packages/core` (FIXED, do not edit — see
@@ -453,8 +424,7 @@ useEffect(() => {
 2. A module's own state → `makeStore()`/`StoreProvider`'s `extraReducers`, wired
    through `app/providers.tsx` (its own `"use client"`) — do NOT call `StoreProvider`
    directly in `layout.tsx` (a Server Component cannot pass a function across the RSC
-   boundary — a REAL build bug that has actually happened, not a preference, 0
-   exceptions).
+   boundary — the build fails, 0 exceptions).
 3. Server state (data from an API) → the RTK Query cache, do NOT manually sync it into
    a separate Redux state.
 4. State needed by only 1 component → local `useState`, do NOT push it up to Redux
@@ -524,8 +494,8 @@ export default function RootLayout({ children }) {
    genuinely needs parent-child relationship normalization (no such use case exists
    yet).
 3. A race condition between multiple concurrent requests (e.g. the 401-refresh) → the
-   shared mutex (`createBaseQueryWithReauth`), do NOT hand-write a separate locking
-   mechanism per module.
+   shared mutex (`createBaseQueryWithReauth`) and `refreshSession()`, do NOT hand-write
+   a separate locking mechanism per module.
 
 ### 7.5 Common & Shared Redux Logic
 
@@ -547,8 +517,7 @@ export default function RootLayout({ children }) {
    create your own `"loading"`/`"success"`/`"error"` string constants to compare by
    hand.
 
-**Correct example** (a real fix, see `audit-redux-architecture-2026-11-27.md` finding
-#1):
+**Correct example:**
 
 ```ts
 // apps/it-ticket/modules/it-ticket/components/TicketList.tsx
@@ -556,8 +525,7 @@ import { TicketStatusSchema } from "../types/ticket";
 const STATUS_OPTIONS = ["all", ...TicketStatusSchema.options];
 ```
 
-**Incorrect example** (actually existed before being fixed — 2 sources of truth for the
-same value set):
+**Incorrect example** (2 sources of truth for the same value set):
 
 ```ts
 const STATUS_OPTIONS = ["all", "open", "in_progress", "resolved", "closed"]; // hand-duplicated
@@ -565,11 +533,14 @@ const STATUS_OPTIONS = ["all", "open", "in_progress", "resolved", "closed"]; // 
 
 ### 7.7 Persistence
 
-**Deliberately NO `redux-persist` or any persistence mechanism** — the access token
-only lives in Redux memory, lost on page reload. Do NOT add persistence for the `auth`
-slice yourself (it would store a credential outside memory, violating the carefully
-audited security standard) or for any other slice without a clear requirement + its own
-separate security review.
+**Deliberately NO `redux-persist` or any persistence mechanism.** In the browser the
+access token lives only in Redux memory; after a reload the session is restored through
+`refreshSession()` from the HttpOnly `__Host-archetype-rt` refresh cookie. The only
+other copy of the access token is the sealed (AES-256-GCM) HttpOnly
+`__Host-archetype-at` cookie, read only by Server Components through `serverFetch()`.
+Do NOT add persistence for the `auth` slice (it would put a credential where JavaScript
+can read it) or for any other slice without a clear requirement + its own security
+review.
 
 ---
 
@@ -598,8 +569,8 @@ spirit as the entire project.
 **Rule:**
 
 1. RTK Query: check for an error using **`isError`** (the boolean flag), do NOT use a
-   truthy-check on `error` — one consistent standard, already correctly applied at
-   EVERY existing consumer (`Nav.tsx`, `TicketList.tsx`).
+   truthy-check on `error` — one consistent standard (see `Nav.tsx`, `TicketList.tsx`).
+   To tell error kinds apart (e.g. 403 = no access), use `getApiErrorKind(error)`.
 2. `serverFetch()`/Server Component: any error → return the `fallback`, do NOT throw —
    let the client-side RTK Query (which has retry/refresh) handle it from there.
 3. `catch` MUST bind the variable and log it (`console.error`) — never a silent
@@ -610,14 +581,14 @@ spirit as the entire project.
 
 ```tsx
 const { data, isLoading, isError } = useGetXQuery();
-if (isError) return <p role="alert">{vi.loadError}</p>;
+if (isError) return <p role="alert">{t.loadError}</p>;
 ```
 
 **Incorrect example:**
 
 ```tsx
 const { data, error } = useGetXQuery();
-if (error) return <p>Loi roi</p>; // wrong: using `error` instead of `isError`, hardcoded text
+if (error) return <p>Something went wrong</p>; // wrong: `error` instead of `isError`, hardcoded text
 ```
 
 ---
@@ -636,14 +607,14 @@ if (error) return <p>Loi roi</p>; // wrong: using `error` instead of `isError`, 
    arbitrarily switch to `rounded-lg`) until tokens are added.
 4. A new app using `packages/shared/ui` MUST add
    `@source "../../../packages/shared/**/*.{ts,tsx}";` to its `globals.css` — without
-   this line Tailwind won't scan out the classes, a bug that's actually happened.
+   this line Tailwind won't generate the shared components' classes.
 5. Dark mode: DELIBERATELY not done yet — don't add any `dark:` class until there's an
    official decision.
 
 **Correct example:**
 
 ```tsx
-<h1 className="font-heading text-ag-teal-700 text-3xl font-semibold">{vi.heading}</h1>
+<h1 className="font-heading text-ag-teal-700 text-3xl font-semibold">{t.heading}</h1>
 ```
 
 **Incorrect example:**
@@ -665,13 +636,13 @@ if (error) return <p>Loi roi</p>; // wrong: using `error` instead of `isError`, 
    to meet the HTML standard — explicit `htmlFor`/`id` is NOT required unless the label
    and input aren't adjacent in the DOM.
 3. Do NOT use `<div onClick>` instead of `<button>` — use the native semantic HTML
-   element whenever possible (100% correct in the current codebase).
+   element whenever possible.
 4. An internal link ALWAYS goes through `<Link>` (next/link), an image ALWAYS through
    `<Image>` (next/image) — ESLint's `no-hardcoded-paths.js` blocks a hand-written
    `<a href="/...">`/`<img src="/...">`.
 
-**Why:** an audit confirmed the current pattern is ALREADY genuinely accessible (not
-just lucky) — keep it as-is, don't "fix" what's already correct.
+**Why:** the current pattern is already accessible — keep it as-is, don't "fix" what's
+already correct.
 
 ---
 
@@ -681,9 +652,8 @@ just lucky) — keep it as-is, don't "fix" what's already correct.
 
 1. Unit/component tests: Vitest + React Testing Library + MSW. MSW handlers ALWAYS go
    in their own file (`mocks/handlers.ts` for a module, or a `*.mocks.ts` file next to
-   the test for an app-level component) — do NOT write them inline in the test file
-   (a current violation: `apps/shell/app/components/Nav.test.tsx`, needs fixing
-   whenever that file is touched).
+   the test for an app-level component) — do NOT define the default handlers inline in
+   the test file. A per-test override (`server.use(...)` for one error case) is fine.
 2. E2E: Playwright, **1 test per module** for exactly 1 critical path (the
    minimal-E2E policy) — don't write E2E tests for every screen.
 3. Test naming: `describe("ComponentOrFunctionName", () => { it("describes the
@@ -747,10 +717,8 @@ import { useAuth } from "@archetype/core/auth/useAuth"; // deep import, blocked 
 **Rule:**
 
 1. **Do NOT** add `useMemo`/`useCallback`/`memo()` without real profiling evidence
-   showing a re-render is actually a problem — the current codebase has been MEASURED
-   FOR REAL with React's `<Profiler>` API (see `PERFORMANCE_REGRESSION_REPORT.md`, repo
-   `archetype-intranet-new`): 0 unnecessary re-renders at the current scale. This is a
-   verified strength, not a gap or a guess.
+   showing a re-render is actually a problem (React DevTools Profiler or the
+   `<Profiler>` API).
 2. Static data shown as soon as the page loads → consider the `serverFetch()` pattern
    (a Server Component + a fallback prop) instead of 100% client-fetching, as already
    applied to `TicketList`.
@@ -767,13 +735,11 @@ import { useAuth } from "@archetype/core/auth/useAuth"; // deep import, blocked 
    client, more of the tree is server-rendered.
 6. **Every `.map()`'s `key` MUST be a stable, unique ID from real data** (`ticket.id`,
    `item.path`) — NEVER use the array index (breaks on reorder/insert/delete, React
-   misattributes state/DOM to the wrong item). All 3 existing `.map()` calls in this
-   repo already follow this correctly.
+   misattributes state/DOM to the wrong item).
 7. A heavy, conditionally-rendered component (a Modal, a rich-text editor, a chart
    library...) → consider `next/dynamic` (with `ssr: false` if it only runs
-   client-side) instead of bundling it into the initial JS. **0 such component exists
-   today** — this is the THRESHOLD to apply the pattern once one appears, not something
-   to do ahead of time.
+   client-side) instead of bundling it into the initial JS — apply it when such a
+   component appears, not ahead of time.
 8. A list showing hundreds+ of rows → needs virtualization (e.g.
    `@tanstack/react-virtual`). Not needed at the current scale (a few mock tickets) —
    this is the concrete threshold for when `TicketList`'s plain `.map()` needs to
@@ -803,9 +769,8 @@ with a comment citing that evidence.
    an ADR in `docs/adr/` (see `0001-no-shared-bundle-across-zones.md` as a template).
 3. A FIXED package (Open/Closed, like `packages/core`) MUST have its own `CLAUDE.md`
    clearly stating "what's fixed / what's open", with REAL verified code examples.
-4. A real bug found while building/fixing something MUST be recorded in
-   `archetype-intranet-new/docs/fe-modular/setup-tu-zero-archetype-frontend.md`'s
-   appendix (root cause + fix), not just silently fixed.
+4. A real bug found while building/fixing something MUST have its root cause + fix
+   written in the commit message/PR description, not just silently fixed.
 
 **Exception:** a small utility/hook (<20 lines, an API that explains itself through its
 name + types) doesn't require its own doc, a comment is enough.
@@ -823,16 +788,17 @@ name + types) doesn't require its own doc, a comment is enough.
 3. Each body line is **≤100 characters** — the `body-max-line-length` rule blocks this.
 4. Branches follow CODEOWNERS — each module has its own team (`apps/it-ticket/` → its
    own team, see `.github/CODEOWNERS`).
-5. A PR/commit editing `authApi.ts` MUST re-run the race-condition test
-   (`authApi.test.ts`) and confirm it still passes before merging.
+5. A PR/commit editing `authApi.ts` or `sessionClient.ts` MUST re-run the
+   race-condition tests (`authApi.test.ts`, `sessionClient.test.ts`) and confirm they
+   still pass before merging.
 
 **Correct example:**
 
 ```
 fix(core): validate NEXT_PUBLIC_API_BASE_URL
 
-authApi.ts and httpClient.ts both read process.env raw, with zero
-validation at that point of use.
+baseApi.ts read process.env raw, with zero validation at that point
+of use.
 ```
 
 **Incorrect example:**
@@ -857,8 +823,8 @@ Before approving a PR, check:
 - [ ] Data from an external API is Zod-validated (or there's a clearly documented
       reason it isn't yet, with a tracking issue).
 - [ ] New tests use MSW for the network, not a mocked Redux store.
-- [ ] If `authApi.ts`/`packages/core` was edited: the race-condition test still
-      passes, and `packages/core/CLAUDE.md` was read.
+- [ ] If `authApi.ts`/`sessionClient.ts`/`packages/core` was edited: the race-condition
+      tests still pass, and `packages/core/CLAUDE.md` was read.
 - [ ] `pnpm run generate-infra:check` is clean if `modules.config.ts`/
       `environments.config.ts`/`feature-flags.config.ts` was edited.
 - [ ] The commit message follows Conventional Commits, lowercase, body lines ≤100
@@ -884,43 +850,33 @@ A feature is considered DONE when:
       for `output: standalone`).
 - [ ] The relevant module/app's README has been updated to match reality ("which tests
       are covered, which aren't").
-- [ ] If a real bug was found while working: it's recorded in the
-      `setup-tu-zero-archetype-frontend.md` appendix (repo `archetype-intranet-new`).
+- [ ] If a real bug was found while working: its root cause + fix is in the commit
+      message/PR description.
 - [ ] Real CI on GitHub Actions is green (not just local).
 
 ---
 
 ## 19. SEO & Web Standards for a new module/app
 
-> Audited in `audit-seo-web-standards-2026-11-27.md` — this app is 100% behind-auth,
-> it should NEVER be search-engine indexed. Most of the classic SEO checklist (OG tags,
+> This app is 100% behind-auth, it should NEVER be search-engine indexed. Most of the classic SEO checklist (OG tags,
 > sitemap, structured data) does NOT apply — this section only records what ACTUALLY
 > applies.
 
 **Rule** (already generated via `scripts/create-module.ts`, no need to add by hand for
 a new module):
 
-1. `<html lang="vi">` — NOT `"en"`, since all real UI text is Vietnamese (a WCAG 3.1.1
-   violation if wrong).
+1. `<html lang={locale}>` — the request's locale, read server-side from the
+   `archetype-locale` cookie (legacy `locale` still read; default `en`), so `lang`
+   matches the UI text (WCAG 3.1.1).
 2. `metadata.robots: { index: false, follow: false }` in `layout.tsx` + a
    `public/robots.txt` (`Disallow: /`) — defense-in-depth, in case it's ever
    accidentally exposed publicly through a proxy/DNS misconfiguration.
 3. `app/not-found.tsx` reusing the shared `ErrorFallback` (no `reset` prop — a 404 has
-   nothing to retry), so it doesn't fall through to Next.js's default English 404.
-
-**Why:** these 3 items used to be real gaps (`lang="en"` was the wrong language, 0
-robots.txt, the default 404) that existed from the start of the project until
-2026-11-27 — fixed in both `shell`/`it-ticket` and synced into the scaffold so a new
-module doesn't repeat the same gap.
+   nothing to retry), in the request's locale instead of Next.js's default 404.
 
 ---
 
-## Enforcement mechanisms — the real state (updated 2026-11-27)
-
-The table below USED TO be a "recommended, not yet implemented" list (from
-`engineering-standards-audit-2026-11-26.md` section J/N) — most of it has since been
-implemented through later audits. Updated to reflect the real state, rather than
-keeping the old table and misleadingly implying it's still missing:
+## Enforcement mechanisms — the real state
 
 | Mechanism                                                                                                          | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

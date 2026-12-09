@@ -7,12 +7,9 @@
 
 Each business module (`shell`, `it-ticket`, and future modules) is its own independent
 Next.js app, deployed separately (Next.js Multi-Zones, path-based routing via `basePath`
-
-- rewrite - see `scripts/generate-infra.ts`). A comprehensive architecture audit
-  (`audit-nextjs-core-principal-architect-2026-11-26.md`, repo `archetype-intranet-new`,
-  finding PERF-3) confirmed for real: each app bundles its own copy of
-  React/Redux Toolkit/RTK Query - ~100-230KB of vendor JS duplicated across zones, not
-  shareable via the browser cache (different origin/path, different hash).
+plus the shell's `proxy.ts` - see `scripts/generate-infra.ts`). Each app bundles its own
+copy of React/Redux Toolkit/RTK Query - ~100-230KB of vendor JS duplicated across zones,
+not shareable via the browser cache (different origin/path, different hash).
 
 ## Considered
 
@@ -36,9 +33,9 @@ Next.js app, deployed separately (Next.js Multi-Zones, path-based routing via `b
    `window.React`, but React 19 has multiple entry points (`react/jsx-runtime`,
    `scheduler`...) that would each need their own shim - fragile, likely to break on a
    React upgrade, not reliable enough for production. Additional risk: it would require
-   loosening the existing CSP's `script-src` (`'self' 'unsafe-inline'`, see
-   `packages/next-config/index.js`) to allow the CDN domain, plus a version mismatch
-   risk between apps if their React versions ever drifted.
+   loosening the CSP's nonce-based `script-src` (set per request by each app's
+   `proxy.ts`, `packages/core/proxy/contentSecurityPolicy.ts`) to allow the CDN domain,
+   plus a version mismatch risk between apps if their React versions ever drifted.
 
 3. **Merge into a single Next.js app** (drop Multi-Zones, use route groups instead of
    separate zones) — eliminates the duplication entirely, but breaks the exact reason
@@ -56,9 +53,7 @@ build` result), it has NO effect on the size of the JS bundle the end user's bro
 **Implement nothing for now.** At the current scale (2 apps, 1 real business module,
 ~100-230KB of duplication per module), the cost of both technically-feasible options
 (Module Federation, CDN externals) outweighs the real benefit - consistent with the
-"avoid premature optimization" discipline this project has applied throughout (a prior
-audit confirmed: 0 unevidenced `useMemo`/`useCallback` anywhere, noted as a strength,
-not a gap).
+"avoid premature optimization" discipline this project applies throughout.
 
 ## When to revisit this decision
 
@@ -72,8 +67,6 @@ not a gap).
 
 ## Related
 
-- `audit-nextjs-core-principal-architect-2026-11-26.md` (repo `archetype-intranet-new`),
-  finding PERF-3 and roadmap item P3-2.
 - `scripts/generate-infra.ts`, `infra/swarm/*.yml` - the technical reasons
   Multi-Zones/independent-Swarm-stacks were chosen from the start, still valid, and the
   main constraint that rules out option 3 (merging into one app).
