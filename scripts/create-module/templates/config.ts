@@ -92,10 +92,8 @@ export function nextConfigTemplate(zone: "internal" | "standalone"): string {
   if (zone === "internal") {
     return `import type { NextConfig } from "next";
 import { withBaseConfig } from "@archetype/next-config";
-// Generated from modules.config.ts by scripts/generate-infra.ts - run
-// \`pnpm run generate-infra\` after changing which modules exist, never edit the
-// generated file by hand. REQUIRED for Next.js Multi-Zones - see generate-infra.ts's
-// module doc comment for why (shell's rewrite proxies this module's own basePath).
+// Generated from modules.config.ts (\`pnpm run generate-infra\`). Required for Multi-Zones:
+// the module is served under its own basePath on the shell's domain.
 import generatedBasePath from "./base-path.generated.js";
 
 // cacheComponents/partialPrefetching are INTENTIONALLY left disabled - conflicts with

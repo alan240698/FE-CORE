@@ -35,4 +35,15 @@ describe("Nav", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Could not load the menu");
     });
   });
+
+  it("says nothing is granted (not an error) when the menu answers 403", async () => {
+    server.use(http.get("*/me/menu", () => new HttpResponse(null, { status: 403 })));
+
+    renderWithProviders(<Nav />);
+
+    await waitFor(() => {
+      expect(screen.getByText("No module has been granted yet")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

@@ -31,17 +31,15 @@ import {
 import { readmeTemplate, moduleRootReadme, moduleDirReadme } from "./create-module/templates/docs";
 
 /**
- * Scaffolds a new Next.js module app (apps/<name>/) with the same real, verified
- * structure as apps/it-ticket - the ~15-step manual process documented in
- * setup-tu-zero-archetype-frontend.md (Laravel repo) Step 17, now automated so it
- * can't be copy-pasted wrong between teams (see
- * audit-nextjs-core-principal-architect-2026-11-26.md, finding SCALE-6).
+ * Scaffolds a new Next.js module app (apps/<name>/) with the same structure as
+ * apps/it-ticket, so the setup can't be copy-pasted wrong between teams.
  *
  * Deliberately does NOT scaffold fake business logic (a placeholder Redux slice,
- * a placeholder domain file, a placeholder E2E test asserting nothing real) - that
- * exact pattern (apps/it-ticket's now-dead ticketSlice.statusFilter) was itself flagged
- * as dead code in the audit above (finding D-9). It scaffolds working INFRASTRUCTURE
- * (env validation, lint, build, basePath, test runner config) and leaves
+ * a placeholder domain file, a placeholder E2E test asserting nothing real) - that is
+ * dead code (cf. apps/it-ticket's old ticketSlice.statusFilter). It scaffolds working
+ * INFRASTRUCTURE (env validation, lint, build, basePath, test runner config, proxy.ts
+ * with sign-in + CSP, the WorkspaceChrome wiring and the module's page in
+ * packages/shared/ui/layout/workspace/) and leaves
  * modules/<name>/{domain,store,components,types,mocks,messages}/ as documented empty
  * directories for the first real feature to fill in.
  *
@@ -49,14 +47,12 @@ import { readmeTemplate, moduleRootReadme, moduleDirReadme } from "./create-modu
  * content lives in ./create-module/templates/{config,app-source,docs}.ts (grouped by
  * what KIND of file each one generates - config files, app/ source files, docs), and
  * the port/dependency-version resolution logic lives in ./create-module/port.ts.
- * Deliberately kept at THIS exact path (not create-module/index.ts) so every existing
- * reference to `scripts/create-module.ts` - this repo's own package.json
- * "create-module" script, CONTRIBUTING.md, .claude/rules/general.md, CLAUDE.md,
- * docs/HANDBOOK.md - stays correct with 0 doc churn from this reorganization.
+ * Kept at THIS path (not create-module/index.ts): package.json's "create-module"
+ * script and the docs reference it.
  *
  * Usage:
- *   pnpm exec tsx scripts/create-module.ts <name>
- *   pnpm exec tsx scripts/create-module.ts <name> --zone standalone --domain <domain>
+ *   pnpm run create-module <name>
+ *   pnpm run create-module <name> --zone standalone --domain <domain>
  *
  * After running, finish by hand (deliberately NOT automated - see main()'s printed
  * next steps): add the module to modules.config.ts (this script does that part too,

@@ -4,24 +4,16 @@ import { spawn } from "node:child_process";
  * Cross-platform equivalent of `<command> -p ${PORT:-<default>}` - a package.json
  * script can't safely use POSIX parameter-expansion syntax (`${VAR:-default}`):
  * pnpm/npm run scripts through each OS's own native shell, and Windows' cmd.exe
- * doesn't understand that syntax (0 other script in this repo uses shell-specific
- * syntax - this keeps that true, instead of becoming the first exception, see
- * audit-code-standardization-2026-11-30.md's Phase 11 cross-platform review, repo
- * archetype-intranet-new).
+ * doesn't understand that syntax (no script in this repo uses shell-specific syntax).
  *
- * Generic on purpose (NOT "next dev" specific) - confirmed empirically (2026-11-30)
- * that this exact hardcoded-port-with-no-override risk existed independently in 3
- * places: apps/shell's and apps/it-ticket's own "dev" scripts (both "next dev" - this
- * is what the first version of this script fixed), AND packages/shared's "storybook"
- * script. `next dev` happens to also read a real `process.env.PORT` itself, but
- * `storybook dev` does NOT (confirmed: running it with only a PORT env var set, no
- * `-p` flag, picked a random free port, ignoring PORT entirely) - this script doesn't
- * depend on that per-tool behavior either way, since it always resolves the real port
- * itself and passes an explicit `-p <port>` to whatever command it wraps.
+ * Generic on purpose (NOT "next dev" specific): the apps' "dev" scripts and
+ * packages/shared's "storybook" script all use it. `next dev` reads `process.env.PORT`
+ * itself, `storybook dev` does NOT - this script doesn't depend on that per-tool
+ * behavior, since it always resolves the port itself and passes an explicit
+ * `-p <port>` to whatever command it wraps.
  *
- * This script exists so each caller still gets a SANE DEFAULT (no collision between
- * 2 dev servers running with 0 setup - a real, previously-reproducible bug, see commit
- * history) while staying genuinely overridable: if a developer's machine already has
+ * Each caller gets a SANE DEFAULT (no collision between 2 dev servers with 0 setup)
+ * while staying genuinely overridable: if a developer's machine already has
  * that default port taken by something else, they set a real PORT env var themselves -
  * nothing here is hardcoded in a way that requires editing this file or its callers.
  *

@@ -1,12 +1,8 @@
 # Contributing to `archetype-frontend`
 
-> Language convention: **code + comments are always English, and every `.md` document in
-> this repo (including this file) is always English too** (updated 2026-11-30 — this
-> used to be Vietnamese for docs, see the note in `docs/HANDBOOK.md`'s own header for
-> why that changed). This only covers engineering documentation — actual end-user-facing
-> UI text (via `@archetype/i18n`'s `createMessages()`, e.g. `apps/*/messages/vi.ts`)
-> stays Vietnamese, since the product's real users are Vietnamese; that's a completely
-> separate concern from this repo's own documentation language.
+> Language convention: **code, comments and every `.md` document in this repo are
+> English.** End-user UI text is a separate concern: it lives in per-locale message files
+> (`messages/en.ts`, `messages/vi.ts`, via `@archetype/i18n`'s `createMessages()`).
 
 Read `CLAUDE.md` (root) FIRST — these are the repo-wide mandatory rules. Read
 `docs/HANDBOOK.md` for detailed conventions (component/hook/utility/testing/TypeScript),
@@ -28,14 +24,15 @@ whichever app you're running into `.env.local` (already gitignored, never commit
 Do NOT hand-create `apps/<module>/`. Use:
 
 ```bash
-pnpm exec tsx scripts/create-module.ts <module-name>
+pnpm run create-module <module-name>
 # or a module with its own standalone domain (standalone zone):
-pnpm exec tsx scripts/create-module.ts <module-name> --zone standalone --domain <domain>
+pnpm run create-module <module-name> --zone standalone --domain <domain>
 ```
 
 The script generates the full infrastructure (env validation, lint, test runner,
-basePath...) matching `apps/it-ticket`'s real structure - it does not generate fake
-business logic (see the script's own log output for the remaining manual steps: review
+basePath, `proxy.ts`, the `WorkspaceChrome` wiring, and the module's page in
+`packages/shared/ui/layout/workspace/pages.ts`) matching `apps/it-ticket`'s real
+structure - it does not generate fake business logic (see the script's own log output for the remaining manual steps: review
 the `modules.config.ts` diff, `pnpm install`, `pnpm run generate-infra`).
 
 ## Before opening a Pull Request
@@ -61,7 +58,8 @@ pnpm exec prettier --check .
 - `pre-push`: runs `lint && type-check && test` before allowing a push — catching a
   mistake here is far cheaper than discovering it in CI.
 
-**Specifically when editing `packages/next-config/` (headers, basePath) or anything
+**Specifically when editing `packages/next-config/` (headers, basePath), an app's
+`proxy.ts`/`packages/core/proxy/` (CSP, sign-in redirect) or anything
 Multi-Zones-related:** `next start` is NOT reliable for an `output: "standalone"` build
 (Next.js itself warns about this too). The only reliable way to verify: build a real
 standalone server and `curl` it directly —
@@ -72,9 +70,8 @@ cp -r apps/<app>/.next/static apps/<app>/.next/standalone/apps/<app>/.next/stati
 node apps/<app>/.next/standalone/apps/<app>/server.js
 ```
 
-Don't trust "looks right" for this kind of change — a real bug (a security header not
-being applied correctly to static assets served through `basePath`) only surfaced when
-tested this way, never showed up under `next start`.
+Don't trust "looks right" for this kind of change — header bugs on static assets served
+through `basePath` show up only this way, never under `next start`.
 
 ## Review
 
@@ -85,7 +82,8 @@ Required reviewers follow `.github/CODEOWNERS` — editing `packages/core/`,
 `packages/core` follows the Open/Closed principle (see `packages/core/CLAUDE.md`) — a PR
 that **extends** this package (adding a new `AuthStrategy`, `injectEndpoints()` from
 another module...) is encouraged; a PR that **directly edits** an existing mechanism
-(the refresh mutex, the root `baseApi`...) needs the root cause clearly explained in the
+(the refresh mutex, `refreshSession()`, the session route handler, the root
+`baseApi`...) needs the root cause clearly explained in the
 PR description, not just "fix bug".
 
 ## What CI hard-blocks vs. only warns about

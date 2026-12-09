@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useGetMenuQuery } from "@archetype/core";
+import { getApiErrorKind, useGetMenuQuery } from "@archetype/core";
 import { useShellMessages } from "../messages/useShellMessages";
 
 /** The signed-in user's modules, from the backend's permission-filtered `/me/menu`
  * (unsafe links are already dropped by `useGetMenuQuery`). */
 export function Nav() {
-  const { data: menu, isLoading, isError } = useGetMenuQuery();
+  const { data: menu, error, isLoading, isError } = useGetMenuQuery();
   const t = useShellMessages();
 
   if (isLoading) return <p role="status">{t.navLoading}</p>;
+  // A refused menu (403) means "nothing granted", not a failure.
+  if (isError && getApiErrorKind(error) === "forbidden") return <p>{t.navEmpty}</p>;
   if (isError || !menu) return <p role="alert">{t.navError}</p>;
   if (menu.length === 0) return <p>{t.navEmpty}</p>;
 

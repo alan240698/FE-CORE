@@ -32,22 +32,22 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   args: {
-    title: "Đã xảy ra lỗi không mong muốn.",
-    retryLabel: "Thử lại",
+    title: "An unexpected error occurred.",
+    retryLabel: "Retry",
     reset: () => {},
   },
 };
 
 export const WithoutRetry: Story = {
   args: {
-    title: "Không tìm thấy trang bạn yêu cầu.",
+    title: "Page not found.",
   },
 };
 
 export const CustomMessage: Story = {
   args: {
-    title: "Không thể tải dữ liệu. Vui lòng thử lại sau.",
-    retryLabel: "Tải lại dữ liệu",
+    title: "Could not load the data. Please try again later.",
+    retryLabel: "Reload the data",
     reset: () => {},
   },
 };

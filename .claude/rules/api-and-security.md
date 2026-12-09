@@ -21,9 +21,12 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
    value must fail the build immediately (Zod), not silently fall back.
 4. **Auth header/refresh always through `baseQueryWithReauth`/`AuthStrategy`** — no
    module refreshes a token itself; the ONLY refresh entry point is `refreshSession()`
-   (`packages/core/auth/sessionClient.ts`). It has an in-tab mutex + a cross-tab/
-   cross-zone Web Lock preventing N concurrent 401s/tabs from sending the single-use
-   refresh token N times; reimplementing it risks reintroducing that exact race.
+   (`packages/core/auth/sessionClient.ts`), which calls the shell's same-origin
+   `POST /api/session/refresh` (never Laravel directly). It shares one in-flight request
+   per tab and holds a cross-tab/cross-zone Web Lock; `createBaseQueryWithReauth`
+   (`authApi.ts`) adds a mutex for concurrent 401s. Together they stop N requests/tabs
+   from sending the single-use refresh token N times; reimplementing them risks
+   reintroducing that race.
 5. **Never guess-fix a backend route mismatch from the frontend.** If an endpoint the
    FE calls doesn't match what the backend actually serves (verified via
    `php artisan route:list`, not assumption), file a ticket for the backend to confirm
@@ -32,8 +35,8 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
    UI convenience; actual permission enforcement must happen server-side. If a feature
    needs real access control and the backend hasn't confirmed server-side enforcement,
    that's a blocker to flag, not something the FE can compensate for.
-7. **Token storage (owner-approved 2026-12-07, extended 2026-12-09; RFC 10017 §6.2
-   "Token-Mediating Backend" + the BFF pattern for Server Components)**:
+7. **Token storage (RFC 10017 §6.2 "Token-Mediating Backend" + the BFF pattern for
+   Server Components)**:
    - the ACCESS token lives in Redux memory for the browser, and a SEALED copy
      (AES-256-GCM, key from the `AUTH_COOKIE_SECRET` server secret) lives in the
      `__Host-archetype-at` cookie, only so Server Components can call the API
@@ -62,30 +65,30 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
    paths (a health route, a webhook) go in that app's `publicPaths`, explicitly.
 10. A finding that needs the **backend or infrastructure team to confirm or act**
     (CORS config, cookie `SameSite`, rate limiting, route existence, deploy pipeline)
-    gets a ticket in `archetype-intranet-new/docs/tasks/`, never a guess coded around
-    it on the FE side.
-11. **Never use `dangerouslySetInnerHTML`** with unsanitized content. 0 usage exists in
-    this repo today (verified by grep) — if a real need ever appears (rendering HTML
+    gets a backend ticket (`docs/tasks/` in the Laravel repo), never a guess coded
+    around it on the FE side.
+11. **Never use `dangerouslySetInnerHTML`** with unsanitized content — if a real need
+    ever appears (rendering HTML
     from a CMS/rich-text field), sanitize with a library built for it (e.g. DOMPurify)
     at the point of render, and say so in a comment next to the call; never trust that
-    the source "should already be safe." Same bar for `eval()`/`new Function()` — 0
-    usage today, 0 justified use case for either in a React app.
+    the source "should already be safe." Same bar for `eval()`/`new Function()` — no
+    justified use case for either in a React app.
 12. **Never build a redirect target from unsanitized user/URL input** (`router.push()`,
-    `window.location`, a `Location`/`redirect` response). `useQueryParam`'s current
-    only consumer pattern uses `usePathname()` (not user-controllable) — if a future
-    feature needs to redirect based on a URL param or form input, validate it's a
-    same-origin relative path before navigating, don't pass the raw value through.
+    `window.location`, a `Location`/`redirect` response). A redirect target from a URL
+    param or form input (e.g. `returnTo`) goes through `sanitizeReturnPath()`
+    (`packages/core/url/`), which only accepts a same-origin relative path.
 13. **CSRF model**: browser -> Laravel calls are Bearer-only (`credentials: "omit"`),
     so no cookie rides on them and CSRF doesn't apply there. The only cookie-reachable
     endpoints are this app's own `/api/session/*` routes, defended by a static custom
     header (`x-archetype-session`) + an `Origin` check + `SameSite=Strict` (RFC 10017
     §6.1.3.3) — keep all 3. Laravel's own CSRF/CORS settings are still tracked in
-    `IAM/002`/`IAM/003` (`archetype-intranet-new/docs/tasks/`).
+    backend tickets IAM/002/IAM/003.
 14. **`NEXT_PUBLIC_*` env vars are baked into the client bundle at build time** — this
     is a compile-time substitution, not a runtime secret boundary. Never name a
     genuinely sensitive value with that prefix on the assumption "it's fine, nobody
     will look"; treat the prefix itself as the one-way decision that it's public.
 15. **Don't add a third-party script, font, or analytics tag** without checking it
-    against the CSP (`buildContentSecurityPolicy()` in `packages/core/proxy`) first — a tag that needs a new origin requires a deliberate CSP change
+    against the CSP (`buildContentSecurityPolicy()` in `packages/core/proxy`) first — a
+    tag that needs a new origin requires a deliberate CSP change
     and a documented reason, not a silent addition that would otherwise just fail
     silently in the browser console.

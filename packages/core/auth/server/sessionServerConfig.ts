@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getAccessCookieName, getSessionCookieName } from "./cookies";
 import { parseCookieSecrets } from "./sealedToken";
+import { readSecret } from "./secretSource";
 
 /**
  * 120 min, the backend's designed refresh-token lifetime (unconfirmed: IAM/003).
@@ -70,7 +71,7 @@ export function getSessionServerConfig(): SessionServerConfig {
     secureCookies,
     cookieName: getSessionCookieName(secureCookies),
     accessCookieName: getAccessCookieName(secureCookies),
-    cookieSecrets: parseCookieSecrets(process.env.AUTH_COOKIE_SECRET),
+    cookieSecrets: parseCookieSecrets(readSecret("AUTH_COOKIE_SECRET")),
     upstreamTimeoutMs: SESSION_UPSTREAM_TIMEOUT_MS,
     trustedProxyHops: env.AUTH_TRUSTED_PROXY_HOPS,
     maxRequestBodyBytes: MAX_SESSION_REQUEST_BODY_BYTES,

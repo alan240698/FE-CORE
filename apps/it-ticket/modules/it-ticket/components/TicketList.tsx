@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@archetype/shared";
-import { FormattedInstant } from "@archetype/core";
+import { FormattedInstant, getApiErrorKind } from "@archetype/core";
+import type { ApiErrorKind } from "@archetype/core";
 import { pickMessages, useLocale } from "@archetype/i18n";
 import { useGetTicketsQuery } from "../store/ticketApi";
 import { setStatusFilter } from "../store/ticketSlice";
@@ -28,6 +29,15 @@ const STATUS_LABEL_KEYS: Record<StatusFilter, MessageKey> = {
   closed: "statusClosed",
 };
 
+/** What to tell the user when the list can't load: no access is its own message. */
+const LOAD_ERROR_KEYS: Record<ApiErrorKind, MessageKey> = {
+  forbidden: "noAccess",
+  unauthorized: "loadError",
+  notFound: "loadError",
+  unavailable: "loadError",
+  unknown: "loadError",
+};
+
 export interface TicketListProps {
   /** Server-fetched data (app/page.tsx) shown instead of a spinner while the query
    * loads; omit for the plain loading/error states. */
@@ -35,14 +45,15 @@ export interface TicketListProps {
 }
 
 export function TicketList({ initialTickets }: TicketListProps = {}) {
-  const { data, isLoading, isError } = useGetTicketsQuery();
+  const { data, error, isLoading, isError } = useGetTicketsQuery();
   const statusFilter = useAppSelector((state) => state.ticket.statusFilter);
   const dispatch = useAppDispatch();
   const { locale } = useLocale();
   const t = pickMessages(locale, { en, vi });
 
   if (isLoading && !initialTickets) return <p role="status">{t.loading}</p>;
-  if (isError && !initialTickets) return <p role="alert">{t.loadError}</p>;
+  // An error wins over the server-rendered list: that list is only a placeholder.
+  if (isError && !data) return <p role="alert">{t[LOAD_ERROR_KEYS[getApiErrorKind(error)]]}</p>;
 
   const filterEnabled = isTicketStatusFilterEnabled();
   const tickets = (data ?? initialTickets ?? []).filter(

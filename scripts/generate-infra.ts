@@ -7,7 +7,10 @@ import { healthCheckPath } from "./generate-infra/module-info";
 import { generateZoneRoutes } from "./generate-infra/templates/zone-routes";
 import { generateBasePathFile } from "./generate-infra/templates/base-path";
 import { generateEnvExample } from "./generate-infra/templates/env-example";
-import { generateSwarmStack } from "./generate-infra/templates/swarm-stack";
+import {
+  generateShellSwarmStack,
+  generateSwarmStack,
+} from "./generate-infra/templates/swarm-stack";
 import { generateDockerfile } from "./generate-infra/templates/dockerfile";
 
 /**
@@ -17,47 +20,39 @@ import { generateDockerfile } from "./generate-infra/templates/dockerfile";
  *      next.config.ts's `rewrites()` - see that file's doc comment for why: an
  *      "internal" module's destination depends on an env var that must stay swappable
  *      per deployment without rebuilding the Docker image, and `rewrites()`'s return
- *      value gets PERMANENTLY FROZEN into the build output under `output: "standalone"`
- *      - confirmed 2026-11-30 by a real build-once/run-with-different-env test, see
- *      docker-implementation-2026-11-30.md, repo
- *      archetype-intranet-new. Proxy's function body is preserved as real
- *      executable code in that same build output, so a `process.env` read inside it
- *      stays genuinely dynamic per request, confirmed the same way).
+ *      value gets PERMANENTLY FROZEN into the build output under `output: "standalone"`.
+ *      Proxy's function body stays real executable code in that build output, so a
+ *      `process.env` read inside it is genuinely dynamic per request).
  *   2. apps/<module>/base-path.generated.js - for every "internal" module ONLY, the
  *      Next.js `basePath` that module's OWN next.config.ts must apply. REQUIRED by
  *      Next.js Multi-Zones: shell's proxy (point 1 above) forwards "/<module>/:path*"
  *      straight through to the module's origin at the SAME path - so the module must itself
  *      serve everything (pages AND its own _next/static/* assets) under that same
- *      "/<module>" prefix, or those requests 404 once routed through the shell (this
- *      was a real, confirmed-but-unnoticed bug: it never shows up when building/running
- *      a module standalone, only when actually proxied through the shell). "standalone"
- *      modules own their own domain's root, so they never get this file.
+ *      "/<module>" prefix, or those requests 404 once routed through the shell (never
+ *      visible when running a module on its own). "standalone" modules own their own
+ *      domain's root, so they never get this file.
  *   3. apps/<app>/.env.example - for EVERY Next.js app (every dir under apps/, not just
  *      business modules - this also covers "shell", which has no entry in
  *      modules.config.ts at all), from environments.config.ts (the SSOT for shared
  *      env VALUES, as opposed to modules.config.ts which is the SSOT for routing).
  *   4. infra/swarm/<module>.yml - a Docker Swarm stack file for EVERY module
- *      (every module gets its own deployable service regardless of zone - see
- *      best-practice-structure.md's foundational principle). The ONLY thing that
- *      differs by zone is the Traefik routing label AND the healthcheck path inside the
- *      file (an "internal" module's own routes, including /api/health, live under its
- *      basePath - see point 2 above).
+ *      (every module gets its own deployable service regardless of zone: independent
+ *      deploy/rollback). The ONLY thing that differs by zone is the Traefik routing
+ *      label AND the healthcheck path inside the file (an "internal" module's own
+ *      routes, including /api/health, live under its basePath - see point 2 above).
+ *      Plus infra/swarm/shell.yml for the shell, which also sets ZONE_URL_<MODULE> for
+ *      every internal module (read by its proxy.ts at runtime).
  *   5. apps/<app>/Dockerfile - for EVERY Next.js app (every dir under apps/, same
  *      universe as point 3 - this also covers "shell"), a multi-stage Docker build
- *      (`turbo prune --docker` -> install -> build -> minimal runtime image). Used to
- *      be 2 hand-written, 99%-identical files (confirmed by diffing them) - moved to
- *      codegen for the same reason every other per-app infra file here is codegen: a
- *      3rd app (a new business module) must get a CORRECT Dockerfile automatically,
- *      not by copy-pasting and editing an existing one by hand. See
- *      docker-implementation-2026-11-30.md (repo archetype-intranet-new) for the real
- *      bugs found and fixed while building and running these images for the first time.
+ *      (`turbo prune --docker` -> install -> build -> minimal runtime image). Codegen for
+ *      the same reason as every other per-app infra file here: a new app must get a
+ *      CORRECT Dockerfile automatically, not by copy-pasting and editing one by hand.
  *
  * Run with: pnpm run generate-infra
- * CI check (fails if committed files are stale): pnpm run generate-infra -- --check
+ * CI check (fails if committed files are stale): pnpm run generate-infra:check
  *
- * Per the project's own research (audit-best-practice-structure.md section on
- * codegen patterns): generated files are COMMITTED to git (reviewable diff), with
- * this --check mode run in CI to catch drift - never generate silently at deploy time.
+ * Generated files are COMMITTED to git (reviewable diff), with this --check mode run in
+ * CI to catch drift - never generated silently at deploy time.
  *
  * This file is ONLY the CLI entry point + main() orchestration (file discovery,
  * prettier-formatting, write-if-changed, --check mode) - the derived per-module facts
@@ -65,12 +60,9 @@ import { generateDockerfile } from "./generate-infra/templates/dockerfile";
  * each generated file's actual template lives in
  * ./generate-infra/templates/{zone-routes,base-path,env-example,swarm-stack,
  * dockerfile}.ts (one file per generated-file KIND, same grouping scripts/create-module/
- * uses). Deliberately kept at THIS exact path (not generate-infra/index.ts) so every
- * existing reference to `scripts/generate-infra.ts` - this repo's own package.json
- * "generate-infra"/"generate-infra:check" scripts, ci-frontend.yml, CONTRIBUTING.md,
- * CLAUDE.md, docs/HANDBOOK.md, every generated file's own "AUTO-GENERATED by
- * scripts/generate-infra.ts" header - stays correct with 0 doc/output churn from this
- * reorganization.
+ * uses). Kept at THIS path (not generate-infra/index.ts): package.json, CI, the docs
+ * and every generated file's "AUTO-GENERATED by scripts/generate-infra.ts" header
+ * reference it.
  */
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -155,6 +147,9 @@ async function main() {
       (await writeIfChanged(join(ROOT, `infra/swarm/${mod.name}.yml`), generateSwarmStack(mod))) ||
       drift;
   }
+
+  drift =
+    (await writeIfChanged(join(ROOT, "infra/swarm/shell.yml"), generateShellSwarmStack())) || drift;
 
   if (CHECK_MODE && drift) {
     console.error(

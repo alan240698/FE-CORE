@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { useGrantedMenuPaths } from "../menu/useMenu";
+import type { MenuGrants } from "../menu/useMenu";
 import { useLogoutMutation } from "./authSession";
 import { useRedirectWhenSignedOut } from "./signInHooks";
 import { useAuth } from "./useAuth";
@@ -9,8 +10,8 @@ import { useAuth } from "./useAuth";
 export interface WorkspaceSession {
   /** The signed-in user's display name, if any. */
   accountName: string | undefined;
-  /** Paths the user's menu grants, or `null` while unknown (deny by default). */
-  grantedPaths: ReadonlySet<string> | null;
+  /** Which pages to offer - see `MenuGrants`. */
+  grantedPaths: MenuGrants;
   /** Ends the session here and in every other tab (`useLogoutMutation`). */
   onSignOut: () => void;
 }

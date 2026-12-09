@@ -5,8 +5,7 @@ paths: ["**/store/**/*.ts", "**/*Slice.ts", "**/*Api.ts"]
 
 # Redux rules
 
-Full rationale and examples: `docs/HANDBOOK.md` §7, `docs/HOWTO.md` §4-5,
-`archetype-intranet-new/docs/fe-modular/audit-redux-architecture-2026-11-27.md`.
+Full rationale and examples: `docs/HANDBOOK.md` §7, `docs/HOWTO.md` §4-5.
 
 1. **`createSlice` only** — never `createReducer`/`createAction` standalone, never
    `createAsyncThunk` (RTK Query already covers 100% of this repo's async needs; a
@@ -37,6 +36,8 @@ Full rationale and examples: `docs/HANDBOOK.md` §7, `docs/HOWTO.md` §4-5,
    un-created until ≥2 modules need the identical thing — don't pre-build a shared
    bucket for "state that might not fit anywhere."
 10. **No `redux-persist` or any persistence mechanism** without an explicit security
-    review — the access token is deliberately memory-only today.
+    review — in the browser the access token is deliberately memory-only (the session
+    survives a reload through the HttpOnly refresh cookie, see
+    `.claude/rules/api-and-security.md` #7).
 11. RTK Query test pattern: **MSW mocking the network, never a mocked Redux store**
     (`redux-mock-store` does not work with RTK Query's real middleware).

@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { z } from "zod";
 import { baseApi } from "../store/baseApi";
+import { getApiErrorKind } from "../api-client/apiErrorKind";
+import type { ApiErrorKind } from "../api-client/apiErrorKind";
 import { parseApiResponse } from "../api-client/parseApiResponse";
 import { isSafeHref } from "../url/safeHref";
 
@@ -56,9 +58,26 @@ function collectPaths(items: MenuItem[], into: Set<string>): Set<string> {
   return into;
 }
 
-/** Every path the signed-in user's menu grants (nested items included), or `null` while
- * the menu is loading or failed - callers treat `null` as "nothing granted yet". */
-export function useGrantedMenuPaths(): ReadonlySet<string> | null {
-  const { data } = useGetMenuQuery();
-  return useMemo(() => (data ? collectPaths(data, new Set()) : null), [data]);
+/**
+ * What the user's menu says about which pages to offer:
+ * - a Set: the menu loaded - offer exactly these paths;
+ * - `null`: not known yet, or the menu itself refused this user (401/403) - offer only
+ *   what is always visible;
+ * - `undefined`: the menu is unavailable (no such route yet, 5xx, network) - offer every
+ *   page. Safe: hiding a link is UX only, the backend authorizes every call itself.
+ */
+export type MenuGrants = ReadonlySet<string> | null | undefined;
+
+/** Menu errors that mean "this user may not see the menu" - restrict, don't open up. */
+const RESTRICTING_MENU_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "forbidden"]);
+
+/** The signed-in user's menu grants (nested items included) - see `MenuGrants`. */
+export function useGrantedMenuPaths(): MenuGrants {
+  const { data, error } = useGetMenuQuery();
+
+  return useMemo(() => {
+    if (data) return collectPaths(data, new Set());
+    if (error === undefined) return null;
+    return RESTRICTING_MENU_ERRORS.has(getApiErrorKind(error)) ? null : undefined;
+  }, [data, error]);
 }

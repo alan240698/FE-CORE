@@ -47,7 +47,7 @@ export type { AppStore, RootState, AppDispatch, ReducersMapObject, InferRootStat
 export { StoreProvider } from "./store/Provider";
 
 export { useGetMenuQuery, useGrantedMenuPaths } from "./menu/useMenu";
-export type { MenuItem } from "./menu/useMenu";
+export type { MenuGrants, MenuItem } from "./menu/useMenu";
 
 export { useQueryParam } from "./url/useQueryParam";
 export { sanitizeReturnPath } from "./url/sanitizeReturnPath";
@@ -56,6 +56,8 @@ export { isSafeHref } from "./url/safeHref";
 export type { SearchParamsRecord } from "./url/readSearchParam";
 
 export { parseApiResponse } from "./api-client/parseApiResponse";
+export { API_ERROR_KINDS, getApiErrorKind } from "./api-client/apiErrorKind";
+export type { ApiErrorKind } from "./api-client/apiErrorKind";
 
 export {
   DATE_TIME_PRESETS,

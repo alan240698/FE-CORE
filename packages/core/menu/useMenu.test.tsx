@@ -108,14 +108,22 @@ describe("useGrantedMenuPaths", () => {
     expect([...(result.current ?? [])]).toEqual(["/it-ticket", "/it-ticket/sla"]);
   });
 
-  it("stays null when the menu fails (nothing granted by default)", async () => {
+  it.each([
+    [500, undefined],
+    [404, undefined],
+    [403, null],
+  ])("on HTTP %i becomes %s", async (status, expected) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    server.use(http.get("*/me/menu", () => new HttpResponse(null, { status: 500 })));
+    server.use(http.get("*/me/menu", () => new HttpResponse(null, { status })));
 
     const { result } = renderHook(() => useGrantedMenuPaths(), { wrapper });
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(result.current).toBeNull();
+    // null while loading; the error then settles it.
+    await waitFor(() => expect(result.current).toBe(expected));
+    if (expected === null) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(result.current).toBeNull();
+    }
     vi.restoreAllMocks();
   });
 });

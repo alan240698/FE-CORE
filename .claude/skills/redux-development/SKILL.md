@@ -1,6 +1,6 @@
 ---
 name: redux-development
-description: Use when adding or changing Redux state — a new slice, a new RTK Query endpoint, a new selector, or reviewing existing Redux code in archetype-frontend. Encodes the patterns confirmed by this repo's Redux architecture audit.
+description: Use when adding or changing Redux state — a new slice, a new RTK Query endpoint, a new selector, or reviewing existing Redux code in archetype-frontend. Encodes this repo's established Redux patterns.
 ---
 
 # Redux Development (archetype-frontend)
@@ -47,7 +47,7 @@ existing state-management code for consistency with `docs/HANDBOOK.md` §7 and
 3. `transformResponse` always through `parseApiResponse(schema, raw, "endpointName")`
    — never a bare `.parse()` or `as T`.
 4. If this is the one call a Server Component needs before hydration, use
-   `serverFetch(path, { schema, fallback })` from `@archetype/core/server` (add
+   `serverFetch(path, { schema, fallback, auth })` from `@archetype/core/server` (add
    `auth: "anonymous"` for public data) — treat the result as a placeholder.
 
 ### Reviewing existing Redux code
@@ -65,7 +65,7 @@ Walk `.claude/rules/redux.md`'s 11 points against the diff. Specifically check f
   `baseApi.ts` to add a module-specific feature. Extend via the documented extension
   points only (`extraReducers`, `injectEndpoints()`, `AuthStrategy`).
 - Never add `redux-persist` or any persistence without a dedicated security review —
-  the access token is deliberately memory-only.
+  in the browser the access token is deliberately memory-only.
 - Never add `createSelector`/reselect without a profiling result showing an actual
   expensive computation.
 
@@ -74,8 +74,9 @@ Walk `.claude/rules/redux.md`'s 11 points against the diff. Specifically check f
 - [ ] `pnpm --filter <app> run test` — slice/API tests pass, including any new
       Zod-rejection test if the schema changed.
 - [ ] `pnpm exec turbo run lint type-check build` — clean.
-- [ ] If `authApi.ts` was touched: the 401-concurrency race-condition test still
-      passes (`pnpm --filter @archetype/core run test`).
+- [ ] If `authApi.ts`/`sessionClient.ts` was touched: the race-condition tests
+      (`authApi.test.ts`, `sessionClient.test.ts`) still pass
+      (`pnpm --filter @archetype/core run test`).
 - [ ] No new value-list duplication introduced (grep for the literal values you just
       added — do they already exist as a Zod schema elsewhere?).
 

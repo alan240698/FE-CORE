@@ -17,24 +17,23 @@
 > | Task touches...                                  | Read                                                                                                                                                              |
 > | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 > | Any new code at all                              | `docs/HANDBOOK.md` §1 (structure/naming) first                                                                                                                    |
-> | **Anything inside `packages/core/` at all**      | `packages/core/CLAUDE.md` FIRST, mandatory, not optional — its Open/Closed contract, 2-entry-point split, and `@types/node` gotcha aren't fully in any other file |
+> | **Anything inside `packages/core/` at all**      | `packages/core/CLAUDE.md` FIRST, mandatory, not optional — its Open/Closed contract, 3-entry-point split, and `@types/node` gotcha aren't fully in any other file |
 > | Redux (slice, RTK Query, selectors)              | `docs/HANDBOOK.md` §7, `.claude/rules/redux.md`, `packages/core/CLAUDE.md`                                                                                        |
 > | A custom hook                                    | `docs/HANDBOOK.md` §3, `.claude/rules/components-and-hooks.md`                                                                                                    |
 > | A component                                      | `docs/HANDBOOK.md` §2, `.claude/rules/components-and-hooks.md`                                                                                                    |
 > | An API call / auth / anything security-sensitive | `docs/HANDBOOK.md` §6+§9, `.claude/rules/api-and-security.md`                                                                                                     |
 > | Constants / shared values                        | `docs/HANDBOOK.md` §5                                                                                                                                             |
 > | Tests                                            | `docs/HANDBOOK.md` §12, `.claude/rules/testing.md`                                                                                                                |
-> | A brand-new module/app                           | `docs/HOWTO.md`, run `scripts/create-module.ts` — never hand-create `apps/<name>/`                                                                                |
+> | A brand-new module/app                           | `docs/HOWTO.md`, run `pnpm run create-module <name>` — never hand-create `apps/<name>/`                                                                           |
 >
 > `.claude/rules/*.md` hold the same rules in short, path-scoped form Claude Code loads
 > automatically by file glob — they summarize, not replace, the handbook. `.claude/skills/`
 > has step-by-step workflows (`feature-development`, `redux-development`, `code-review`)
 > for the repeatable tasks below. `.claude/commands/` has `/feature`, `/redux-review`,
-> `/review` for the same workflows invoked directly. **No `.claude/agents/`** — this repo
-> (51 source files, 1 business module) is small enough that rules + skills cover every
-> real need; adding specialized sub-agents now would be unused infrastructure (see the
-> project's own repeated "don't build before there's a consumer" rule in §2-5 of the
-> handbook). Revisit when ≥3 business modules exist.
+> `/review` for the same workflows invoked directly. **No `.claude/agents/`** — with 1
+> business module, rules + skills cover every real need; specialized sub-agents would be
+> unused infrastructure (the handbook's "don't build before there's a consumer" rule,
+> §2-5). Revisit when ≥3 business modules exist.
 
 ## Stack
 
@@ -67,11 +66,14 @@ pnpm --filter @archetype/core run test
 apps/<module>/        - one Next.js app PER business module, independently deployable
   modules/<module>/   - that module's own business logic (domain/, store/, components/)
   app/providers.tsx   - "use client" wrapper for StoreProvider (see note below)
-packages/core/        - shared auth/store/API foundation - Open/Closed, read its CLAUDE.md
-packages/shared/      - shared UI (ui/{atoms,layout,overlays,data-display,feedback,utils}/, shadcn-style file naming, Storybook) + test-utils
+  proxy.ts            - Next.js Proxy: createAppProxy() from @archetype/core/proxy (sign-in redirect + nonce CSP)
+packages/core/        - shared auth/session/store/API foundation - Open/Closed, read its CLAUDE.md
+packages/shared/      - shared UI (ui/{atoms,layout,overlays,data-display,feedback,utils}/, shadcn-style file naming, Storybook), WorkspaceChrome, pure-React hooks
+packages/i18n/        - locale messages (createMessages/pickMessages), LocaleProvider
+packages/test-utils/  - renderWithProviders and other test helpers
 packages/eslint-config/   - shared ESLint rules (architecture boundaries)
 packages/tailwind-config/ - shared brand tokens (Archetype Group design system)
-packages/next-config/     - shared next.config.js base (output: standalone, headers)
+packages/next-config/     - shared next.config.js base (output: standalone, security headers except CSP)
 packages/env-schema/      - env var validation (@t3-oss/env-nextjs + Zod)
 packages/tsconfig/        - shared tsconfig bases
 ```
@@ -79,23 +81,24 @@ packages/tsconfig/        - shared tsconfig bases
 ## Rules that apply everywhere in this repo
 
 1. **Every module's public surface is its `index.ts` — named exports only, never
-   `export *`** (real performance cost with barrel files, confirmed in prior research).
-   Never import deep into another package/module's internals; ESLint boundaries
+   `export *`** (barrel files with `export *` have a real performance cost). Every
+   internal package declares its entry points in its `package.json` `exports` map
+   (`@archetype/core` has three: `.`, `./server`, `./proxy`). Never import deep into
+   another package/module's internals; ESLint boundaries
    (`packages/eslint-config/boundaries.js`) enforce this.
 2. **`domain/` folders are pure business logic — no React, no Next.js imports.**
    Enforced by the same ESLint config. Testable with plain Vitest, no rendering needed.
 3. **Never hardcode internal paths** (`<a href="/...">`, `<img src="/...">`) — always use
    `<Link>`/`<Image>`/router APIs. Enforced by `no-hardcoded-paths.js`. This matters
    because `basePath` does not auto-apply to hand-written paths, and some modules may
-   later be promoted to their own domain (no `basePath` at all) — see
-   `module-noi-bo-vs-standalone-domain.md` in the Laravel repo's `docs/fe-modular/`.
+   later be promoted to their own domain (no `basePath` at all — the `standalone` zone
+   in `modules.config.ts`).
 4. **A Server Component (the default in `layout.tsx`) cannot pass a function
    (e.g. a reducer) as a prop to a Client Component.** Every app that needs its own
    Redux reducer MUST have a dedicated `app/providers.tsx` (`"use client"`) that
    imports and uses that reducer itself — never call `StoreProvider` with a reducer
-   prop directly from `layout.tsx`. See `apps/it-ticket/app/providers.tsx` for the
-   verified-working example, and the real build error this fixes in
-   `setup-tu-zero-archetype-frontend.md` (Laravel repo) Step 17.
+   prop directly from `layout.tsx` (the build fails). See
+   `apps/it-ticket/app/providers.tsx` for the working example.
 5. **RTK Query is tested with MSW (mocking the network), never by mocking the Redux
    store** — `redux-mock-store` does not work with RTK Query (no real reducer present).
 6. **Any package/app that runs its own `tsc --noEmit` and imports code using
@@ -119,18 +122,22 @@ packages/tsconfig/        - shared tsconfig bases
     `.env.example` or hardcode the value a 4th time somewhere else; change
     `environments.config.ts` and re-run `pnpm run generate-infra`.
     - Copy the generated `.env.example` to `.env.local` (never commit `.env.local`) to
-      run locally — or `.env.development`/`.env.staging`/`.env.production` once builds
-      are ever done per-environment instead of build-once-promote (see
-      `nghien-cuu-cong-cu-fe-chuyen-nghiep.md` section 7 for why that's not done today).
+      run locally. Images are built once and promoted across environments, so there are
+      no per-environment `.env.<stage>` files.
+    - Server-only runtime values (`AUTH_REFRESH_TOKEN_TTL_SECONDS`,
+      `AUTH_TRUSTED_PROXY_HOPS`, `CSP_IMG_SRC`) and the `AUTH_COOKIE_SECRET` secret
+      (`AUTH_COOKIE_SECRET_FILE` in Swarm, from a Docker secret) are also declared in
+      `environments.config.ts` and read at request time — change them per deployment,
+      no rebuild. The shell also needs `ZONE_URL_<MODULE>` for every internal module at
+      runtime (set by the generated `infra/swarm/shell.yml`).
     - A missing/invalid value fails the build IMMEDIATELY (Zod, via
       `packages/env-schema` and `packages/core/api-client/apiBaseUrl.ts`) — this is
       intentional fail-fast behavior, not a bug to work around.
     - **Never give a `NEXT_PUBLIC_*` env read a hardcoded literal fallback**
-      (`process.env.NEXT_PUBLIC_X ?? "some value"`) — this was a real bug twice (CSP's
-      `connect-src` and a feature flag default, both independently duplicating a value
-      `environments.config.ts`/`feature-flags.config.ts` already owned, kept "in sync"
-      only by a comment). Either read it with no fallback (fail-fast, like
-      `apiBaseUrl.ts`) or import the real default/value and reference that identifier.
+      (`process.env.NEXT_PUBLIC_X ?? "some value"`) — it silently duplicates a value
+      `environments.config.ts`/`feature-flags.config.ts` already owns. Either read it
+      with no fallback (fail-fast, like `apiBaseUrl.ts`) or import the real
+      default/value and reference that identifier.
       Enforced by ESLint (`no-hardcoded-env-fallback.js`) — a literal fallback here is a
       lint error, not just a style nit.
 11. **Feature flags: `feature-flags.config.ts`** (root, same SSOT role as
@@ -143,31 +150,31 @@ packages/tsconfig/        - shared tsconfig bases
 
 ## Known pending item — not yet resolved, do not assume otherwise
 
-The Laravel backend's refresh-token rotation (`RefreshTokenService`) does not yet have
-a verified grace-period for concurrent refresh requests across different zones/origins
-(cross-zone version of the race condition already fixed in-app via a mutex in
-`packages/core/auth/authApi.ts`). Tracked at
-`docs/tasks/IAM/001-refresh-token-rotation-race-condition.md` in the Laravel repo. Do
-not assume this is fixed on the backend side without checking that ticket first.
+**Auth routes (backend ticket IAM/002, highest priority).** The browser never calls
+Laravel's login/refresh itself: it calls the shell's same-origin
+`POST /api/session/{login,sso-exchange,refresh,logout}`
+(`packages/core/auth/server/sessionHandler.ts`, mounted at
+`apps/shell/app/api/session/[action]/route.ts`), and `refreshSession()`
+(`packages/core/auth/sessionClient.ts`) is the only client refresh entry point. That
+handler calls Laravel server-to-server at an ASSUMED generic `/api/auth/*`
+(`packages/core/auth/authApiBase.ts`), modeled on DML's real `api/dml/auth/*` contract.
+The generic route is NOT confirmed on the backend (today only `api/dml/auth/*` exists);
+what the backend must do for the cookie-based session is backend ticket **IAM/003**.
+`/me/menu` (`packages/core/menu/useMenu.ts`) has no backend route yet either (IAM/002):
+the workspace sidebar shows every page while the menu is unavailable (404/5xx/network)
+and only the home/current page on 401/403 — hiding links is UX, the backend authorizes
+every call. Do not "fix" either path from the FE side by guessing.
 
-**Higher-severity, more recent (2026-11-27)**: `docs/tasks/IAM/002-cors-csrf-
-confirmation-cho-fe-cookie-auth.md` (Laravel repo) — a real `php artisan route:list`
-against the live backend confirmed `/auth/refresh` (called from `authApi.ts`) only
-exists at `api/dml/auth/refresh` (DML-only, not shared across zones as assumed), and
-`/me/menu` (called from `packages/core/menu/useMenu.ts`) has **zero matching route
-anywhere**. Do not "fix" either path from the FE side by guessing — the backend needs
-to confirm the intended shared route first; this ticket is the highest-priority open
-item across the whole project right now. **One deliberate, owner-approved exception
-(2026-12-07):** the auth layer now calls an ASSUMED generic `/api/auth/*`
-(`packages/core/auth/authApiBase.ts`), modeled byte-for-byte on DML's real
-`api/dml/auth/*` contract, and logged in IAM/002 for backend review - still
-UNCONFIRMED, still blocked on that ticket. `/me/menu` is untouched. Since the same day,
-those calls are made SERVER-TO-SERVER by the shell's `/api/session/*` route (refresh
-token in an HttpOnly cookie, see `packages/core/CLAUDE.md` §4b); what the backend must
-do for that is ticket **IAM/003**. Also open and BE/Ops-owned:
-`Shared/009` (Docker `IMAGE_TAG` uniqueness for rollback), `Shared/010` (SLA needed
-before adding a timeout to `serverFetch.ts`), `Shared/011` (`.github/CODEOWNERS` team
-handles are still placeholders — this one is FE/org-admin-owned, not BE).
+**Refresh-token rotation grace period (backend ticket IAM/001).** Refresh tokens are
+single-use. In the browser, concurrent 401s share one refresh (the mutex in
+`createBaseQueryWithReauth`, `packages/core/auth/authApi.ts`) and tabs/zones serialize on
+a Web Lock in `refreshSession()`; the backend still has no verified grace period for
+concurrent refreshes, which is the backstop where Web Locks are missing. Do not assume
+this is fixed on the backend without checking IAM/001.
+
+Also open and BE/Ops-owned: Shared/009 (Docker `IMAGE_TAG` uniqueness for rollback),
+Shared/010 (confirm the backend SLA behind `serverFetch()`'s 8 s timeout), Shared/011
+(`.github/CODEOWNERS` team handles are still placeholders — FE/org-admin-owned).
 
 `zod` is pinned to v3 (`<4.6.6` has a known HIGH-severity DoS advisory,
 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) because
@@ -179,19 +186,10 @@ this one, currently-unfixable finding - don't assume a red/non-blocking result t
 means nothing to look at; check if `@t3-oss/env-nextjs` has added zod v4 support yet,
 and if so, upgrade and flip that step back to blocking.
 
-## Where the deeper research/design docs live
+## Architecture decisions
 
-This repo (`archetype-frontend`) is intentionally a separate git repo from the Laravel
-backend (`archetype-intranet-new`), per an explicit decision — NOT the monorepo
-structure an earlier ADR in the Laravel repo had proposed. All of the architecture
-research, decisions, and the full real-command setup log live in
-`archetype-intranet-new/docs/fe-modular/` — most relevantly:
-`best-practice-structure.md`, `audit-best-practice-structure.md`,
-`nguyen-tac-code-fe-va-tai-lieu-cho-ai.md`, `module-noi-bo-vs-standalone-domain.md`,
-`nghien-cuu-docker-cho-fe-chuyen-sau.md`, `trien-khai-docker-swarm-cho-fe.md`,
-`setup-tu-zero-archetype-frontend.md`.
-
-This repo's OWN `docs/adr/` holds architecture decisions specific to THIS codebase (as
-opposed to the cross-repo research above) — e.g. `0001-no-shared-bundle-across-zones.md`
-(why Module Federation / CDN-shared bundles are rejected for now, and the concrete
-threshold for revisiting that).
+The Laravel backend (`archetype-intranet-new`) is a separate git repo, by explicit
+decision; backend tickets (IAM/0xx, Shared/0xx) live in its `docs/tasks/`. This repo's
+own `docs/adr/` holds architecture decisions specific to this codebase — e.g.
+`0001-no-shared-bundle-across-zones.md` (why Module Federation / CDN-shared bundles are
+rejected for now, and the threshold for revisiting that).

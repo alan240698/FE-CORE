@@ -22,6 +22,8 @@ export function createArchetypeEnv<TClient extends ClientSchema>(
     client: client as never,
     experimental__runtimeEnv: runtimeEnv,
     emptyStringAsUndefined: true,
+    // Re-typed from the schema: `client: never` above erases t3-env's own inference, and
+    // the runtime value IS this shape (t3-env validated it against `client`).
   }) as unknown as Readonly<z.infer<z.ZodObject<TClient>>>;
 }
 

@@ -60,6 +60,11 @@ const yourApi = baseApi.injectEndpoints({
 export const { useGetSomethingQuery } = yourApi;
 ```
 
+Show errors through `getApiErrorKind(error)` (`unauthorized` / `forbidden` / `notFound` /
+`unavailable` / `unknown`) mapped to your own messages with a
+`Record<ApiErrorKind, MessageKey>` - and give `forbidden` its own "no access" text (see
+`apps/it-ticket/modules/it-ticket/components/TicketList.tsx`).
+
 ### 3. Reading login state
 
 Use `useAuth()` — works in EVERY app regardless of that app's `RootState` (no need to
@@ -137,6 +142,15 @@ SameSite=Strict; Path=/`) — no JavaScript can read it, never in Redux or a JSO
 - **`NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN`** (build-time, default `true`): whether signed-in
   pages send an anonymous visitor to `/login`. `false` only for local UI work without a
   backend; the backend authorizes every call either way.
+- **`AUTH_COOKIE_SECRET_FILE`**: the secret can also come from a mounted file (Docker
+  secret `auth_cookie_secret`, wired in `infra/swarm/*.yml`) - preferred in production;
+  setting both it and `AUTH_COOKIE_SECRET` is an error. Read once per process: rotating
+  it needs a restart.
+- **Sidebar vs. permissions (`useGrantedMenuPaths()`)**: `/me/menu` loaded = show exactly
+  the granted pages; `401`/`403` = only home + the current page; unavailable (`404`, 5xx,
+  network - the backend has no `/me/menu` yet, IAM/002) = every page. Hiding a link is UX
+  only; the backend authorizes every call, and a module shows its own "no access"
+  message on a 403 (`getApiErrorKind()` -> `"forbidden"`).
 - **`CSP_IMG_SRC`** (runtime): extra https origins images may load from (e.g. the avatar
   host). Without it, an avatar from another host is blocked by the CSP.
 - **`ZONE_URL_<MODULE>`** (shell, runtime): REQUIRED in production - a missing one makes

@@ -35,14 +35,10 @@ it-ticket's README does.
 }
 
 /**
- * Documents a real structural gap this scaffold otherwise leaves silent: the 6
- * subdirectory READMEs below never mention featureFlags.ts, but apps/it-ticket's real
- * one (the reference implementation every module is told to copy) has it sitting at
- * modules/it-ticket/featureFlags.ts - the MODULE ROOT, not inside domain/store/
- * components/types/mocks/messages. Without this file, a team scaffolding their first
- * flagged feature has nothing telling them where it goes and could easily nest it
- * inside one of the 6 subdirs instead (see
- * engineering-standards-audit-2026-11-26.md, finding ES-? "scaffold vs reality drift").
+ * The module root's README. It is the one place that says where featureFlags.ts goes:
+ * the MODULE ROOT (like apps/it-ticket's modules/it-ticket/featureFlags.ts), not inside
+ * domain/store/components/types/mocks/messages - the subdirectory READMEs below never
+ * mention it.
  */
 export function moduleRootReadme(name: string): string {
   return `# modules/${name}/

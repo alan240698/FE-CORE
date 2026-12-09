@@ -24,7 +24,7 @@ jobs:
           # REQUIRED for Turborepo's affected-package filtering (--filter=...[ref]) to
           # work at all - a shallow checkout (the default) makes the git diff Turborepo
           # needs unavailable, and it silently falls back to treating everything as
-          # changed instead of erroring loudly. See setup-tu-zero-archetype-frontend.md.
+          # changed instead of erroring loudly.
           fetch-depth: 0
 
       - name: Enable corepack (pnpm)
@@ -64,10 +64,8 @@ jobs:
 
       # scripts/run-e2e.ts discovers every app with an e2e/ suite and runs it - new
       # modules scaffolded by scripts/create-module.ts are picked up automatically,
-      # instead of CI needing a hand-edit per module (see finding SCALE-6). The
-      # GitHub-hosted runner has real root, unlike the sandboxed dev environment this
-      # was first built in (which needed a manual apt-get-download workaround documented
-      # in setup-tu-zero-archetype-frontend.md) - --with-deps works normally here.
+      # instead of CI needing a hand-edit per module. The GitHub-hosted runner has
+      # root, so Playwright's --with-deps works here.
       - name: Run E2E tests
         run: pnpm exec tsx scripts/run-e2e.ts
 
@@ -79,34 +77,24 @@ jobs:
       # v2 requires a paid GITLEAKS_LICENSE for GitHub Organization accounts, which
       # this repo has not set up; TruffleHog's GitHub Action has no license
       # requirement either way.
-      # Pinned to v3.100.1's exact commit SHA (not @main) - found during the
-      # DevOps/deployment audit (2026-11-30, finding CICD-2): @main tracks whatever the
-      # action's default branch has at the moment CI runs, so an unexpected upstream
-      # change there could affect this workflow without anyone here bumping anything.
-      # Verified the tag->SHA mapping independently with
+      # Pinned to v3.100.1's exact commit SHA (not @main, which would let an upstream
+      # change alter this workflow unnoticed). Check the tag->SHA mapping with
       # `git ls-remote --tags https://github.com/trufflesecurity/trufflehog
-      # 'refs/tags/v3.100.1*'` before pinning - matched exactly.
+      # 'refs/tags/v3.100.1*'` before bumping.
       - name: Secret scan (TruffleHog)
         uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
           extra_args: --only-verified
 
-      # Hard gate, not informational - found 3 real, previously-unknown production bugs
-      # during the Docker implementation work this step guards against regressing (see
-      # docker-implementation-2026-11-30.md, repo archetype-intranet-new): turbo prune
-      # missing root-level SSOT config files, Multi-Zones rewrites() freezing its
-      # destination at build time, and Alpine's musl libc healthcheck/"localhost"
-      # mismatch. None of those would have been caught by `turbo run build` above (which
-      # never actually builds a Docker image) - only a real `docker build` does. Loops
-      # over every apps/*/Dockerfile (same auto-discovery spirit as scripts/run-e2e.ts
-      # above, see finding SCALE-6) so a new module scaffolded by
-      # scripts/create-module.ts is covered automatically, no hand-edit needed here.
-      # Build only (no push, no registry auth needed) - this verifies the image builds
-      # and nothing more; it does NOT answer where the real deploy pipeline builds/pushes
-      # images from (see Shared/009/012/013, repo archetype-intranet-new - still Todo,
-      # Ops-owned). No layer caching set up here on purpose - this is a correctness
-      # check, not a build-speed target; revisit only if build time actually becomes a
-      # real problem.
+      # Hard gate, not informational: image-only failures (turbo prune missing
+      # root-level SSOT config files, Alpine's musl libc healthcheck/"localhost"
+      # mismatch) are never caught by `turbo run build` above, only by a real
+      # `docker build`. Loops over every apps/*/Dockerfile (same auto-discovery as
+      # scripts/run-e2e.ts above) so a new module scaffolded by scripts/create-module.ts
+      # is covered automatically. Build only (no push, no registry auth) - where the real
+      # deploy pipeline builds/pushes images is Ops-owned (backend tickets Shared/009,
+      # Shared/012). No layer caching on purpose - this is a correctness check, not a
+      # build-speed target.
       - name: Build Docker images
         run: |
           for dockerfile in apps/*/Dockerfile; do
@@ -117,23 +105,15 @@ jobs:
             echo "::endgroup::"
           done
 
-      # Hard gate - verified 0 CRITICAL/HIGH findings for both current images (2026-11-30):
-      # Alpine's own OS packages and this app's real dependency tree are both clean; the
-      # only findings before this were 6 HIGH CVEs in npm's own bundled node_modules
-      # (part of the base node:*-alpine image, never invoked since the runner stage only
-      # ever runs `node apps/<app>/server.js`) - scripts/generate-infra/templates/dockerfile.ts's
-      # generateDockerfile() now strips npm/npx/corepack out of the runner stage
-      # specifically because of this finding, not as a general size optimization.
-      # Pinned to an exact digest (not a floating tag) - same reproducibility discipline
-      # as NODE_VERSION/TURBO_VERSION in scripts/generate-infra/templates/dockerfile.ts; re-verify this step
-      # still passes clean before bumping it. Note this is the `aquasec/trivy` SCANNER
-      # image's own version (0.76.2 at the time this was pinned) - a DIFFERENT, much
-      # higher version number than the unrelated `aquasecurity/trivy-action` GitHub
-      # Action wrapper (v0.36.x) - confirmed the hard way: pinning this step to a digest
-      # found under the trivy-action repo's own release tags (v0.36.0) resolved to a
-      # genuinely old trivy CLI release whose bundled Docker client (API 1.42) a current
-      # Docker Engine (requiring >=1.44) actually refuses to talk to - caught by running
-      # this exact command locally before trusting it in CI.
+      # Hard gate on CRITICAL/HIGH findings. generateDockerfile()
+      # (scripts/generate-infra/templates/dockerfile.ts) strips npm/npx/corepack from the
+      # runner stage because the base image's bundled npm carried HIGH CVEs and the
+      # runner only ever runs `node apps/<app>/server.js`.
+      # Pinned to an exact digest (not a floating tag), like NODE_VERSION/TURBO_VERSION in
+      # dockerfile.ts; re-verify this step still passes clean before bumping it. This is
+      # the `aquasec/trivy` SCANNER image (0.76.2 when pinned), not the unrelated
+      # `aquasecurity/trivy-action` wrapper (v0.36.x), whose tags resolve to an old trivy
+      # CLI whose Docker client (API 1.42) current Docker Engines (>=1.44) refuse.
       - name: Scan Docker images for vulnerabilities (Trivy)
         run: |
           for dockerfile in apps/*/Dockerfile; do
@@ -153,24 +133,14 @@ jobs:
       - name: Check formatting
         run: pnpm exec prettier --check .
 
-      # continue-on-error (not a hard gate yet): running this for real found 2 CRITICAL
-      # advisories (tinypool, via vitest) - fixed in the same change that added this
-      # step, by bumping vitest 3->4 (verified: full pipeline + e2e + 3x repeated test
-      # runs, all green). 1 HIGH (zod <4.6.6) remains and is NOT fixable right now -
-      # @t3-oss/env-nextjs (packages/env-schema) pins a hard peerDependency on
+      # continue-on-error (not a hard gate yet): 1 HIGH (zod <4.6.6) is NOT fixable right
+      # now - @t3-oss/env-nextjs (packages/env-schema) pins a hard peerDependency on
       # "zod": "^3.0.0", so bumping zod to the patched v4 line would break the env
       # validation every app depends on. Tracked in root CLAUDE.md's "Known pending
-      # item" until @t3-oss/env-nextjs supports zod v4. This step stays non-blocking
-      # (visible on every run, not silently ignored) until that's resolved - flip
-      # continue-on-error to false once it is.
-      #
-      # 3 MODERATE findings (uuid/glob/minimatch, all transitive deps of Storybook's
-      # own toolchain) existed silently since this step was first added and were never
-      # triaged - only the zod HIGH above was ever documented. Fixed via
-      # pnpm-workspace.yaml's "overrides" (forces the patched versions; Storybook's own
-      # package.json hadn't bumped them yet) - verified Storybook itself still builds
-      # (`storybook build`) after the override. `pnpm audit` now reports exactly the
-      # one documented zod finding, nothing silent left.
+      # item" until @t3-oss/env-nextjs supports zod v4 - flip continue-on-error to false
+      # once it is. Storybook's transitive uuid/glob/minimatch advisories are fixed via
+      # pnpm-workspace.yaml's "overrides"; `pnpm audit` should report only the zod
+      # finding.
       - name: Dependency vulnerability scan
         run: pnpm audit --audit-level=high
         continue-on-error: true

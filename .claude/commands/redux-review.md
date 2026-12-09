@@ -23,8 +23,6 @@ Check specifically, with file:line evidence for each finding:
    which is correct as-is).
 6. Action/reducer naming consistency (`set<Noun>`/`clear<Noun>`).
 
-Classify each finding Critical/High/Medium/Low/Future, same scale as this repo's
-existing audit reports in `archetype-intranet-new/docs/fe-modular/`. Don't propose a
-restructure of working code without a concrete problem backing it — this repo's own
-prior Redux audit found the architecture already sound; the bar for "needs to
-change" is a real, demonstrated issue, not a stylistic preference.
+Classify each finding Critical/High/Medium/Low/Future. Don't propose a restructure of
+working code without a concrete problem backing it — the bar for "needs to change" is
+a real, demonstrated issue, not a stylistic preference.

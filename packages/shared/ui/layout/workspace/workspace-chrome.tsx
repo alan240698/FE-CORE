@@ -58,9 +58,10 @@ export interface WorkspaceChromeProps {
   /** The signed-in user's name; the guest wording when absent. */
   accountName?: string;
   /**
-   * The paths the user's menu grants: pages outside it are hidden (the home page and the
-   * current page always show). `null` = not known yet - only those two show. Omit to
-   * show every page (no permission data, e.g. Storybook).
+   * Which pages to offer (the shape of core's `MenuGrants`): a Set = only those paths;
+   * `null` = not known yet / refused - only always-visible pages; `undefined` = no
+   * permission data (menu unavailable, Storybook) - every page. The home page and the
+   * current page always show. Hiding a link is UX only; the backend authorizes calls.
    */
   grantedPaths?: ReadonlySet<string> | null;
   /** Shows a sign-out button; the chrome also clears the shared `useCache` store. */

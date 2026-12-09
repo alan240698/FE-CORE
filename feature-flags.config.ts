@@ -12,8 +12,8 @@ import { z } from "zod";
  *
  * Add a flag here ONLY together with its first real consumer (a real `if`/conditional
  * render gated on it, with a test covering both states) - a flag nobody reads is the
- * exact dead-code pattern this project has repeatedly removed elsewhere
- * (ticketSlice.statusFilter, httpClient before they were dogfooded or deleted).
+ * exact dead-code pattern this project has removed before (ticketSlice.statusFilter
+ * before it was dogfooded, the deleted httpClient).
  */
 const FeatureFlagsSchema = z.object({
   // Demonstrates the mechanism end-to-end (see

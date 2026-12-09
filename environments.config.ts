@@ -80,7 +80,8 @@ export const SERVER_SECRETS = {
   // Encrypts the sealed access-token cookie Server Components use to call the API as
   // the signed-in user (packages/core/auth/server/sealedToken.ts). At least 32
   // characters; comma-separate several to rotate (the first one encrypts). Unset = SSR
-  // fetches anonymously.
+  // fetches anonymously. In Swarm it comes from the auth_cookie_secret Docker secret via
+  // AUTH_COOKIE_SECRET_FILE (infra/swarm/*.yml) - never as a plain environment value.
   AUTH_COOKIE_SECRET: "",
 } as const;
 

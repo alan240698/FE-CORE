@@ -4,6 +4,7 @@ import type { en } from "./en";
 export const vi: typeof en = createMessages({
   loading: "Đang tải...",
   loadError: "Không tải được danh sách ticket",
+  noAccess: "Bạn chưa có quyền truy cập IT Ticket. Hãy liên hệ quản trị viên nếu cần.",
   emptyList: "Không có ticket nào",
   filterLabel: "Lọc theo trạng thái:",
   overdueSuffix: " (quá hạn)",

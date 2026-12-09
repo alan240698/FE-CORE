@@ -92,4 +92,25 @@ describe("TicketList", () => {
     });
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
+
+  it("tells the user they have no access when the API answers 403", async () => {
+    server.use(http.get(`*${TICKETS_PATH}`, () => new HttpResponse(null, { status: 403 })));
+
+    renderWithProviders(<TicketList />, IT_TICKET_REDUCERS);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("You don't have access to IT Ticket");
+    });
+  });
+
+  it("shows the error instead of the server-rendered placeholder when the query fails", async () => {
+    server.use(http.get(`*${TICKETS_PATH}`, () => new HttpResponse(null, { status: 503 })));
+
+    renderWithProviders(<TicketList initialTickets={[]} />, IT_TICKET_REDUCERS);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Could not load");
+    });
+    expect(screen.queryByText("No tickets")).not.toBeInTheDocument();
+  });
 });

@@ -33,8 +33,9 @@ not a generic "looks fine" pass. Every item below traces to a real rule in
    that looks "built in case it's needed."
 5. **API/security check**: any new network call bypasses `baseApi.injectEndpoints()`/
    `serverFetch()`? Any `as T` cast on external data instead of Zod validation? Any
-   credential handling outside the existing `authSlice`/`baseQueryWithReauth`
-   mechanism? Any `dangerouslySetInnerHTML`/`eval()` with unsanitized content? Any
+   credential handling outside the existing `authSlice`/`baseQueryWithReauth`/
+   `refreshSession()`/`/api/session/*` mechanism? A new public path in a `proxy.ts`
+   without a reason? Any `dangerouslySetInnerHTML`/`eval()` with unsanitized content? Any
    redirect built from unsanitized user/URL input? Any value newly prefixed
    `NEXT_PUBLIC_*` that shouldn't be public? See `.claude/rules/api-and-security.md`
    for the full list.

@@ -6,8 +6,7 @@ description: Use when implementing a new feature, component, module, or fixing a
 # Feature Development (archetype-frontend)
 
 Purpose: make sure every change — new feature or bug fix — goes through the same
-research-then-verify discipline this repo has used across 11+ audits, instead of
-reinventing a process each time.
+research-then-verify discipline, instead of reinventing a process each time.
 
 ## When to use
 

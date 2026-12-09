@@ -9,9 +9,8 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
  * Discovers every app under apps/ that has an e2e/ directory containing at least one
  * *.spec.ts file, and runs its Playwright suite - so a newly scaffolded module (see
  * scripts/create-module.ts) is picked up by CI automatically, instead of CI hardcoding
- * one app's name the way it originally hardcoded "it-ticket" (would have become the
- * same manual, easy-to-forget-per-module problem the scaffold tool itself exists to
- * avoid - see audit-nextjs-core-principal-architect-2026-11-26.md, finding SCALE-6).
+ * app names (a manual, easy-to-forget step per module - the problem the scaffold tool
+ * itself exists to avoid).
  */
 function appsWithE2E(): string[] {
   return readdirSync(join(ROOT, "apps"), { withFileTypes: true })

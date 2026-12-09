@@ -39,17 +39,14 @@ Full rationale: `docs/HANDBOOK.md` §2-3, `docs/HOWTO.md` §1-2.
    constants — no React components). A new component goes in the subfolder matching
    what it IS, not where its first caller happens to live; a subfolder that grows past
    ~5-6 unrelated-ish files is itself a signal to look for a further split, the same
-   reasoning that produced `layout/frame/` and `layout/sidebar/` (2026-12-03). The same
-   signal applies to a single FILE, not just a folder: `overlays/new-tab-dialog.tsx`
-   grew to 1400 lines (3x the next-largest file in `ui/`) and was split
-   (2026-12-07) into `overlays/new-tab-dialog/{types.ts, search.ts, shared.tsx,
-desktop.tsx, mobile.tsx, new-tab-dialog.tsx}` along its real seams (pure
-   search/ranking logic, presentational pieces shared by both layouts, desktop-only,
-   mobile-only, and the stateful orchestrator) — `new-tab-dialog.tsx` keeps that name
-   inside its own new folder specifically so `packages/shared/index.ts`'s import path
-   only grows a `/new-tab-dialog` suffix, not a rename. This
-   subfolder split (2026-12-01, deepened 2026-12-03 and 2026-12-07) does NOT reintroduce
-   per-subfolder barrel files — the root `packages/shared/index.ts` still re-exports
+   reasoning that produced `layout/frame/` and `layout/sidebar/`. `layout/workspace/`
+   holds the shared workspace chrome (`WorkspaceChrome`, the `WORKSPACE_PAGES` registry,
+   its messages). The same signal applies to a single FILE: an oversized component is
+   split into its own folder along its real seams, as
+   `overlays/new-tab-dialog/{types.ts, search.ts, shared.tsx, desktop.tsx, mobile.tsx,
+new-tab-dialog.tsx}` is (pure search logic, shared presentational pieces, desktop-only,
+   mobile-only, and the stateful orchestrator keeping the original file name). The
+   subfolders do NOT reintroduce per-subfolder barrel files — the root `packages/shared/index.ts` still re-exports
    every component directly from its own file (`./ui/atoms/box`,
    `./ui/layout/frame/app-frame`, `./ui/layout/sidebar/shell-sidebar`, ...), never
    through an intermediate `./ui/atoms/index.ts`, so tree-shaking is unaffected (see
@@ -66,26 +63,21 @@ desktop.tsx, mobile.tsx, new-tab-dialog.tsx}` along its real seams (pure
    likely to come up while writing a component.
 8. **Every list render (`.map()`) needs a stable, unique `key`** — a real ID from the
    data (`ticket.id`, `item.path`), never the array index (breaks on
-   reorder/insert/delete: React misattributes state/DOM to the wrong item). Every
-   `.map()` in this repo today already does this correctly (`key={item.path}`,
-   `key={status}`, `key={ticket.id}`) — keep it that way for every new one.
+   reorder/insert/delete: React misattributes state/DOM to the wrong item).
 9. **A component that's heavy and conditionally rendered** (a modal, a rich-text
    editor, a chart library, anything pulling in a large dependency only some users
    ever trigger) is a candidate for `next/dynamic` (with `ssr: false` if it's
-   client-only) instead of bundling it into the initial page JS. 0 such component
-   exists today (2 small apps, no heavy conditional UI) — this is the trigger
-   condition to apply the pattern when one appears, not something to add
-   speculatively now.
+   client-only) instead of bundling it into the initial page JS — apply it when such a
+   component appears, not speculatively.
 10. **A list rendering hundreds+ of rows** needs virtualization (e.g.
-    `@tanstack/react-virtual`) — not needed today (max a handful of mock tickets), but
-    is the concrete threshold for when `TicketList`'s plain `.map()` needs to change,
-    per `audit-ui-ux-a11y-2026-11-27.md`.
+    `@tanstack/react-virtual`) — not needed at today's data sizes, but it is the
+    threshold for when `TicketList`'s plain `.map()` needs to change.
 11. **Prefer a `Record<DiscriminantType, X>` defined at module scope over an if/else-if
     chain or switch** when a branch is a clean lookup keyed by a single string union
     (which component to render, which handler to call, which label to show) — see
     `domain/ticketRules.ts`'s `SLA_HOURS_BY_PRIORITY`/`ALLOWED_TRANSITIONS`. The reason
-    is readability + TypeScript exhaustiveness checking, **not speed** — a real
-    benchmark (Node 24/V8, 2026-11-30, see `docs/HANDBOOK.md` §2.1) found `if/else`/
+    is readability + TypeScript exhaustiveness checking, **not speed** — a benchmark
+    (Node 24/V8, see `docs/HANDBOOK.md` §2.1) found `if/else`/
     `switch` actually faster than object/Map lookup for this repo's typical 4-case
     enums; don't justify this pattern with a performance claim. Don't force it when a
     condition depends on multiple variables or each branch has genuinely distinct
@@ -99,21 +91,18 @@ desktop.tsx, mobile.tsx, new-tab-dialog.tsx}` along its real seams (pure
     parent and put into the map is a brand new "type" to React on every render
     (triggers a full unmount/remount of that subtree) regardless of whether the map
     itself is memoized. ESLint's `react-hooks/static-components` catches the simple
-    form of this (a component defined and rendered directly inside its parent) but,
-    verified by testing it directly, does NOT reliably catch this exact map-indirection
+    form of this (a component defined and rendered directly inside its parent) but
+    does NOT catch this exact map-indirection
     shape — this one still needs code review, not just the lint rule.
 
-13. **Internal file layout for a non-trivial `packages/shared/ui/` component**
-    (established 2026-12-03, applied first to `tab-strip.tsx`/`product-switcher.tsx`/
-    `sidebar-pinned.tsx`/`sidebar-recents.tsx` and meant to keep spreading to the rest
-    of `ui/` over time) — order the file in these sections, each under its own
+13. **Internal file layout for a non-trivial `packages/shared/ui/` component** (see
+    `tab-strip.tsx`, `product-switcher.tsx`, `sidebar-pinned.tsx`,
+    `sidebar-recents.tsx`) — order the file in these sections, each under its own
     `// --- Section ---` comment divider, in this order: `Constants` (named
     `UPPER_SNAKE_CASE` numbers/strings instead of magic values, plus any
     `const X_STYLES = { ... } as const` object replacing repeated inline className
     strings), `Types`, `Helpers` (plain functions, e.g. `getTabTone()`), `Sub-components`
-    (real components used as JSX tags, e.g. `<Tab/>`), `Component` (the exported one).
-    Verified with the `vercel-react-best-practices` skill before endorsing this as a
-    pattern to keep using, not just by eye:
+    (real components used as JSX tags, e.g. `<Tab/>`), `Component` (the exported one):
     - A `renderX(args)` **helper that returns JSX, called as a plain function**
       (`{renderNavigationButton(frame, label)}`) — never instantiated as a JSX tag
       (`<RenderNavigationButton/>`) — carries no component "type" for React to diff, so
@@ -135,8 +124,7 @@ desktop.tsx, mobile.tsx, new-tab-dialog.tsx}` along its real seams (pure
     `packages/tailwind-config/theme.css` defines custom spacing tokens `--spacing-xs/sm/md`
     (0.25/0.5/1rem), and Tailwind v4 resolves those size utilities from them instead of
     the usual container sizes - `max-w-sm` compiles to `max-width: 0.5rem`, silently
-    collapsing the element (verified in the built CSS, 2026-12-07; it had broken
-    NewTabDialog's empty-state popup unnoticed). Use the numeric scale (`max-w-96` =
+    collapsing the element. Use the numeric scale (`max-w-96` =
     24rem) or an explicit value (`max-w-[24rem]`). `gap-`/`p-`/`m-` with these names are
     fine - that IS the intended use of those tokens.
 
@@ -150,8 +138,7 @@ desktop.tsx, mobile.tsx, new-tab-dialog.tsx}` along its real seams (pure
 2. Hook name must exactly describe what it returns — no generic names (`useData`,
    `useLogic`).
 3. A hook using a browser API (`window`, `document`, `localStorage`) must guard
-   `typeof window !== "undefined"` — relevant the day the first such hook is written
-   (none exist yet).
+   `typeof window !== "undefined"` (SSR runs it without a `window`).
 4. A hook with a side effect (subscription, listener) must clean up in its `useEffect`
    return function.
 5. A hook that calls an API is wrong — that's an RTK Query endpoint

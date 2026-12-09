@@ -2,7 +2,7 @@
 
 export { TicketList } from "./components/TicketList";
 export type { TicketListProps } from "./components/TicketList";
-export { ticketReducer, setStatusFilter } from "./store/ticketSlice";
+export { setStatusFilter } from "./store/ticketSlice";
 export { IT_TICKET_REDUCERS } from "./store/reducers";
 export type { TicketUiState } from "./store/ticketSlice";
 export { useGetTicketsQuery, useGetTicketQuery, TICKETS_PATH } from "./store/ticketApi";

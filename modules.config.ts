@@ -7,14 +7,12 @@ import { z } from "zod";
  *   (domain.com/<name>/*). Same-origin as the shell, no cross-subdomain cookie/CORS
  *   concern.
  * - "standalone": routed on its own domain/subdomain (Next.js Multi-Zones, a true
- *   separate origin). Requires the cookie-domain/CORS/DNS/cert setup described in
- *   module-noi-bo-vs-standalone-domain.md (Laravel repo, docs/fe-modular/).
+ *   separate origin). Requires its own cookie-domain/CORS/DNS/cert setup.
  *
  * This file does NOT decide whether a module gets its own Docker Swarm service -
- * EVERY module gets one regardless of zone (see best-practice-structure.md's
- * foundational principle: independent deploy/rollback for every module). This file
- * only decides the ROUTING RULE generated for that module's Swarm stack file and the
- * shell's rewrites - see scripts/generate-infra.ts.
+ * EVERY module gets one regardless of zone (independent deploy/rollback for every
+ * module). This file only decides the ROUTING RULE generated for that module's Swarm
+ * stack file and the shell proxy's zone routes - see scripts/generate-infra.ts.
  *
  * z.discriminatedUnion forces "standalone" modules to always have a domain, and
  * "internal" modules to never have one - a misconfiguration is caught here, at parse
@@ -40,7 +38,7 @@ const ModuleListSchema = z
   .array(ModuleSchema)
   // Catches 2 teams adding a same-named module in 2 separate PRs - without this,
   // generate-infra.ts would silently overwrite one module's infra/swarm/<name>.yml
-  // and shell rewrite with the other's, only discovered at deploy time.
+  // and shell zone route with the other's, only discovered at deploy time.
   .refine(
     (mods) => new Set(mods.map((m) => m.name)).size === mods.length,
     "modules.config.ts has a duplicate module name",
