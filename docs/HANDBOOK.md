@@ -403,7 +403,7 @@ rule-of-2 in that case.
    Query) — do NOT create your own `createApi()`, do NOT `fetch()` directly in a
    component.
 2. A Server Component that needs initial data uses `@archetype/core/server`'s
-   `serverFetch(path, fallback)` — always pass a `fallback`, always treat the result as
+   `serverFetch(path, { schema, fallback })` — always treat the result as
    a PLACEHOLDER for the client-side RTK Query, never as the sole source of truth.
 3. `baseUrl` ALWAYS goes through `apiBaseUrl`
    (`packages/core/api-client/apiBaseUrl.ts`, self-validated with Zod) — do NOT read
