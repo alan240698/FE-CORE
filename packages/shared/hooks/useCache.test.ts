@@ -1,9 +1,10 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useCache, clearCache } from "./useCache";
 
 afterEach(() => {
   clearCache();
+  vi.useRealTimers();
 });
 
 describe("useCache", () => {
@@ -30,19 +31,62 @@ describe("useCache", () => {
     expect(b.result.current[0]).toBe("hello");
   });
 
-  it("expires a value after its TTL", async () => {
-    const { result, rerender } = renderHook(() => useCache<string>("ttl-key"));
+  it("expires a value exactly at its TTL, without needing a re-render", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useCache<string>("ttl-key"));
 
-    act(() => result.current[1]("soon-gone", 1));
+    act(() => result.current[1]("soon-gone", 1000));
+    act(() => vi.advanceTimersByTime(999));
     expect(result.current[0]).toBe("soon-gone");
 
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    // useSyncExternalStore re-reads its snapshot on every render, so any re-render
-    // (not just one caused by this specific key changing) is enough to notice the
-    // entry has expired and self-evict it.
-    act(() => rerender());
-
+    act(() => vi.advanceTimersByTime(1));
     expect(result.current[0]).toBeUndefined();
+  });
+
+  it("restarts the TTL when the key is written again", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useCache<string>("rewritten"));
+
+    act(() => result.current[1]("first", 1000));
+    act(() => vi.advanceTimersByTime(800));
+    act(() => result.current[1]("second"));
+    act(() => vi.advanceTimersByTime(5000));
+
+    expect(result.current[0]).toBe("second");
+  });
+
+  it("keeps a TTL longer than setTimeout's limit instead of expiring it at once", () => {
+    vi.useFakeTimers();
+    const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+    const { result, rerender } = renderHook(() => useCache<string>("long-lived"));
+
+    act(() => result.current[1]("kept", thirtyDays));
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current[0]).toBe("kept");
+
+    // Past the TTL, the next read evicts it.
+    act(() => vi.advanceTimersByTime(thirtyDays));
+    rerender();
+    expect(result.current[0]).toBeUndefined();
+  });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])("rejects a ttlMs of %s", (ttl) => {
+    const { result } = renderHook(() => useCache<string>("bad-ttl"));
+
+    expect(() => result.current[1]("x", ttl)).toThrow(RangeError);
+    expect(result.current[0]).toBeUndefined();
+  });
+
+  it("cancels a pending expiry when the key is cleared", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useCache<string>("cleared"));
+
+    act(() => result.current[1]("a", 1000));
+    act(() => result.current[2]());
+    act(() => result.current[1]("b"));
+    act(() => vi.advanceTimersByTime(2000));
+
+    expect(result.current[0]).toBe("b");
   });
 
   it("clear() on one key does not affect other keys", () => {
