@@ -131,7 +131,7 @@ packages/tsconfig/        - shared tsconfig bases
       `AUTH_COOKIE_SECRET` secret (`AUTH_COOKIE_SECRET_FILE` in Swarm, from a Docker
       secret) are also declared in `environments.config.ts` and read at runtime (the
       `CSP_*` ones once per server start) — change them per deployment, no rebuild. The shell also needs `ZONE_URL_<MODULE>` for every internal module at
-      runtime (set by the generated `infra/swarm/shell.yml`). Only internal modules are
+      runtime (the generated `infra/swarm/shell.yml` defaults it to the module's service; a deployment may override it with any bare http(s) origin - the shell refuses anything else). Only internal modules are
       proxied by the shell: a standalone module has its own origin and never receives
       the shell's cookies.
     - **No real host is committed** (security): `NEXT_PUBLIC_API_BASE_URL` defaults to

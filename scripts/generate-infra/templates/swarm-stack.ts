@@ -19,6 +19,31 @@ export const COOKIE_SECRET_NAME = "auth_cookie_secret";
 const REGISTRY_VAR = "REGISTRY";
 const IMAGE_TAG_VAR = "IMAGE_TAG";
 
+/** Cluster/environment settings: overridable per `docker stack deploy` through the
+ * shell environment, defaulting to today's values. Everything else in the stack is a
+ * contract with the image or between the stacks, the same in every environment. */
+export const STACK_SETTINGS = {
+  /** Traefik entrypoint and certificate resolver names, set by each cluster's Traefik. */
+  TRAEFIK_ENTRYPOINT: "websecure",
+  TRAEFIK_CERT_RESOLVER: "myresolver",
+  /** The external overlay network Traefik watches. */
+  TRAEFIK_NETWORK: "traefik-public",
+  /** Size per environment (e.g. 1 replica and smaller limits on staging). */
+  REPLICAS: "2",
+  CPU_LIMIT: "1.0",
+  MEMORY_LIMIT: "512M",
+  CPU_RESERVATION: "0.25",
+  MEMORY_RESERVATION: "256M",
+} as const;
+
+/** `${NAME:-default}` - docker's interpolation of one STACK_SETTINGS entry. */
+function setting(name: keyof typeof STACK_SETTINGS): string {
+  return `\${${name}:-${STACK_SETTINGS[name]}}`;
+}
+
+/** The network's key inside the stack file; its real name comes from TRAEFIK_NETWORK. */
+const NETWORK_KEY = "traefik-public";
+
 /** A module's stable name on the shared network, independent of the stack's name - what
  * the shell's ZONE_URL_<MODULE> points at. */
 function serviceAlias(name: string): string {
@@ -89,11 +114,11 @@ ${yamlEnvironment(runtimeEnvironment)}
     secrets:
       - ${COOKIE_SECRET_NAME}
     networks:
-      traefik-public:
+      ${NETWORK_KEY}:
         aliases:
           - ${service}
     deploy:
-      replicas: 2
+      replicas: ${setting("REPLICAS")}
       update_config:
         order: start-first
         failure_action: rollback
@@ -105,16 +130,16 @@ ${yamlEnvironment(runtimeEnvironment)}
         condition: any
       resources:
         limits:
-          cpus: "1.0"
-          memory: 512M
+          cpus: "${setting("CPU_LIMIT")}"
+          memory: "${setting("MEMORY_LIMIT")}"
         reservations:
-          cpus: "0.25"
-          memory: 256M
+          cpus: "${setting("CPU_RESERVATION")}"
+          memory: "${setting("MEMORY_RESERVATION")}"
       labels:
         - "traefik.enable=true"
         - "traefik.http.routers.${app}.rule=${rule}"${priorityLabel}
-        - "traefik.http.routers.${app}.entrypoints=websecure"
-        - "traefik.http.routers.${app}.tls.certresolver=myresolver"
+        - "traefik.http.routers.${app}.entrypoints=${setting("TRAEFIK_ENTRYPOINT")}"
+        - "traefik.http.routers.${app}.tls.certresolver=${setting("TRAEFIK_CERT_RESOLVER")}"
         - "traefik.http.services.${app}.loadbalancer.server.port=${CONTAINER_PORT}"
         - "traefik.http.services.${app}.loadbalancer.healthcheck.path=${healthPath}"
         - "traefik.http.services.${app}.loadbalancer.healthcheck.interval=10s"
@@ -133,8 +158,9 @@ secrets:
     external: true
 
 networks:
-  traefik-public:
+  ${NETWORK_KEY}:
     external: true
+    name: ${setting("TRAEFIK_NETWORK")}
 `;
 }
 
@@ -157,7 +183,11 @@ export function generateShellSwarmStack(): string {
   const zoneOrigins = Object.fromEntries(
     modules
       .filter((mod) => mod.zone === "internal")
-      .map((mod) => [envVarName(mod.name), `http://${serviceAlias(mod.name)}:${CONTAINER_PORT}`]),
+      // Overridable per deployment; defaults to the module's alias on the shared network.
+      .map((mod) => [
+        envVarName(mod.name),
+        `\${${envVarName(mod.name)}:-http://${serviceAlias(mod.name)}:${CONTAINER_PORT}}`,
+      ]),
   );
   return stack({
     app: "shell",

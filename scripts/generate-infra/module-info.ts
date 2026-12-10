@@ -34,12 +34,12 @@ export function nextDevPort(zone: ModuleZone): number {
 }
 
 /** The body of the shell's `resolveOrigin()` for an internal module, as JS source text:
- * the ZONE_URL_* env var read per request, with a local-dev fallback the shell refuses
- * in production. Standalone modules are never proxied by the shell. */
+ * the ZONE_URL_* env var read per request (validated by the generated zoneOrigin()), with
+ * a local-dev fallback refused in production. Standalone modules are never proxied. */
 export function resolveOriginBody(mod: ModuleConfig): string {
   if (mod.zone === "standalone") throw new Error(`${mod.name} is standalone - not proxied`);
   const name = envVarName(mod.name);
-  return `process.env.${name} ?? devOrigin("${name}", "http://localhost:${devPortFor(mod)}")`;
+  return `zoneOrigin("${name}", process.env.${name}, "http://localhost:${devPortFor(mod)}")`;
 }
 
 /** The Next.js basePath an internal module serves under (Multi-Zones); `null` for a

@@ -23,7 +23,7 @@ services:
       CSP_FRAME_SRC: "${CSP_FRAME_SRC:-}"
       AUTH_COOKIE_SECRET_FILE: "/run/secrets/auth_cookie_secret"
       RELEASE_SHA: "${IMAGE_TAG}"
-      ZONE_URL_IT_TICKET: "http://it-ticket-web:3000"
+      ZONE_URL_IT_TICKET: "${ZONE_URL_IT_TICKET:-http://it-ticket-web:3000}"
     secrets:
       - auth_cookie_secret
     networks:
@@ -31,7 +31,7 @@ services:
         aliases:
           - shell-web
     deploy:
-      replicas: 2
+      replicas: ${REPLICAS:-2}
       update_config:
         order: start-first
         failure_action: rollback
@@ -43,17 +43,17 @@ services:
         condition: any
       resources:
         limits:
-          cpus: "1.0"
-          memory: 512M
+          cpus: "${CPU_LIMIT:-1.0}"
+          memory: "${MEMORY_LIMIT:-512M}"
         reservations:
-          cpus: "0.25"
-          memory: 256M
+          cpus: "${CPU_RESERVATION:-0.25}"
+          memory: "${MEMORY_RESERVATION:-256M}"
       labels:
         - "traefik.enable=true"
         - "traefik.http.routers.shell.rule=PathPrefix(`/`)"
         - "traefik.http.routers.shell.priority=1"
-        - "traefik.http.routers.shell.entrypoints=websecure"
-        - "traefik.http.routers.shell.tls.certresolver=myresolver"
+        - "traefik.http.routers.shell.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+        - "traefik.http.routers.shell.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}"
         - "traefik.http.services.shell.loadbalancer.server.port=3000"
         - "traefik.http.services.shell.loadbalancer.healthcheck.path=/api/health"
         - "traefik.http.services.shell.loadbalancer.healthcheck.interval=10s"
@@ -74,3 +74,4 @@ secrets:
 networks:
   traefik-public:
     external: true
+    name: ${TRAEFIK_NETWORK:-traefik-public}

@@ -5,13 +5,15 @@ supplies its own values at build and deploy time; the same commit builds for all
 
 ## What differs per environment, and where it is set
 
-| Value                                                                    | When         | How                                                                      |
-| ------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_API_BASE_URL`                                               | image build  | `--build-arg` - **required**, the build fails without it                 |
-| Other `NEXT_PUBLIC_*` (auth methods, sign-in, time zone, feature flags)  | image build  | `--build-arg` - optional, defaults from `environments.config.ts`         |
-| `REGISTRY`, `IMAGE_TAG`                                                  | stack deploy | shell env - **required**, the deploy fails without them                  |
-| `AUTH_REFRESH_TOKEN_TTL_SECONDS`, `AUTH_TRUSTED_PROXY_HOPS`, `CSP_*_SRC` | stack deploy | shell env - optional, defaults from `environments.config.ts`; no rebuild |
-| `auth_cookie_secret`                                                     | once/cluster | Docker secret - use a different one per environment                      |
+| Value                                                                                                                                              | When         | How                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_BASE_URL`                                                                                                                         | image build  | `--build-arg` - **required**, the build fails without it                                                                                                                   |
+| Other `NEXT_PUBLIC_*` (auth methods, sign-in, time zone, feature flags)                                                                            | image build  | `--build-arg` - optional, defaults from `environments.config.ts`                                                                                                           |
+| `REGISTRY`, `IMAGE_TAG`                                                                                                                            | stack deploy | shell env - **required**, the deploy fails without them                                                                                                                    |
+| `AUTH_REFRESH_TOKEN_TTL_SECONDS`, `AUTH_TRUSTED_PROXY_HOPS`, `CSP_*_SRC`                                                                           | stack deploy | shell env - optional, defaults from `environments.config.ts`; no rebuild                                                                                                   |
+| `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER`, `TRAEFIK_NETWORK`, `REPLICAS`, `CPU_LIMIT`, `MEMORY_LIMIT`, `CPU_RESERVATION`, `MEMORY_RESERVATION` | stack deploy | shell env - optional, defaults in `STACK_SETTINGS` (`scripts/generate-infra/templates/swarm-stack.ts`)                                                                     |
+| `ZONE_URL_<MODULE>` (shell only, e.g. `ZONE_URL_IT_TICKET`)                                                                                        | stack deploy | shell env - optional, defaults to the module's service on the shared network (`http://it-ticket-web:3000`); must be a bare http(s) origin, the shell refuses anything else |
+| `auth_cookie_secret`                                                                                                                               | once/cluster | Docker secret - use a different one per environment                                                                                                                        |
 
 `NEXT_PUBLIC_*` values are compiled into the browser bundle, so **an image belongs to one
 environment**. Tag (or push) it per environment, e.g. `<sha>-staging` and `<sha>-prod`,
@@ -28,7 +30,7 @@ docker build -f apps/shell/Dockerfile \
 docker push "$REGISTRY/shell-web:$IMAGE_TAG"
 # same for every app under apps/ (it-ticket-web, ...)
 
-REGISTRY=registry.example.com IMAGE_TAG=<sha>-staging \
+REGISTRY=registry.example.com IMAGE_TAG=<sha>-staging REPLICAS=1 \
   docker stack deploy -c infra/swarm/shell.yml shell
 REGISTRY=registry.example.com IMAGE_TAG=<sha>-staging \
   docker stack deploy -c infra/swarm/it-ticket.yml it-ticket
@@ -60,13 +62,19 @@ infra/swarm/shell.yml`.
   `http://` (localhost aside) and sign-in silently fails.
 - The backend allows the environment's frontend origin (CORS) and its SSO return URL
   (`https://<frontend host>/auth/sso/callback`) in the identity provider.
-- DNS, TLS certificate and Traefik (`websecure` entrypoint, `myresolver` certificate
-  resolver, `traefik-public` network) exist on the cluster.
+- **Encrypt the overlay network** (`docker network create --driver overlay --opt encrypted
+traefik-public`): the shell talks to the modules over plain `http://` inside it, session
+  cookies included, and Swarm doesn't encrypt overlay traffic between nodes by default.
+- DNS, TLS certificate and Traefik exist on the cluster (entrypoint, certificate resolver
+  and network names: the `TRAEFIK_*` variables above).
 
 ## Limits to know
 
 - **One environment per Swarm cluster.** Routers have no `Host()` rule and fixed names, so
   two environments on the same cluster and Traefik would collide. Sharing a cluster needs
   a per-environment host rule first.
+- Everything not listed above (container port, health path, service aliases, secret
+  name, update/rollback strategy) is a contract between the image and the stacks, the
+  same in every environment - not configurable on purpose.
 - **Standalone modules** (none yet) take their domain from `modules.config.ts`, one value
   for all environments. The first one needs that domain made per-environment.

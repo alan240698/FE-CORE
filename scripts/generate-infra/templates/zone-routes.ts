@@ -20,18 +20,35 @@ export function generateZoneRoutes(): string {
 // Read by apps/shell/proxy.ts per request (not next.config rewrites(), which a
 // standalone build freezes at build time).
 
+const ALLOWED_PROTOCOLS = ["http:", "https:"];
+
 /**
- * A module's local-dev origin - refused in production, where a missing ZONE_URL_* must
- * fail loudly instead of silently routing to localhost.
+ * An internal module's origin from its ZONE_URL_* value (read at runtime, so a
+ * deployment can repoint it). Requests - session cookies included - are forwarded
+ * there, so anything but a bare http(s) origin is refused. Unset: the local-dev
+ * fallback, refused in production so a missing value fails loudly.
  * @param {string} envName
- * @param {string} fallback
+ * @param {string | undefined} value
+ * @param {string} devFallback
  * @returns {string}
  */
-function devOrigin(envName, fallback) {
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(\`\${envName} is not set - the shell cannot route to this module.\`);
+function zoneOrigin(envName, value, devFallback) {
+  if (!value) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(\`\${envName} is not set - the shell cannot route to this module.\`);
+    }
+    return devFallback;
   }
-  return fallback;
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    url = null;
+  }
+  if (!url || !ALLOWED_PROTOCOLS.includes(url.protocol) || url.origin !== value.replace(/\\/$/, "")) {
+    throw new Error(\`\${envName} must be an http(s) origin (e.g. http://it-ticket-web:3000).\`);
+  }
+  return url.origin;
 }
 
 /** @type {Array<{ prefix: string, resolveOrigin: () => string }>} */
