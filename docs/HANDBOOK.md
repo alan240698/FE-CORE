@@ -90,10 +90,11 @@ apps/it-ticket/TicketStore.ts                      // placed in app/ instead of 
 4. Prop names: `variant`, `size`, `disabled` for UI primitives (follow
    `packages/shared/ui/atoms/button.tsx` as the standard) — don't invent other names
    (`type`, `kind`, `mode`) for the same concept.
-5. A UI primitive in `packages/shared/ui/` only needs `forwardRef` once it genuinely
-   composes with another primitive that needs the underlying DOM node (e.g. `Button`
-   used as a `Dialog`'s trigger) — add it to that SPECIFIC component AT THAT POINT, not
-   ahead of time (a deliberate rule-of-2 deferral, not a gap).
+5. Refs: the polymorphic atoms (`as` prop: Box, Typography, Button, Badge, Link, Avatar)
+   forward their ref through `forwardPolymorphicRef()` (`ui/utils/polymorphic.ts`),
+   `Divider` through `forwardRef`. Any other `packages/shared/ui/` component only gets a
+   ref once it genuinely composes with something that needs the underlying DOM node —
+   add it to that SPECIFIC component AT THAT POINT, not ahead of time.
 6. **Icon library**: `lucide-react` (the standard pairing for shadcn/ui-style
    primitives) — don't add a second icon library.
 
@@ -110,7 +111,8 @@ import { en } from "../messages/en";
 import { vi } from "../messages/vi";
 
 export function TicketList() {
-  const t = pickMessages(useLocale(), { en, vi });
+  const { locale } = useLocale();
+  const t = pickMessages(locale, { en, vi });
   const { data, isLoading, isError } = useGetTicketsQuery();
 
   if (isLoading) return <p role="status">{t.loading}</p>;
@@ -141,8 +143,9 @@ hardcoded text — it MUST be replaced with `@archetype/i18n` before merging int
 **Rule:** when a conditional branch (which component to render, which handler to call,
 which label to show) depends on exactly ONE clean discriminant (a string union/enum,
 e.g. `TicketStatus`), prefer a `Record<DiscriminantType, X>` defined at **module scope**
-(outside the component) over a long if/else-if chain or a switch. This project already
-has 2 real examples: `ticketRules.ts`'s `SLA_HOURS_BY_PRIORITY`/`ALLOWED_TRANSITIONS`.
+(outside the component) over a long if/else-if chain or a switch. Real examples:
+`ticketRules.ts`'s `SLA_HOURS_BY_PRIORITY`/`ALLOWED_TRANSITIONS`, the shell's
+`LOGIN_FORMS` (`apps/shell/app/(auth)/components/loginForms.ts`).
 
 ```ts
 // CORRECT — module scope, TypeScript errors automatically if TicketStatus gains a new
@@ -270,9 +273,11 @@ hook AT THE SAME TIME as that component, not ahead of it.
 1. `strict: true` + `noUncheckedIndexedAccess: true` are mandatory for EVERY
    package/app (already configured in `packages/tsconfig/base.json`, inherited via
    `extends`).
-2. **No `any`** unless there's a comment clearly explaining the root cause (the ONLY
-   accepted precedent: `packages/env-schema/index.ts`'s `as never` — explaining an
-   external library's branded-key-type).
+2. **No `any`** unless there's a comment clearly explaining the root cause. The same bar
+   holds for an `as never`/`as unknown as` cast — the accepted precedents:
+   `packages/env-schema/index.ts` (an external library's branded key type) and
+   `forwardPolymorphicRef()` in `packages/shared/ui/utils/polymorphic.ts` (`forwardRef`'s
+   types aren't generic over the element).
 3. `import type { X }` on its own line for a type-only import — don't mix
    `import { type X, y }`.
 4. **Data from an external API (Laravel) MUST be validated with Zod at runtime**, not
@@ -339,15 +344,17 @@ completely different risk from data coming from an external system.
    (client) or `@archetype/core/server`'s `serverFetch()` (Server Component) — do NOT
    hand-write scattered `fetch()` calls.
 
-**Why:** `cn()` (`clsx`+`tailwind-merge`) is correct as a shared utility because it's
-used in ≥10 places (every UI component). Generic helpers like `isDefined`/`groupBy` do
+**Why:** `cn()` (`clsx`+`tailwind-merge`, extended with the theme's own scales) is
+correct as a shared utility because it's used in ≥10 places (every UI component). Generic helpers like `isDefined`/`groupBy` do
 NOT exist because there's no real use case yet.
 
 **Correct example:**
 
 ```ts
 // packages/shared/ui/utils/cn.ts — correct because ≥10 components need to merge classes
-export function cn(...inputs: ClassValue[]) {
+const twMerge = extendTailwindMerge({/* theme.css's custom spacing/radius/shadow names */});
+
+export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 ```
@@ -437,9 +444,9 @@ useEffect(() => {
 ```tsx
 // app/providers.tsx ("use client")
 import { StoreProvider } from "@archetype/core";
-import { yourReducer } from "../modules/<module>/store/yourSlice";
+import { YOUR_MODULE_REDUCERS } from "@/modules/<module>"; // store/reducers.ts
 export function Providers({ children }: { children: React.ReactNode }) {
-  return <StoreProvider extraReducers={{ yourKey: yourReducer }}>{children}</StoreProvider>;
+  return <StoreProvider extraReducers={YOUR_MODULE_REDUCERS}>{children}</StoreProvider>;
 }
 ```
 
@@ -447,9 +454,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 ```tsx
 // layout.tsx (a Server Component) — a REAL build FAILURE: a function doesn't serialize across the RSC boundary
-import { yourReducer } from "../modules/<module>/store/yourSlice";
+import { YOUR_MODULE_REDUCERS } from "@/modules/<module>";
 export default function RootLayout({ children }) {
-  return <StoreProvider extraReducers={{ yourKey: yourReducer }}>{children}</StoreProvider>;
+  return <StoreProvider extraReducers={YOUR_MODULE_REDUCERS}>{children}</StoreProvider>;
 }
 ```
 
@@ -548,8 +555,9 @@ review.
 
 **Rule:**
 
-1. There is currently NO real form (only a `<select>` filter, not a submit/validate
-   "form") — do NOT install `react-hook-form`/`formik` until the first real
+1. The only real form today is the shell's sign-in form
+   (`apps/shell/app/(auth)/components/PasswordLoginForm.tsx`: 2 fields, read with native
+   `FormData`) — do NOT install `react-hook-form`/`formik` until the first real
    create/edit-data form exists.
 2. When the first form appears: use `react-hook-form` + a Zod resolver (consistent
    with the validation pattern already used everywhere for config/env) — don't pick a
@@ -598,13 +606,19 @@ if (error) return <p>Something went wrong</p>; // wrong: `error` instead of `isE
 **Rule:**
 
 1. Colors + fonts ALWAYS go through `packages/tailwind-config/theme.css`'s tokens
-   (`--color-ag-*`, `--font-sans`, `--font-heading`) — do NOT hardcode a color code/font
-   name directly in a class.
+   (`--color-primary`/`-secondary`, `--color-neutral-*`, `--color-line`, the status
+   colors `--color-success`/`-warning`/`-error`/`-info`, `--color-surface-*`,
+   `--font-sans`, `--font-display`) — do NOT hardcode a color code/font name directly in
+   a class.
 2. Merging classes ALWAYS goes through `cn()` — do NOT concatenate strings by hand
    (`className={base + " " + extra}`).
-3. Spacing/shadow/border-radius: **no dedicated tokens yet** (a known gap) — use
-   Tailwind's default values consistently for now (e.g. always `rounded`, don't
-   arbitrarily switch to `rounded-lg`) until tokens are added.
+3. Spacing/shadow/border-radius come from `theme.css` too: spacing `xs`..`2xl` (for
+   `gap-`/`p-`/`m-` only — never `w-`/`h-`/`size-`/`min-`/`max-` with those names, see
+   `.claude/rules/components-and-hooks.md` #14), radius roles `rounded-control` (pill
+   controls), `rounded-card`, `rounded-frame`, shadows `shadow-raised`/`-pressed`/
+   `-popover`/`-float`/`-float-soft`. A new custom name also goes into `cn()`'s
+   `extendTailwindMerge` lists (`packages/shared/ui/utils/cn.ts`), or `tailwind-merge`
+   won't resolve conflicts with it.
 4. A new app using `packages/shared/ui` MUST add
    `@source "../../../packages/shared/**/*.{ts,tsx}";` to its `globals.css` — without
    this line Tailwind won't generate the shared components' classes.
@@ -614,13 +628,13 @@ if (error) return <p>Something went wrong</p>; // wrong: `error` instead of `isE
 **Correct example:**
 
 ```tsx
-<h1 className="font-heading text-ag-teal-700 text-3xl font-semibold">{t.heading}</h1>
+<h1 className="font-display text-neutral-900 text-3xl font-semibold">{t.heading}</h1>
 ```
 
 **Incorrect example:**
 
 ```tsx
-<h1 style={{ color: "#055e63", fontFamily: "Archivo" }}>...</h1>
+<h1 style={{ color: "#0f172a", fontFamily: "Cal Sans" }}>...</h1>
 ```
 
 ---
@@ -880,7 +894,7 @@ a new module):
 
 | Mechanism                                                                                                          | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ESLint `consistent-type-imports`                                                                                   | ✅ Already have it (`packages/eslint-config/typescript-style.js:34`)                                                                                                                                                                                                                                                                                                                                                                                              |
+| ESLint `consistent-type-imports`                                                                                   | ✅ Already have it (`packages/eslint-config/typescript-style.js:13`)                                                                                                                                                                                                                                                                                                                                                                                              |
 | TruffleHog secret scanning in CI                                                                                   | ✅ Already have it (`ci-frontend.yml`, hard gate, `--only-verified`)                                                                                                                                                                                                                                                                                                                                                                                              |
 | `docs/HOWTO.md`                                                                                                    | ✅ Already have it, you're reading it                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `CONTRIBUTING.md` + PR template                                                                                    | ✅ Already have them (`CONTRIBUTING.md`, `.github/pull_request_template.md`)                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -888,9 +902,10 @@ a new module):
 | Zod schema for `Ticket`/`MenuItem`/the refresh response                                                            | ✅ Already have it (section 4.4)                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `featureFlags.ts`'s location in the scaffold                                                                       | ✅ Clearly documented in `create-module.ts` (not a bug, a deliberate exception — section 1)                                                                                                                                                                                                                                                                                                                                                                       |
 | ESLint `no-hardcoded-env-fallback` (2026-11-30)                                                                    | ✅ Already have it (`packages/eslint-config/no-hardcoded-env-fallback.js`) — blocks `process.env.NEXT_PUBLIC_X ?? "literal"`, found from 2 real bugs (CSP's `connect-src`, a feature flag default) that were only kept in sync by a comment, not a tool. Verified red/green: reproducing the old bug → the rule catches it correctly; reverting → clean.                                                                                                          |
+| ESLint syntax bans `no-unsafe-html` / `no-raw-date-schema` / `no-spacing-size-class` + `datetime.js`               | ✅ Already have them (`packages/eslint-config/restricted-syntax.js` combines the selector files) — see `.claude/rules/api-and-security.md` #11, `general.md` #13, `components-and-hooks.md` #14                                                                                                                                                                                                                                                                   |
 | `eslint-plugin-unused-imports`                                                                                     | ❌ Not added — no evidence of any real unused-import in the repo (a grep confirms it's clean), low priority                                                                                                                                                                                                                                                                                                                                                       |
 | Explicit CI workflow permissions                                                                                   | ✅ Already have it (`permissions: { contents: read }`)                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `.github/CODEOWNERS` actually enforced                                                                             | ❌ Still a placeholder — see `Shared/011` (repo `archetype-intranet-new`), needs a GitHub org admin to confirm                                                                                                                                                                                                                                                                                                                                                    |
-| Type-aware ESLint (`prefer-nullish-coalescing`/`prefer-optional-chain`/`switch-exhaustiveness-check`) (2026-11-30) | ✅ Already have it (`packages/eslint-config/type-aware.js`, `projectService: true`) — verified red/green for all 3 rules. Real measured cost: lint for the 4 packages with a `lint` script went from 3.28s → 8.58s (`--force`, no cache)                                                                                                                                                                                                                          |
+| Type-aware ESLint (`prefer-nullish-coalescing`/`prefer-optional-chain`/`switch-exhaustiveness-check`) (2026-11-30) | ✅ Already have it (`packages/eslint-config/type-aware.js`, `projectService: true`) — verified red/green for all 3 rules. Real measured cost at the time: lint for the 4 packages that then had a `lint` script went from 3.28s → 8.58s (`--force`, no cache)                                                                                                                                                                                                     |
 | `react-hooks/rules-of-hooks` + `exhaustive-deps`                                                                   | ✅ Newly enabled (2026-11-30, `packages/eslint-config/react-hooks.js`) — **found while doing this work**: the 2 most foundational React Hooks rules were **NEVER enabled anywhere in this repo** before (confirmed by grep + reading `eslint-config-next`'s source — the plugin was registered but 0 of its rules were enabled)                                                                                                                                   |
 | `react-hooks/static-components`/`use-memo`/`preserve-manual-memoization`                                           | ⚠️ Enabled, but ACTUALLY TESTED FOR REAL and confirmed limits: `static-components` only catches a component defined+rendered directly inside its parent, does NOT catch it through a `Record`/map-lookup indirection layer (section 2.2). `use-memo` did not trigger across 3 real test attempts even though the docs say it should — kept enabled since it has 0 risk (0 false positives), but NOT claiming this rule protects as described in its documentation |

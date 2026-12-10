@@ -25,7 +25,8 @@ exact same markup):
    type in the parameter if it has more than 1-2 fields):
 
    ```tsx
-   import { cn } from "../utils/cn";
+   import type React from "react";
+   import { cn } from "../../utils/cn";
 
    export interface PageHeaderProps {
      title: string;
@@ -35,8 +36,13 @@ exact same markup):
 
    export function PageHeader({ title, action, className }: PageHeaderProps) {
      return (
-       <div className={cn("flex items-center justify-between", className)}>
-         <h1 className="font-heading text-ag-teal-700 text-3xl font-semibold">{title}</h1>
+       <div
+         className={cn(
+           "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
+           className,
+         )}
+       >
+         <h1 className="font-display text-neutral-900 text-3xl font-semibold">{title}</h1>
          {action}
        </div>
      );
@@ -49,8 +55,8 @@ exact same markup):
    subfolder (see `packages/shared/ui/layout/frame/page-header.stories.tsx` as a template)
    — every shared UI component has a story alongside it.
 5. Styling ONLY uses the tokens already defined in `packages/tailwind-config/theme.css`
-   (`--color-ag-*`, `--font-*`) — never hardcode an arbitrary hex/px value (see
-   `docs/HANDBOOK.md` section 10).
+   (`--color-*`, `--font-*`, the spacing/radius/shadow scales) — never hardcode an
+   arbitrary hex/px value (see `docs/HANDBOOK.md` section 10).
 
 ## 2. Writing a new custom hook
 
@@ -65,11 +71,7 @@ you copy this pattern, add a test, don't repeat that gap):
 import { useSelector } from "react-redux";
 import type { AuthState } from "./authSlice";
 
-/**
- * OPEN/CLOSED: works in EVERY app regardless of that app's actual RootState shape -
- * it only needs the state to have an "auth" field (always true, since StoreProvider
- * always wires authReducer under "auth").
- */
+/** Works in any app: only needs `state.auth`, which core's StoreProvider always wires. */
 export function useAuth(): AuthState {
   return useSelector((state: { auth: AuthState }) => state.auth);
 }
@@ -85,26 +87,33 @@ File name `camelCase.ts`, starting with `use` (e.g. `useAuth.ts`, `useMenu.ts`).
 ### When your module adds its FIRST Redux slice: add `store/hooks.ts`
 
 Don't hand-write `useSelector((state: { yourSlice: YourState }) => ...)` in every
-component — easy to typo, goes out of sync when the slice changes. Add a
-`modules/<module>/store/hooks.ts` file:
+component — easy to typo, goes out of sync when the slice changes. Put the module's
+reducers in ONE object (`modules/<module>/store/reducers.ts`, exported from the
+module's `index.ts`):
+
+```ts
+import { yourReducer } from "./yourSlice";
+
+export const YOUR_MODULE_REDUCERS = { your: yourReducer };
+```
+
+and type the hooks from that same object in `modules/<module>/store/hooks.ts`:
 
 ```ts
 import { useDispatch, useSelector } from "react-redux";
 import type { InferRootState, AppDispatch } from "@archetype/core";
-import type { yourReducer } from "./yourSlice";
+import type { YOUR_MODULE_REDUCERS } from "./reducers";
 
-type YourExtra = { yourKey: typeof yourReducer };
-export type RootState = InferRootState<YourExtra>;
+export type RootState = InferRootState<typeof YOUR_MODULE_REDUCERS>;
 export type { AppDispatch };
 
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
 export const useAppSelector = useSelector.withTypes<RootState>();
 ```
 
-`YourExtra` must match the `extraReducers` you pass to `<StoreProvider>` in
-`app/providers.tsx` EXACTLY — TypeScript cannot catch a mismatch between these 2 files
-on its own (see the real example: `apps/it-ticket/modules/it-ticket/store/hooks.ts` +
-`apps/it-ticket/app/providers.tsx`). From here on, use `useAppSelector`/`useAppDispatch`
+`app/providers.tsx` passes the same object to `<StoreProvider extraReducers>`, so the
+store and its types can't drift (real example: `apps/it-ticket/modules/it-ticket/store/
+{reducers,hooks}.ts` + `apps/it-ticket/app/providers.tsx`). From here on, use `useAppSelector`/`useAppDispatch`
 instead of the bare `useSelector`/`useDispatch` in every component in the module.
 
 ## 3. Writing a new component test
@@ -191,22 +200,23 @@ below).
    — derive it from that schema's `.options`, don't hand-type the value set again (see
    `docs/HANDBOOK.md` section 7.6).
 
-2. Create `modules/<module>/store/hooks.ts` (see section 2 above — the
-   `InferRootState`/`useAppSelector`/`useAppDispatch` pattern).
+2. Create `modules/<module>/store/reducers.ts` + `store/hooks.ts` (see section 2 above
+   — the `<MODULE>_REDUCERS`/`InferRootState`/`useAppSelector`/`useAppDispatch`
+   pattern).
 
 3. Wire it into `app/providers.tsx` (its own `"use client"`, NOT directly in
    `layout.tsx`):
 
    ```tsx
    import { StoreProvider } from "@archetype/core";
-   import { yourReducer } from "../modules/<module>/store/yourSlice";
+   import { YOUR_MODULE_REDUCERS } from "@/modules/<module>";
    export function Providers({ children }: { children: React.ReactNode }) {
-     return <StoreProvider extraReducers={{ your: yourReducer }}>{children}</StoreProvider>;
+     return <StoreProvider extraReducers={YOUR_MODULE_REDUCERS}>{children}</StoreProvider>;
    }
    ```
 
-   `{ your: yourReducer }` must match `YourExtra` in `store/hooks.ts` EXACTLY —
-   TypeScript cannot catch a mismatch between these 2 files on its own.
+   Pass the same `<MODULE>_REDUCERS` object `store/hooks.ts` is typed from — never an
+   inline `{ ... }` literal, which TypeScript can't check against the hooks' types.
 
 4. Use it in a component via `useAppSelector`/`useAppDispatch` from `store/hooks.ts` —
    NOT the bare `useSelector`/`useDispatch`.

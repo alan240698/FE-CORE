@@ -85,7 +85,7 @@ skills that are genuinely valuable":
 finding a similar existing implementation, checking for duplication), `api-integration`
 (merged into `redux-development`'s "Adding a new API endpoint" section, since in this
 project API access always goes through RTK Query), `dependency-review` (too thin a
-topic — only 1 real rule, `.claude/rules/general.md`'s item 9 is already enough, doesn't
+topic — only 1 real rule, `.claude/rules/general.md`'s item 11 is already enough, doesn't
 need a whole separate skill for 1 rule).
 
 ### 4. `.claude/commands/` — 3 commands, not 8
@@ -148,7 +148,7 @@ Simulated the 8 scenarios the original request listed, assessed honestly:
 | Integrate an API            | ✅ `api-and-security.md` + HOWTO §5                                                                                   | —                                                                                                               | —                                                                                                                                                                                                                                           |
 | Refactor an existing module | ✅ `feature-development` skill's Research step                                                                        | No DEDICATED skill for refactoring — a deliberate decision (see the "Not created" note above), not an oversight | Nothing to fix — the reason is already documented                                                                                                                                                                                           |
 | Fix a bug                   | ⚠️ Covered by the `feature-development` skill, but merged with "feature" so the "reproduce first" part is a bit short | Found: the bug-fix guidance could be clearer if split into its own section                                      | Accepted as-is — splitting it out would duplicate 80% of the skill's content, exactly the "too many files with duplicated content" risk the original request forbids; `.claude/rules/testing.md` item 6 (red/green) already covers this gap |
-| **Add a new dependency**    | ❌ Initially NO rule existed for this scenario                                                                        | **A real gap found through this exact self-validation step**                                                    | ✅ Added `.claude/rules/general.md` item 9 in this same pass                                                                                                                                                                                |
+| **Add a new dependency**    | ❌ Initially NO rule existed for this scenario                                                                        | **A real gap found through this exact self-validation step**                                                    | ✅ Added `.claude/rules/general.md` item 11 in this same pass                                                                                                                                                                               |
 
 **Do any rules overlap or contradict?** None found — each rule file has a different
 path-scope (`general` applies everywhere as a baseline, the other files only ADD MORE
