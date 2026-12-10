@@ -54,6 +54,8 @@ pnpm run build            # turbo run build
 pnpm run lint             # turbo run lint
 pnpm run type-check       # turbo run type-check
 pnpm run test             # turbo run test
+pnpm run type-check:root  # root *.config.ts, config/ and scripts/ (outside turbo)
+pnpm run test:root        # their tests (node:test via tsx)
 
 # Scope a command to one package:
 pnpm --filter @archetype/it-ticket run build
@@ -129,7 +131,14 @@ packages/tsconfig/        - shared tsconfig bases
       `AUTH_COOKIE_SECRET` secret (`AUTH_COOKIE_SECRET_FILE` in Swarm, from a Docker
       secret) are also declared in `environments.config.ts` and read at runtime (the
       `CSP_*` ones once per server start) — change them per deployment, no rebuild. The shell also needs `ZONE_URL_<MODULE>` for every internal module at
-      runtime (set by the generated `infra/swarm/shell.yml`).
+      runtime (set by the generated `infra/swarm/shell.yml`). Only internal modules are
+      proxied by the shell: a standalone module has its own origin and never receives
+      the shell's cookies.
+    - Every value is validated by the shared schemas in `config/schemas.ts` (https API
+      base, CSP origin lists, module names/domains, NEXT_PUBLIC_ only for public values,
+      secrets always committed empty, no quotes/`$`/line breaks that could inject into a
+      generated file). Reuse those schemas for a new variable instead of a bare
+      `z.string()`.
     - A missing/invalid value fails the build IMMEDIATELY (Zod, via
       `packages/env-schema` and `packages/core/api-client/apiBaseUrl.ts`) — this is
       intentional fail-fast behavior, not a bug to work around.

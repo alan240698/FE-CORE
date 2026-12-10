@@ -1,30 +1,35 @@
 import { z } from "zod";
+import { FEATURE_FLAG_PREFIX, assertEnvRecord, booleanString, parseConfig } from "./config/schemas";
 
 /**
- * SINGLE SOURCE OF TRUTH for the DEFAULT value of every feature flag - same SSOT role
- * as environments.config.ts (generated into every app's .env.example by
- * scripts/generate-infra.ts), but for on/off switches instead of config values.
+ * Single source of truth for each feature flag's DEFAULT (written into every app's
+ * .env.example and Dockerfile by scripts/generate-infra.ts, and into CI by
+ * scripts/print-env.ts). The code that reads a flag re-validates it at runtime.
  *
- * Each flag's env var is independently re-validated at the point where it's actually
- * read (same precedent as packages/core/api-client/apiBaseUrl.ts re-validating
- * NEXT_PUBLIC_API_BASE_URL rather than trusting a value computed elsewhere) - this
- * file only owns the DEFAULT, not the runtime read.
- *
- * Add a flag here ONLY together with its first real consumer (a real `if`/conditional
- * render gated on it, with a test covering both states) - a flag nobody reads is the
- * exact dead-code pattern this project has removed before (ticketSlice.statusFilter
- * before it was dogfooded, the deleted httpClient).
+ * Names start with NEXT_PUBLIC_FEATURE_ (the browser needs them) and values are
+ * "true"/"false". Add a flag only together with its first real reader and a test of
+ * both states - an unread flag is dead code.
  */
-const FeatureFlagsSchema = z.object({
-  // Demonstrates the mechanism end-to-end (see
-  // apps/it-ticket/modules/it-ticket/featureFlags.ts for the runtime reader, and
-  // TicketList.test.tsx for the test covering both states) - default "true" keeps
-  // today's behavior unchanged.
-  NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER: z.enum(["true", "false"]),
-});
+const FeatureFlagsSchema = z
+  .object({
+    /** The ticket list's status filter (apps/it-ticket/modules/it-ticket/featureFlags.ts). */
+    NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER: booleanString,
+  })
+  .strict();
 
 export type FeatureFlagDefaults = z.infer<typeof FeatureFlagsSchema>;
 
-export const featureFlagDefaults: FeatureFlagDefaults = FeatureFlagsSchema.parse({
-  NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER: "true",
-});
+export const featureFlagDefaults: FeatureFlagDefaults = parseConfig(
+  "feature-flags.config.ts",
+  FeatureFlagsSchema,
+  {
+    NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER: "true",
+  },
+);
+
+assertEnvRecord("feature-flags.config.ts", "public", featureFlagDefaults);
+for (const name of Object.keys(featureFlagDefaults)) {
+  if (!name.startsWith(FEATURE_FLAG_PREFIX)) {
+    throw new Error(`feature-flags.config.ts: "${name}" must start with ${FEATURE_FLAG_PREFIX}.`);
+  }
+}

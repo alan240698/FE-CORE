@@ -2,8 +2,12 @@ import { writeFileSync, mkdirSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as prettier from "prettier";
-import { nextDevPort, referenceDeps } from "./create-module/port";
-import { basePathFor } from "./generate-infra/module-info";
+import { referenceDeps } from "./create-module/port";
+import { basePathFor, nextDevPort } from "./generate-infra/module-info";
+import { modules } from "../modules.config";
+import type { ModuleConfig } from "../modules.config";
+import { ModuleListSchema } from "../config/schemas";
+import { shellTopLevelSegments } from "./generate-infra/shell-routes";
 import {
   packageJsonTemplate,
   tsconfigTemplate,
@@ -61,41 +65,50 @@ import { readmeTemplate, moduleRootReadme, moduleDirReadme } from "./create-modu
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
-function parseArgs(): { name: string; zone: "internal" | "standalone"; domain?: string } {
+const USAGE = "Usage: pnpm run create-module <name> [--zone standalone --domain <domain>]";
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+function optionValue(args: string[], flag: string): string | undefined {
+  const index = args.indexOf(flag);
+  return index === -1 ? undefined : args[index + 1];
+}
+
+/**
+ * Reads the CLI arguments and validates the new entry with the SAME schema as
+ * modules.config.ts (name format, reserved names, domain format, no duplicate name or
+ * domain) - before any file is written.
+ */
+function parseArgs(): ModuleConfig {
   const args = process.argv.slice(2);
   const name = args[0];
-  if (!name || name.startsWith("--")) {
-    console.error(
-      "Usage: pnpm exec tsx scripts/create-module.ts <name> [--zone standalone --domain <domain>]",
-    );
-    process.exit(1);
-  }
-  if (!/^[a-z][a-z0-9-]*$/.test(name)) {
-    console.error(
-      `Invalid module name "${name}" - must be lowercase kebab-case (e.g. "hrm", "abi-report").`,
-    );
-    process.exit(1);
-  }
-  if (existsSync(join(ROOT, "apps", name))) {
-    console.error(`apps/${name} already exists - refusing to overwrite.`);
-    process.exit(1);
-  }
+  if (!name || name.startsWith("--")) fail(USAGE);
 
-  const zoneIndex = args.indexOf("--zone");
-  const zone = zoneIndex !== -1 ? args[zoneIndex + 1] : "internal";
-  if (zone !== "internal" && zone !== "standalone") {
-    console.error(`--zone must be "internal" or "standalone", got "${zone}"`);
-    process.exit(1);
-  }
+  const zone = optionValue(args, "--zone") ?? "internal";
+  const domain = optionValue(args, "--domain");
+  if (zone === "internal" && domain !== undefined) fail("--domain is only for --zone standalone");
+  const entry = zone === "standalone" ? { name, zone, domain } : { name, zone };
 
-  const domainIndex = args.indexOf("--domain");
-  const domain = domainIndex !== -1 ? args[domainIndex + 1] : undefined;
-  if (zone === "standalone" && !domain) {
-    console.error("--zone standalone requires --domain <domain>");
-    process.exit(1);
+  const parsed = ModuleListSchema.safeParse([...modules, entry]);
+  if (!parsed.success) {
+    const reasons = parsed.error.issues.map((issue) => {
+      const field = issue.path.at(-1);
+      return `Invalid module ${typeof field === "string" ? `${field}` : "entry"}: ${issue.message}`;
+    });
+    fail(reasons.join("\n"));
   }
+  if (zone === "internal" && shellTopLevelSegments(ROOT).has(name)) {
+    fail(`"${name}" would shadow the shell's own /${name} route.`);
+  }
+  if (existsSync(join(ROOT, "apps", name)))
+    fail(`apps/${name} already exists - refusing to overwrite.`);
 
-  return { name, zone, domain };
+  const created = parsed.data.at(-1);
+  if (!created) fail(USAGE);
+  return created;
 }
 
 const WORKSPACE_DIR = join(ROOT, "packages/shared/ui/layout/workspace");
@@ -155,7 +168,9 @@ async function write(path: string, content: string): Promise<void> {
 }
 
 async function main() {
-  const { name, zone, domain } = parseArgs();
+  const mod = parseArgs();
+  const { name, zone } = mod;
+  const domain = mod.zone === "standalone" ? mod.domain : undefined;
   const pascalName = pascalCase(name);
   const port = nextDevPort(zone);
   const appDir = join(ROOT, "apps", name);
@@ -192,9 +207,8 @@ async function main() {
     join(appDir, "playwright.config.ts"),
     playwrightConfigTemplate(
       port,
-      // The SAME basePath rule generate-infra applies (internal -> "/<name>"), not a 2nd copy.
-      basePathFor(zone === "internal" ? { name, zone } : { name, zone, domain: domain ?? "" }) ??
-        "",
+      // The same basePath rule generate-infra applies.
+      basePathFor(mod) ?? "",
     ),
   );
   await write(join(appDir, ".gitignore"), gitignoreTemplate());

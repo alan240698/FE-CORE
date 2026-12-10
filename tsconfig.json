@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "//": "Root config files and Node scripts only; every app and package has its own tsconfig.",
+  "extends": "./packages/tsconfig/base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["*.config.ts", "config/**/*.ts", "scripts/**/*.ts"]
+}

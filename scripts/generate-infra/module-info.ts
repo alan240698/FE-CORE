@@ -1,59 +1,62 @@
 import { modules } from "../../modules.config";
-import type { ModuleConfig } from "../../modules.config";
+import type { ModuleConfig, ModuleZone } from "../../modules.config";
 
-// Derived facts about a single ModuleConfig (port, origin, basePath, health path) -
-// shared by every file under ./templates/. See ../generate-infra.ts's own doc comment
-// for the scaffold's overall design.
+// Facts derived from one ModuleConfig, shared by every generated file and by
+// scripts/create-module.ts, so the two can never disagree.
 
+/** Local-dev port ranges: the shell is 3000; modules count up from these per zone. */
+export const DEV_PORT_BASE: Readonly<Record<ModuleZone, number>> = {
+  internal: 3101,
+  standalone: 4101,
+};
+
+/** The port a server listens on inside its container (every app). */
+export const CONTAINER_PORT = 3000;
+
+export const HEALTH_ROUTE = "/api/health";
+
+/** The shell's env var holding an internal module's origin (ZONE_URL_IT_TICKET). */
 export function envVarName(moduleName: string): string {
   return `ZONE_URL_${moduleName.toUpperCase().replace(/-/g, "_")}`;
 }
 
-/** Each "internal" module's own local-dev port - 3101 + its position among "internal"
- * zone modules (it-ticket, the only one today, is index 0 -> 3101). The SAME scheme
- * scripts/create-module/port.ts's nextDevPort() uses when scaffolding a brand new module -
- * BOTH now count "internal" zone modules in modules.config.ts itself (fixed
- * 2026-12-01: nextDevPort() used to count apps/ directories instead, which silently
- * disagreed with this formula the moment an "internal" and a "standalone" module were
- * interleaved - see nextDevPort()'s own doc comment for the concrete mismatch this
- * caused). Kept as ONE shared formula (same counting basis in both places) so a 2nd
- * internal module's own "dev" script and shell's fallback for THAT module never drift
- * apart - confirmed this WOULD have silently drifted: the module doc comment below
- * used to hardcode "3101" for every module regardless of name, which only ever worked
- * because exactly 1 internal module has ever existed. "standalone" modules don't need
- * this (never proxied through shell locally the same way - they own their own domain). */
+/** Base port + the module's position among its zone's modules - stable as long as
+ * entries are only appended, which create-module does. */
 export function devPortFor(mod: ModuleConfig): number {
-  const internalModules = modules.filter((m) => m.zone === "internal");
-  const index = internalModules.findIndex((m) => m.name === mod.name);
-  return 3101 + index;
+  const index = modules.filter((m) => m.zone === mod.zone).findIndex((m) => m.name === mod.name);
+  if (index === -1) throw new Error(`${mod.name} is not in modules.config.ts`);
+  return DEV_PORT_BASE[mod.zone] + index;
 }
 
-/** The body of the `resolveOrigin()` function apps/shell/proxy.ts calls for this
- * module, as literal JS source text (NOT evaluated here - see
- * ./templates/zone-routes.ts's generateZoneRoutes()). */
+/** The port a module about to be added to `zone` will get (create-module). */
+export function nextDevPort(zone: ModuleZone): number {
+  return DEV_PORT_BASE[zone] + modules.filter((mod) => mod.zone === zone).length;
+}
+
+/** The body of the shell's `resolveOrigin()` for an internal module, as JS source text:
+ * the ZONE_URL_* env var read per request, with a local-dev fallback the shell refuses
+ * in production. Standalone modules are never proxied by the shell. */
 export function resolveOriginBody(mod: ModuleConfig): string {
-  if (mod.zone === "standalone") {
-    // A fixed domain - genuinely safe to bake at build time, unlike the internal case
-    // below (no env var involved), but written as a function for the same uniform
-    // shape apps/shell/proxy.ts expects for every module regardless of zone.
-    return `"https://${mod.domain}"`;
-  }
-  // Internal module: the origin comes from an env var read per request (it differs per
-  // deployment), with a local-dev default that production refuses (see devOrigin()).
+  if (mod.zone === "standalone") throw new Error(`${mod.name} is standalone - not proxied`);
   const name = envVarName(mod.name);
   return `process.env.${name} ?? devOrigin("${name}", "http://localhost:${devPortFor(mod)}")`;
 }
 
-/** The Next.js `basePath` an "internal" module must serve itself under - `null` for
- * "standalone" modules, which own the root of their own domain instead. */
+/** The Next.js basePath an internal module serves under (Multi-Zones); `null` for a
+ * standalone module, which owns its domain's root. */
 export function basePathFor(mod: ModuleConfig): string | null {
   return mod.zone === "internal" ? `/${mod.name}` : null;
 }
 
-/** Where /api/health actually lives for this module - under its basePath for
- * "internal" modules, at the root for "standalone" modules. Swarm's healthcheck hits
- * the container directly on its own port, so it must know the real path. */
+/** Where the module's health route lives (under its basePath, if any). */
 export function healthCheckPath(mod: ModuleConfig): string {
-  const basePath = basePathFor(mod);
-  return basePath ? `${basePath}/api/health` : "/api/health";
+  return `${basePathFor(mod) ?? ""}${HEALTH_ROUTE}`;
+}
+
+/** Traefik rule: the exact prefix or below it - `/it-ticket` must not also match
+ * `/it-ticketing` (the same test the shell's proxy applies). */
+export function traefikRule(mod: ModuleConfig): string {
+  if (mod.zone === "standalone") return `Host(\`${mod.domain}\`)`;
+  const prefix = basePathFor(mod);
+  return `Path(\`${prefix}\`) || PathPrefix(\`${prefix}/\`)`;
 }

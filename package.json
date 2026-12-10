@@ -11,6 +11,8 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "type-check": "turbo run type-check",
+    "type-check:root": "tsc -p tsconfig.json",
+    "test:root": "tsx --test \"config/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "prepare": "husky",
     "format": "prettier --write .",
     "depcruise": "depcruise apps packages --config .dependency-cruiser.js",
@@ -20,16 +22,17 @@
     "create-module": "tsx scripts/create-module.ts"
   },
   "devDependencies": {
-    "turbo": "^2.3.3",
-    "husky": "^9.1.7",
-    "lint-staged": "^15.5.0",
     "@commitlint/cli": "^19.6.1",
     "@commitlint/config-conventional": "^19.6.0",
+    "@types/node": "^24",
     "dependency-cruiser": "^16.9.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
+    "prettier": "^3.4.2",
     "tsx": "^4.19.2",
+    "turbo": "^2.3.3",
     "typescript": "^5.7.2",
-    "zod": "^3.24.1",
-    "prettier": "^3.4.2"
+    "zod": "^3.24.1"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,json,md,css}": [

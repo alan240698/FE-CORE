@@ -24,6 +24,10 @@ export const CSP_EXTRA_SOURCE_ENV = {
 
 export type CspExtraDirective = keyof typeof CSP_EXTRA_SOURCE_ENV;
 
+/** DNS labels only. The URL parser keeps characters like `;` and `,` in a hostname,
+ * and `;` would end the directive and start an injected one. */
+const SAFE_HOSTNAME = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
+
 /** A random, single-use nonce (128 bits, base64). */
 export function createNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -84,7 +88,12 @@ export function parseCspSources(directive: CspExtraDirective, value: string | un
         url = null;
       }
       const allowed: readonly string[] = protocols;
-      if (!url || !allowed.includes(url.protocol) || url.origin !== entry.replace(/\/$/, "")) {
+      if (
+        !url ||
+        !allowed.includes(url.protocol) ||
+        !SAFE_HOSTNAME.test(url.hostname) ||
+        url.origin !== entry.replace(/\/$/, "")
+      ) {
         throw new Error(`${env}: "${entry}" is not an origin using ${protocols.join(" or ")}.`);
       }
       return url.origin;

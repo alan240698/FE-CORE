@@ -28,7 +28,7 @@ export function generateEnvExample(app: string): string {
 # changing either of those files.
 ${toEnvLines(sharedEnvironment)}
 
-# Server-only (read at request time, never in the client bundle) - see
+# Server-only (read by server code at runtime, never in the client bundle) - see
 # environments.config.ts's serverEnvironment
 ${toEnvLines(serverEnvironment)}
 

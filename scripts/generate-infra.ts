@@ -2,8 +2,12 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync, readdirSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as prettier from "prettier";
+import { SERVER_SECRETS, serverEnvironment, sharedEnvironment } from "../environments.config";
+import { featureFlagDefaults } from "../feature-flags.config";
 import { modules } from "../modules.config";
-import { healthCheckPath } from "./generate-infra/module-info";
+import { assertDisjointEnvNames } from "../config/schemas";
+import { HEALTH_ROUTE, envVarName, healthCheckPath } from "./generate-infra/module-info";
+import { SHELL_APP, shellTopLevelSegments } from "./generate-infra/shell-routes";
 import { generateZoneRoutes } from "./generate-infra/templates/zone-routes";
 import { generateBasePathFile } from "./generate-infra/templates/base-path";
 import { generateEnvExample } from "./generate-infra/templates/env-example";
@@ -76,13 +80,7 @@ function appDirs(): string[] {
     .map((entry) => entry.name);
 }
 
-/**
- * Formats generated content with this repo's own Prettier config before writing -
- * otherwise `pnpm exec prettier --check .` (run in CI, see ci-frontend.yml) would
- * ALWAYS flag these files as unformatted, since hand-built template-string output
- * rarely matches Prettier's exact formatting rules by coincidence (confirmed with a
- * real prettier parse/format mismatch on the first version of this script).
- */
+/** Formats with the repo's Prettier config, so CI's `prettier --check` accepts the output. */
 async function formatGenerated(filePath: string, content: string): Promise<string> {
   // Prettier has no parser for plain ".env" files (e.g. .env.example) - skip formatting
   // for those rather than letting prettier.format() throw "No parser could be inferred".
@@ -109,7 +107,27 @@ async function writeIfChanged(path: string, rawContent: string): Promise<boolean
   return true;
 }
 
+/** Invariants that span several config files - checked before anything is written. */
+function assertConsistentConfig(): void {
+  const shellRoutes = shellTopLevelSegments(ROOT);
+  for (const mod of modules) {
+    if (mod.zone === "internal" && shellRoutes.has(mod.name)) {
+      throw new Error(
+        `modules.config.ts: "${mod.name}" would shadow the shell's own /${mod.name} route.`,
+      );
+    }
+  }
+  assertDisjointEnvNames({
+    sharedEnvironment,
+    serverEnvironment,
+    SERVER_SECRETS,
+    featureFlagDefaults,
+    zoneOrigins: Object.fromEntries(modules.map((mod) => [envVarName(mod.name), ""])),
+  });
+}
+
 async function main() {
+  assertConsistentConfig();
   let drift = false;
 
   drift =
@@ -123,10 +141,9 @@ async function main() {
       (await writeIfChanged(join(ROOT, `apps/${app}/.env.example`), generateEnvExample(app))) ||
       drift;
 
-    // "shell" (and any other app that's never a business module) has no modules.config.ts
-    // entry, so it has no basePath - its health check lives at the plain root.
+    // The shell is an app, not a module: no basePath, health route at the root.
     const ownModule = modules.find((mod) => mod.name === app);
-    const healthPath = ownModule ? healthCheckPath(ownModule) : "/api/health";
+    const healthPath = ownModule ? healthCheckPath(ownModule) : HEALTH_ROUTE;
     drift =
       (await writeIfChanged(
         join(ROOT, `apps/${app}/Dockerfile`),
@@ -149,7 +166,8 @@ async function main() {
   }
 
   drift =
-    (await writeIfChanged(join(ROOT, "infra/swarm/shell.yml"), generateShellSwarmStack())) || drift;
+    (await writeIfChanged(join(ROOT, `infra/swarm/${SHELL_APP}.yml`), generateShellSwarmStack())) ||
+    drift;
 
   if (CHECK_MODE && drift) {
     console.error(
@@ -159,4 +177,7 @@ async function main() {
   }
 }
 
-main();
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

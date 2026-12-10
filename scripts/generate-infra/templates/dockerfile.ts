@@ -1,9 +1,20 @@
 import { sharedEnvironment } from "../../../environments.config";
+import { createRequire } from "node:module";
 import { featureFlagDefaults } from "../../../feature-flags.config";
+import { CONTAINER_PORT } from "../module-info";
 
-// Same version root package.json's "turbo" resolves to - bump them together. Downloaded
-// as a checksum-verified binary (Turborepo's official Docker guide), not npm install -g.
-const TURBO_VERSION = "2.11.13";
+// The turbo version the lockfile pins (read from the installed package, so it can't
+// drift). Downloaded as a checksum-verified binary (Turborepo's Docker guide).
+const TURBO_VERSION = (createRequire(import.meta.url)("turbo/package.json") as { version: string })
+  .version;
+
+/** Root files every build needs: turbo prune copies workspace packages only. */
+const ROOT_CONFIG_FILES = [
+  "environments.config.ts",
+  "feature-flags.config.ts",
+  "modules.config.ts",
+] as const;
+const ROOT_CONFIG_DIR = "config";
 
 // Exact patch for reproducible production images (a floating "24-alpine" tag can change
 // between two builds of the same source). Bump deliberately and re-test the image.
@@ -71,7 +82,8 @@ RUN HUSKY=0 pnpm install --frozen-lockfile
 # Then the pruned source.
 COPY --from=pruner /app/out/full/ .
 # turbo prune copies workspace packages only, not the root config files apps import.
-COPY environments.config.ts feature-flags.config.ts modules.config.ts ./
+COPY ${ROOT_CONFIG_FILES.join(" ")} ./
+COPY ${ROOT_CONFIG_DIR}/ ./${ROOT_CONFIG_DIR}/
 
 # NEXT_PUBLIC_* values are baked into the client bundle at build time (public, not
 # secrets; not changeable at container start). Defaults from environments.config.ts /
@@ -103,14 +115,14 @@ COPY --from=installer --chown=nextjs:nodejs /app/apps/${appName}/public ./apps/$
 
 USER nextjs
 # Keep in sync with infra/swarm/${appName}.yml's Traefik loadbalancer.server.port.
-EXPOSE 3000
-ENV PORT=3000
+EXPOSE ${CONTAINER_PORT}
+ENV PORT=${CONTAINER_PORT}
 ENV HOSTNAME=0.0.0.0
 
 # 127.0.0.1, not localhost: musl resolves localhost to ::1 first, but the server binds
 # IPv4 only. For plain docker run; Swarm uses its own healthcheck block.
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 --start-period=15s \\
-  CMD wget --spider -q http://127.0.0.1:3000${healthPath} || exit 1
+  CMD wget --spider -q http://127.0.0.1:${CONTAINER_PORT}${healthPath} || exit 1
 
 # Runtime-only settings (ZONE_URL_<MODULE> for the shell's proxy, AUTH_* incl. the
 # AUTH_COOKIE_SECRET secret) are passed at container start, never baked into the image.

@@ -22,6 +22,8 @@
 /environments.config.ts     @archetype-group/frontend-platform
 /feature-flags.config.ts    @archetype-group/frontend-platform
 /modules.config.ts          @archetype-group/frontend-platform
+/config/                    @archetype-group/frontend-platform
+/tsconfig.json              @archetype-group/frontend-platform
 /scripts/                   @archetype-group/frontend-platform
 /.claude/                   @archetype-group/frontend-platform
 /.husky/                    @archetype-group/frontend-platform

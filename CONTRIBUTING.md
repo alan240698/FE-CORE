@@ -44,6 +44,8 @@ pnpm run lint
 pnpm run type-check
 pnpm run test
 pnpm run build
+pnpm run type-check:root       # root config files and scripts/ (not covered by turbo)
+pnpm run test:root
 pnpm run generate-infra:check   # errors if you forgot to run generate-infra after editing modules.config.ts/environments.config.ts
 pnpm run depcruise               # blocks circular dependencies + boundary violations
 pnpm exec prettier --check .
@@ -56,7 +58,8 @@ pnpm exec prettier --check .
   (`feat:`, `fix:`, `chore:`...) — configured in `commitlint.config.js`. A malformed
   commit message is rejected locally, before CI ever sees it.
 - `pre-push`: runs `turbo run lint type-check test` for what changed since
-  `origin/main` (and everything depending on it) before allowing a push — catching a
+  `origin/main` (and everything depending on it), plus `type-check:root` and
+  `test:root`, before allowing a push — catching a
   mistake here is far cheaper than discovering it in CI.
 
 **Specifically when editing `packages/next-config/` (headers, basePath), an app's

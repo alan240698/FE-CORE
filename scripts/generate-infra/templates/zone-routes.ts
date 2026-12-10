@@ -2,7 +2,10 @@ import { modules } from "../../../modules.config";
 import { resolveOriginBody } from "../module-info";
 
 export function generateZoneRoutes(): string {
+  // Internal modules only. A standalone module has its own origin: proxying to it would
+  // forward this domain's session cookies there, and it serves at its root, not /<name>.
   const rules = modules
+    .filter((mod) => mod.zone === "internal")
     .map(
       (mod) => `  {
     prefix: "/${mod.name}",

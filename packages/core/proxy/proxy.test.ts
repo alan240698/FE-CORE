@@ -83,6 +83,9 @@ describe("parseCspSources", () => {
     ["frame", "*"],
     ["connect", "https://a.com;script-src *"],
     ["connect", "ws://insecure.example.com"],
+    ["img", "https://a.com;script-src"],
+    ["img", "https://a.com,b.com"],
+    ["frame", "https://a_b.example.com"],
   ] as const)("refuses %s %s", (directive, value) => {
     expect(() => parseCspSources(directive, value)).toThrow(/CSP_/);
   });

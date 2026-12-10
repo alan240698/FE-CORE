@@ -1,100 +1,113 @@
 import { z } from "zod";
+import {
+  CSP_SOURCE_PROTOCOLS,
+  assertDisjointEnvNames,
+  assertEnvRecord,
+  booleanString,
+  commaListOf,
+  httpsBaseUrl,
+  ianaTimeZone,
+  originList,
+  parseConfig,
+  unsetSecret,
+} from "./config/schemas";
 
 /**
- * SINGLE SOURCE OF TRUTH for build-time NEXT_PUBLIC_* values shared by every app and
- * by CI - the companion of modules.config.ts (which is the SSOT for ROUTING only).
- * Generated into:
- *   - apps/<app>/.env.example (scripts/generate-infra.ts)
- *   - CI's env vars (scripts/print-env.ts, invoked from ci-frontend.yml)
+ * Single source of truth for every app's environment values. scripts/generate-infra.ts
+ * writes them into each app's .env.example, Dockerfile and Swarm stack;
+ * scripts/print-env.ts feeds the build-time ones to CI.
  *
- * Every app currently needs the exact same values (one shared backend, no
- * staging/production split yet) - if that ever changes, extend this into a map keyed
- * by deployment stage (read from an env var like APP_ENV) rather than guessing ahead
- * of time what the split will look like.
+ * One shared backend today, so every app gets the same values. If staging and
+ * production ever diverge, key these objects by stage (e.g. APP_ENV) at that point.
  */
-const EnvironmentSchema = z.object({
-  NEXT_PUBLIC_API_BASE_URL: z.string().url(),
-  // The organisation's default IANA time zone - what dates are shown in until a
-  // viewer's own zone is known (their profile, else their browser). Parsed by
-  // parseDefaultTimeZone() in packages/core/datetime/defaultTimeZone.ts. Must be a
-  // zone the runtime's Intl knows - checked here too, so a typo fails generate-infra/CI.
-  NEXT_PUBLIC_DEFAULT_TIME_ZONE: z.string().refine((value) => {
-    try {
-      new Intl.DateTimeFormat("en", { timeZone: value });
-      return true;
-    } catch {
-      return false;
-    }
-  }, "must be an IANA time zone, e.g. Asia/Ho_Chi_Minh"),
-  // Which login methods the login page offers - comma-separated: "sso,password" (both),
-  // "sso" or "password" (one of them). Parsed by parseAuthMethods() in
-  // packages/core/auth/authMethod.ts. Keep "sso" in sync with the backend's own
-  // AZURE_SSO_ENABLED by hand until the backend exposes it (backend ticket IAM/003).
-  // Same values as AuthMethodSchema, inlined: this root config file can't import from a
-  // package.
-  NEXT_PUBLIC_AUTH_METHODS: z
-    .string()
-    .regex(/^(sso|password)(,(sso|password))*$/, 'e.g. "sso,password", "sso" or "password"'),
-  // Whether signed-in pages send an anonymous visitor to the login page (each app's
-  // proxy + the client, see packages/core/auth/signInRequirement.ts). "false" only for
-  // local UI work without a backend - the backend enforces access either way.
-  NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN: z.enum(["true", "false"]),
-});
 
-export type SharedEnvironment = z.infer<typeof EnvironmentSchema>;
+const SOURCE = "environments.config.ts";
 
-export const sharedEnvironment: SharedEnvironment = EnvironmentSchema.parse({
+// -----------------------------------------------------------------------------
+// Build-time, public: inlined into the browser bundle (NEXT_PUBLIC_*)
+// -----------------------------------------------------------------------------
+
+/** Login methods the login page may offer (same values as core's AuthMethodSchema). */
+const AUTH_METHODS = ["sso", "password"] as const;
+
+const SharedEnvironmentSchema = z
+  .object({
+    /** The API origin (+ optional path). https only; local dev overrides it in .env.local. */
+    NEXT_PUBLIC_API_BASE_URL: httpsBaseUrl,
+    /** Default zone for dates until the viewer's own is known (core/datetime). */
+    NEXT_PUBLIC_DEFAULT_TIME_ZONE: ianaTimeZone,
+    /** "sso,password", "sso" or "password". Keep "sso" in step with the backend's
+     * AZURE_SSO_ENABLED until it exposes that itself (backend ticket IAM/003). */
+    NEXT_PUBLIC_AUTH_METHODS: commaListOf(AUTH_METHODS),
+    /** Send anonymous visitors to the login page. "false" only for local UI work - the
+     * backend authorizes every API call either way. */
+    NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN: booleanString,
+  })
+  .strict();
+
+export type SharedEnvironment = z.infer<typeof SharedEnvironmentSchema>;
+
+export const sharedEnvironment: SharedEnvironment = parseConfig(SOURCE, SharedEnvironmentSchema, {
   NEXT_PUBLIC_API_BASE_URL: "https://api.archetype-group.com",
   NEXT_PUBLIC_AUTH_METHODS: "sso,password",
   NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN: "true",
   NEXT_PUBLIC_DEFAULT_TIME_ZONE: "Asia/Ho_Chi_Minh",
 });
 
-/**
- * SERVER-ONLY runtime values (no NEXT_PUBLIC_ prefix: never in the client bundle, read
- * at request time by server code, so a deployment can change them via the container's
- * environment without a rebuild). Generated into apps/<app>/.env.example only - NOT
- * into CI's env (scripts/print-env.ts), which only needs build-time values.
- */
-const ServerEnvironmentSchema = z.object({
-  // Lifetime of the HttpOnly refresh-token cookie, in seconds (packages/core/auth/
-  // server/sessionServerConfig.ts). 7200 = 120 min, the backend's original design
-  // value - TEMPORARY until the backend confirms its real TTL (ticket IAM/003). Must
-  // not exceed the backend's real refresh-token lifetime.
-  AUTH_REFRESH_TOKEN_TTL_SECONDS: z.number().int().positive(),
-  // How many reverse proxies in front of the shell APPEND to X-Forwarded-For (Traefik
-  // = 1). The session route reads the client IP that many entries from the RIGHT -
-  // everything left of it is client-supplied and spoofable (see sessionServerConfig.ts).
-  AUTH_TRUSTED_PROXY_HOPS: z.number().int().min(1).max(10),
-  // Extra image origins allowed by the CSP img-src (each app's proxy), space-separated
-  // https origins - e.g. the host serving user avatars. Empty = this origin + data: only.
-  CSP_IMG_SRC: z.string(),
-  // Same, for connect-src (https/wss - e.g. a WebSocket endpoint) and frame-src (https -
-  // e.g. https://challenges.cloudflare.com for the Turnstile captcha).
-  CSP_CONNECT_SRC: z.string(),
-  CSP_FRAME_SRC: z.string(),
-});
+// -----------------------------------------------------------------------------
+// Runtime, server-only: read by server code; a deployment changes them without a rebuild
+// -----------------------------------------------------------------------------
 
-/**
- * SERVER-ONLY SECRETS - written into apps/<app>/.env.example with an EMPTY value, never
- * a real one (generate one per environment, e.g. `openssl rand -base64 32`, and keep it
- * in the deployment's secret store).
- */
-export const SERVER_SECRETS = {
-  // Encrypts the sealed access-token cookie Server Components use to call the API as
-  // the signed-in user (packages/core/auth/server/sealedToken.ts). At least 32
-  // characters; comma-separate several to rotate (the first one encrypts). Unset = SSR
-  // fetches anonymously. In Swarm it comes from the auth_cookie_secret Docker secret via
-  // AUTH_COOKIE_SECRET_FILE (infra/swarm/*.yml) - never as a plain environment value.
-  AUTH_COOKIE_SECRET: "",
-} as const;
+/** Refresh-token cookie lifetime cap; the backend's own TTL must be at least this. */
+const MAX_REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+/** Reverse proxies that append to X-Forwarded-For (Traefik = 1). */
+const MAX_TRUSTED_PROXY_HOPS = 10;
+
+const ServerEnvironmentSchema = z
+  .object({
+    /** HttpOnly refresh-token cookie lifetime (core/auth/server/sessionServerConfig).
+     * 7200 = the backend's design value, until it confirms the real TTL (IAM/003). */
+    AUTH_REFRESH_TOKEN_TTL_SECONDS: z.number().int().positive().max(MAX_REFRESH_TOKEN_TTL_SECONDS),
+    /** The client IP is read this many X-Forwarded-For entries from the right; entries
+     * further left are client-supplied and spoofable. */
+    AUTH_TRUSTED_PROXY_HOPS: z.number().int().min(1).max(MAX_TRUSTED_PROXY_HOPS),
+    /** Extra CSP origins, space-separated (parsed once per server start by the proxy):
+     * images (e.g. the avatar host), connections (https/wss), frames (e.g. Turnstile). */
+    CSP_IMG_SRC: originList(CSP_SOURCE_PROTOCOLS.CSP_IMG_SRC),
+    CSP_CONNECT_SRC: originList(CSP_SOURCE_PROTOCOLS.CSP_CONNECT_SRC),
+    CSP_FRAME_SRC: originList(CSP_SOURCE_PROTOCOLS.CSP_FRAME_SRC),
+  })
+  .strict();
 
 export type ServerEnvironment = z.infer<typeof ServerEnvironmentSchema>;
 
-export const serverEnvironment: ServerEnvironment = ServerEnvironmentSchema.parse({
+export const serverEnvironment: ServerEnvironment = parseConfig(SOURCE, ServerEnvironmentSchema, {
   AUTH_REFRESH_TOKEN_TTL_SECONDS: 7200,
   AUTH_TRUSTED_PROXY_HOPS: 1,
   CSP_IMG_SRC: "",
   CSP_CONNECT_SRC: "",
   CSP_FRAME_SRC: "",
 });
+
+// -----------------------------------------------------------------------------
+// Secrets: listed with an EMPTY value; real ones live in the deployment's secret store
+// -----------------------------------------------------------------------------
+
+const ServerSecretsSchema = z
+  .object({
+    /** Encrypts the sealed access-token cookie (core/auth/server/sealedToken). 32+
+     * characters; comma-separate several to rotate (the first encrypts). Generate with
+     * `openssl rand -base64 32`. In Swarm it comes from the auth_cookie_secret Docker
+     * secret via AUTH_COOKIE_SECRET_FILE - never as a plain environment value. */
+    AUTH_COOKIE_SECRET: unsetSecret,
+  })
+  .strict();
+
+export const SERVER_SECRETS = parseConfig(SOURCE, ServerSecretsSchema, {
+  AUTH_COOKIE_SECRET: "",
+});
+
+assertEnvRecord(SOURCE, "public", sharedEnvironment);
+assertEnvRecord(SOURCE, "server", serverEnvironment);
+assertEnvRecord(SOURCE, "server", SERVER_SECRETS);
+assertDisjointEnvNames({ sharedEnvironment, serverEnvironment, SERVER_SECRETS });

@@ -50,6 +50,7 @@ RUN HUSKY=0 pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
 # turbo prune copies workspace packages only, not the root config files apps import.
 COPY environments.config.ts feature-flags.config.ts modules.config.ts ./
+COPY config/ ./config/
 
 # NEXT_PUBLIC_* values are baked into the client bundle at build time (public, not
 # secrets; not changeable at container start). Defaults from environments.config.ts /

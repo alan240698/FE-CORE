@@ -51,6 +51,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Root config files and scripts/ belong to no workspace package, so turbo never
+      # type-checks or tests them.
+      - name: Type-check and test root config and scripts
+        run: |
+          pnpm run type-check:root
+          pnpm run test:root
+
       - name: Check generated infra files are up to date
         run: pnpm run generate-infra:check
 

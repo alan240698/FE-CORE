@@ -1,7 +1,13 @@
 import { serverEnvironment } from "../../../environments.config";
 import { modules } from "../../../modules.config";
 import type { ModuleConfig } from "../../../modules.config";
-import { envVarName, healthCheckPath } from "../module-info";
+import {
+  CONTAINER_PORT,
+  HEALTH_ROUTE,
+  envVarName,
+  healthCheckPath,
+  traefikRule,
+} from "../module-info";
 
 /** The Docker secret holding AUTH_COOKIE_SECRET (created once per cluster:
  * `openssl rand -base64 32 | docker secret create auth_cookie_secret -`). Every app gets
@@ -26,9 +32,11 @@ interface StackOptions {
   header: string;
 }
 
+/** Values are validated as quote-free in config/schemas.ts; JSON quoting is valid YAML
+ * either way. */
 function yamlEnvironment(values: Record<string, string>): string {
   return Object.entries(values)
-    .map(([key, value]) => `      ${key}: "${value}"`)
+    .map(([key, value]) => `      ${key}: ${JSON.stringify(value)}`)
     .join("\n");
 }
 
@@ -96,14 +104,14 @@ ${yamlEnvironment(runtimeEnvironment)}
         - "traefik.http.routers.${app}.rule=${rule}"${priorityLabel}
         - "traefik.http.routers.${app}.entrypoints=websecure"
         - "traefik.http.routers.${app}.tls.certresolver=myresolver"
-        - "traefik.http.services.${app}.loadbalancer.server.port=3000"
+        - "traefik.http.services.${app}.loadbalancer.server.port=${CONTAINER_PORT}"
         - "traefik.http.services.${app}.loadbalancer.healthcheck.path=${healthPath}"
         - "traefik.http.services.${app}.loadbalancer.healthcheck.interval=10s"
         - "traefik.http.services.${app}.loadbalancer.healthcheck.timeout=3s"
     healthcheck:
       # 127.0.0.1, not localhost: musl resolves localhost to ::1 first, but the server
       # binds IPv4 only.
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3000${healthPath}"]
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:${CONTAINER_PORT}${healthPath}"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -120,12 +128,10 @@ networks:
 }
 
 export function generateSwarmStack(mod: ModuleConfig): string {
-  // A plain backtick: YAML double-quoted strings don't treat it as special.
-  const rule =
-    mod.zone === "standalone" ? `Host(\`${mod.domain}\`)` : `PathPrefix(\`/${mod.name}\`)`;
   return stack({
     app: mod.name,
-    rule,
+    // A plain backtick: YAML double-quoted strings don't treat it as special.
+    rule: traefikRule(mod),
     healthPath: healthCheckPath(mod),
     header: `# zone: ${mod.zone}${mod.zone === "standalone" ? ` (domain: ${mod.domain})` : " (path-based, same domain as the shell)"}`,
   });
@@ -140,13 +146,13 @@ export function generateShellSwarmStack(): string {
   const zoneOrigins = Object.fromEntries(
     modules
       .filter((mod) => mod.zone === "internal")
-      .map((mod) => [envVarName(mod.name), `http://${serviceAlias(mod.name)}:3000`]),
+      .map((mod) => [envVarName(mod.name), `http://${serviceAlias(mod.name)}:${CONTAINER_PORT}`]),
   );
   return stack({
     app: "shell",
     rule: "PathPrefix(`/`)",
     priority: 1,
-    healthPath: "/api/health",
+    healthPath: HEALTH_ROUTE,
     environment: zoneOrigins,
     header: "# The host zone (domain root, sign-in pages, session routes).",
   });

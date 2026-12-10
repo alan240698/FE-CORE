@@ -43,7 +43,7 @@ services:
           memory: 256M
       labels:
         - "traefik.enable=true"
-        - "traefik.http.routers.it-ticket.rule=PathPrefix(`/it-ticket`)"
+        - "traefik.http.routers.it-ticket.rule=Path(`/it-ticket`) || PathPrefix(`/it-ticket/`)"
         - "traefik.http.routers.it-ticket.entrypoints=websecure"
         - "traefik.http.routers.it-ticket.tls.certresolver=myresolver"
         - "traefik.http.services.it-ticket.loadbalancer.server.port=3000"

@@ -1,3 +1,6 @@
 # Only what changed since origin/main (and everything depending on it) - a full-repo
 # run would rebuild every app on each push. CI still checks the whole repo.
 pnpm exec turbo run lint type-check test --filter="...[origin/main]"
+# Root config files and scripts/ (outside turbo): cheap, so always.
+pnpm run type-check:root
+pnpm run test:root
