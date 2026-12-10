@@ -134,6 +134,13 @@ packages/tsconfig/        - shared tsconfig bases
       runtime (set by the generated `infra/swarm/shell.yml`). Only internal modules are
       proxied by the shell: a standalone module has its own origin and never receives
       the shell's cookies.
+    - **No real host is committed** (security): `NEXT_PUBLIC_API_BASE_URL` defaults to
+      the placeholder `https://api.example.com`, and examples/tests use `example.com`.
+      Each deployment supplies the real values: `docker build --build-arg
+NEXT_PUBLIC_API_BASE_URL=<api url>` (the generated Dockerfile fails without it -
+      list in `DEPLOYMENT_BUILD_ARGS`), and `REGISTRY=<host> IMAGE_TAG=<tag> docker stack
+deploy` (the generated stacks refuse to deploy without them). Locally, put the real
+      API URL in `.env.local`. Per-environment build/deploy steps: `infra/README.md`.
     - Every value is validated by the shared schemas in `config/schemas.ts` (https API
       base, CSP origin lists, module names/domains, NEXT_PUBLIC_ only for public values,
       secrets always committed empty, no quotes/`$`/line breaks that could inject into a

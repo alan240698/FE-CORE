@@ -21,7 +21,7 @@ describe("toSessionUser", () => {
   it("maps Laravel's snake_case user to this app's camelCase user", () => {
     expect(toSessionUser(makeUserPayload({ avatar_url: "https://x/a.png" }))).toEqual({
       id: "1",
-      email: "a@archetype-group.com",
+      email: "a@example.com",
       displayName: "Nguyen Van A",
       avatarUrl: "https://x/a.png",
       timeZone: null,
@@ -71,7 +71,7 @@ describe("toSessionPayload", () => {
       accessToken: "access-token-1",
       user: {
         id: "1",
-        email: "a@archetype-group.com",
+        email: "a@example.com",
         displayName: "Nguyen Van A",
         avatarUrl: null,
         timeZone: null,

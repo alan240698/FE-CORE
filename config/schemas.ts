@@ -200,12 +200,12 @@ export const moduleName = z
 const MAX_HOSTNAME_LENGTH = 253;
 const HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-/** A bare lowercase hostname (dml.archetype-group.com): no scheme, port, path or dot at
+/** A bare lowercase hostname (dml.example.com): no scheme, port, path or dot at
  * the end - it is written into a Traefik Host() rule and https://<domain>. */
 export const hostname = z
   .string()
   .max(MAX_HOSTNAME_LENGTH)
-  .regex(HOSTNAME_PATTERN, "must be a bare lowercase hostname, e.g. dml.archetype-group.com");
+  .regex(HOSTNAME_PATTERN, "must be a bare lowercase hostname, e.g. dml.example.com");
 
 export const ModuleSchema = z.discriminatedUnion("zone", [
   // Under the shell's domain: domain.com/<name>/*.

@@ -1,0 +1,72 @@
+# Build and deploy per environment
+
+No real host is committed. Every environment (staging, pre-production, production...)
+supplies its own values at build and deploy time; the same commit builds for all of them.
+
+## What differs per environment, and where it is set
+
+| Value                                                                    | When         | How                                                                      |
+| ------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_API_BASE_URL`                                               | image build  | `--build-arg` - **required**, the build fails without it                 |
+| Other `NEXT_PUBLIC_*` (auth methods, sign-in, time zone, feature flags)  | image build  | `--build-arg` - optional, defaults from `environments.config.ts`         |
+| `REGISTRY`, `IMAGE_TAG`                                                  | stack deploy | shell env - **required**, the deploy fails without them                  |
+| `AUTH_REFRESH_TOKEN_TTL_SECONDS`, `AUTH_TRUSTED_PROXY_HOPS`, `CSP_*_SRC` | stack deploy | shell env - optional, defaults from `environments.config.ts`; no rebuild |
+| `auth_cookie_secret`                                                     | once/cluster | Docker secret - use a different one per environment                      |
+
+`NEXT_PUBLIC_*` values are compiled into the browser bundle, so **an image belongs to one
+environment**. Tag (or push) it per environment, e.g. `<sha>-staging` and `<sha>-prod`,
+so a deploy can never pull another environment's image.
+
+## Commands
+
+Build context is always the repo root.
+
+```bash
+docker build -f apps/shell/Dockerfile \
+  --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.staging.example.com \
+  -t "$REGISTRY/shell-web:$IMAGE_TAG" .
+docker push "$REGISTRY/shell-web:$IMAGE_TAG"
+# same for every app under apps/ (it-ticket-web, ...)
+
+REGISTRY=registry.example.com IMAGE_TAG=<sha>-staging \
+  docker stack deploy -c infra/swarm/shell.yml shell
+REGISTRY=registry.example.com IMAGE_TAG=<sha>-staging \
+  docker stack deploy -c infra/swarm/it-ticket.yml it-ticket
+```
+
+Check a stack file before deploying: `REGISTRY=... IMAGE_TAG=... docker stack config -c
+infra/swarm/shell.yml`.
+
+## Caches
+
+- **Docker**: changing a `--build-arg` rebuilds from that step on; no manual clearing.
+- **Turborepo** (local `pnpm run build`): `NEXT_PUBLIC_*` values are part of the cache key,
+  so a build for another environment never reuses the wrong output. When in doubt:
+  `pnpm exec turbo run build --force`.
+- **Local dev**: after changing `.env.local`, restart `pnpm dev`. If the dev server keeps
+  reloading, stop it and delete `apps/<app>/.next`.
+
+## Domain-independent by design
+
+- Routing: the shell and internal modules match on path only (no `Host()` rule), so any
+  domain works. Sign-in redirects, cookies (`__Host-`) and the session routes' CSRF check
+  use the request's own host.
+- CSP: `connect-src` is derived from `NEXT_PUBLIC_API_BASE_URL` of that build.
+
+## Outside this repo, per environment
+
+- **HTTPS everywhere, staging included.** Images run with `NODE_ENV=production`, so the
+  session cookies are `Secure` and `__Host-` prefixed; browsers drop them over plain
+  `http://` (localhost aside) and sign-in silently fails.
+- The backend allows the environment's frontend origin (CORS) and its SSO return URL
+  (`https://<frontend host>/auth/sso/callback`) in the identity provider.
+- DNS, TLS certificate and Traefik (`websecure` entrypoint, `myresolver` certificate
+  resolver, `traefik-public` network) exist on the cluster.
+
+## Limits to know
+
+- **One environment per Swarm cluster.** Routers have no `Host()` rule and fixed names, so
+  two environments on the same cluster and Traefik would collide. Sharing a cluster needs
+  a per-environment host rule first.
+- **Standalone modules** (none yet) take their domain from `modules.config.ts`, one value
+  for all environments. The first one needs that domain made per-environment.

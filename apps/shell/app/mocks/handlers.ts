@@ -20,7 +20,7 @@ const MOCK_SESSION = {
   accessToken: "access-token-1",
   user: {
     id: "1",
-    email: "a@archetype-group.com",
+    email: "a@example.com",
     displayName: "Nguyen Van A",
     avatarUrl: null,
     timeZone: null,

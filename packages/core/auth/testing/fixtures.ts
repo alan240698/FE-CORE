@@ -7,7 +7,7 @@ import type { AuthUserPayload, TokenResponsePayload } from "../tokenResponseSche
 export function makeUserPayload(overrides: Partial<AuthUserPayload> = {}): AuthUserPayload {
   return {
     id: "1",
-    email: "a@archetype-group.com",
+    email: "a@example.com",
     display_name: "Nguyen Van A",
     avatar_url: null,
     status: "ACTIVE",
@@ -46,7 +46,7 @@ export function makeSessionPayload(overrides: Partial<SessionPayload> = {}): Ses
     accessToken: "access-token-1",
     user: {
       id: "1",
-      email: "a@archetype-group.com",
+      email: "a@example.com",
       displayName: "Nguyen Van A",
       avatarUrl: null,
       timeZone: null,

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { configureStore } from "@reduxjs/toolkit";
@@ -118,6 +118,15 @@ describe("logout", () => {
 });
 
 describe("getSsoStartUrl", () => {
+  it("keeps a path in the API base URL", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.example.com/backend");
+    const { getSsoStartUrl: withPath } = await import("./authSession");
+    expect(withPath()).toBe("https://api.example.com/backend/api/auth/sso/start");
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
   it("points at the backend's SSO start route", () => {
     expect(new URL(getSsoStartUrl()).pathname).toBe("/api/auth/sso/start");
   });

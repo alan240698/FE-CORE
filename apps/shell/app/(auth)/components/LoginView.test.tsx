@@ -70,7 +70,7 @@ describe("LoginView", () => {
 
     async function submit(password: string) {
       fireEvent.change(await screen.findByLabelText("Email or username"), {
-        target: { value: "a@archetype-group.com" },
+        target: { value: "a@example.com" },
       });
       fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
       fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -153,7 +153,7 @@ describe("LoginView", () => {
       expect(ssoReturnPath(navigation)).toBe(buildSsoCallbackPath("/it-ticket"));
 
       fireEvent.change(screen.getByLabelText("Email or username"), {
-        target: { value: "a@archetype-group.com" },
+        target: { value: "a@example.com" },
       });
       fireEvent.change(screen.getByLabelText("Password"), {
         target: { value: MOCK_VALID_PASSWORD },

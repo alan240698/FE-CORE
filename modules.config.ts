@@ -18,5 +18,5 @@ export const modules: ModuleConfig[] = parseConfig("modules.config.ts", ModuleLi
   { name: "it-ticket", zone: "internal" },
   // Add new modules here as they're migrated - e.g.:
   // { name: "hrm", zone: "internal" },
-  // { name: "dml", zone: "standalone", domain: "dml.archetype-group.com" },
+  // { name: "dml", zone: "standalone", domain: "dml.example.com" },
 ]);

@@ -43,7 +43,7 @@ describe("module names", () => {
 
 describe("hostname", () => {
   it("accepts a bare lowercase hostname", () => {
-    assert.ok(ok(hostname, "dml.archetype-group.com"));
+    assert.ok(ok(hostname, "dml.example.com"));
   });
 
   it("rejects a scheme, port, path, uppercase, injection or a single label", () => {

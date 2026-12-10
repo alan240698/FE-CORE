@@ -47,12 +47,22 @@ const SharedEnvironmentSchema = z
 
 export type SharedEnvironment = z.infer<typeof SharedEnvironmentSchema>;
 
+/** Stand-in (RFC 2606 reserved domain): real hosts are never committed. Enough for
+ * .env.example, tests and CI builds, which never call the API. */
+export const PLACEHOLDER_API_BASE_URL = "https://api.example.com";
+
 export const sharedEnvironment: SharedEnvironment = parseConfig(SOURCE, SharedEnvironmentSchema, {
-  NEXT_PUBLIC_API_BASE_URL: "https://api.archetype-group.com",
+  NEXT_PUBLIC_API_BASE_URL: PLACEHOLDER_API_BASE_URL,
   NEXT_PUBLIC_AUTH_METHODS: "sso,password",
   NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN: "true",
   NEXT_PUBLIC_DEFAULT_TIME_ZONE: "Asia/Ho_Chi_Minh",
 });
+
+/** Build-time values whose committed default is only a placeholder: a Docker image build
+ * must pass the real one (`--build-arg NAME=...`) or it fails. */
+export const DEPLOYMENT_BUILD_ARGS: readonly (keyof SharedEnvironment)[] = [
+  "NEXT_PUBLIC_API_BASE_URL",
+];
 
 // -----------------------------------------------------------------------------
 // Runtime, server-only: read by server code; a deployment changes them without a rebuild

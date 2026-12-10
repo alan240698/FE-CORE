@@ -139,7 +139,7 @@ describe("request checks", () => {
 describe("login", () => {
   it("returns the access token and puts the refresh token ONLY in an HttpOnly cookie", async () => {
     const response = await sessionRequest("login", {
-      body: { email: "a@archetype-group.com", password: "secret" },
+      body: { email: "a@example.com", password: "secret" },
     });
     const text = await response.text();
     const cookie = response.headers.get("set-cookie") ?? "";
@@ -159,11 +159,11 @@ describe("login", () => {
 
   it("sends the credentials to Laravel and forwards the client IP for per-user throttling", async () => {
     await sessionRequest("login", {
-      body: { email: "a@archetype-group.com", password: "secret" },
+      body: { email: "a@example.com", password: "secret" },
       headers: { "x-forwarded-for": "203.0.113.7" },
     });
 
-    expect(upstreamCalls[0]?.body).toEqual({ email: "a@archetype-group.com", password: "secret" });
+    expect(upstreamCalls[0]?.body).toEqual({ email: "a@example.com", password: "secret" });
     expect(upstreamCalls[0]?.headers.get("x-forwarded-for")).toBe("203.0.113.7");
   });
 

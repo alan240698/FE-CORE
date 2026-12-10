@@ -64,7 +64,7 @@ export const Underline: Story = {
 
 export const External: Story = {
   args: {
-    href: "https://archetype-group.com",
+    href: "https://example.com",
     external: true,
     children: "Archetype Group",
   },

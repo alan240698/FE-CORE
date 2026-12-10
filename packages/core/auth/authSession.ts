@@ -97,7 +97,8 @@ export const { useLoginMutation, useExchangeSsoMutation, useLogoutMutation } = s
 
 /** SSO start URL to navigate to (not fetch: it redirects to Microsoft). */
 export function getSsoStartUrl(returnPath?: string): string {
-  const url = new URL(`${AUTH_API_BASE}/sso/start`, apiBaseUrl);
+  // Appended, not resolved: `new URL("/x", base)` would drop a base path (https://host/backend).
+  const url = new URL(`${apiBaseUrl.replace(/\/$/, "")}${AUTH_API_BASE}/sso/start`);
   if (returnPath) url.searchParams.set("return", returnPath);
   return url.toString();
 }

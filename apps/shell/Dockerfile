@@ -54,8 +54,9 @@ COPY config/ ./config/
 
 # NEXT_PUBLIC_* values are baked into the client bundle at build time (public, not
 # secrets; not changeable at container start). Defaults from environments.config.ts /
-# feature-flags.config.ts; override with --build-arg per environment.
-ARG NEXT_PUBLIC_API_BASE_URL=https://api.archetype-group.com
+# feature-flags.config.ts; override with --build-arg per environment. An ARG with no
+# default (e.g. NEXT_PUBLIC_API_BASE_URL) has only a placeholder in git: pass it.
+ARG NEXT_PUBLIC_API_BASE_URL
 ARG NEXT_PUBLIC_DEFAULT_TIME_ZONE=Asia/Ho_Chi_Minh
 ARG NEXT_PUBLIC_AUTH_METHODS=sso,password
 ARG NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN=true
@@ -65,6 +66,7 @@ ENV NEXT_PUBLIC_DEFAULT_TIME_ZONE=${NEXT_PUBLIC_DEFAULT_TIME_ZONE}
 ENV NEXT_PUBLIC_AUTH_METHODS=${NEXT_PUBLIC_AUTH_METHODS}
 ENV NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN=${NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN}
 ENV NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER=${NEXT_PUBLIC_FEATURE_TICKET_STATUS_FILTER}
+RUN test -n "$NEXT_PUBLIC_API_BASE_URL" || { echo "Missing --build-arg NEXT_PUBLIC_API_BASE_URL=<value for this deployment>" >&2; exit 1; }
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV TURBO_TELEMETRY_DISABLED=1
 

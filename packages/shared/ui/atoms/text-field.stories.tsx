@@ -41,7 +41,7 @@ export const WithHint: Story = {
 };
 
 export const WithError: Story = {
-  args: { error: "Incorrect email or password.", defaultValue: "a@archetype-group.com" },
+  args: { error: "Incorrect email or password.", defaultValue: "a@example.com" },
 };
 
 export const Password: Story = {
@@ -49,5 +49,5 @@ export const Password: Story = {
 };
 
 export const Disabled: Story = {
-  args: { disabled: true, defaultValue: "a@archetype-group.com" },
+  args: { disabled: true, defaultValue: "a@example.com" },
 };
