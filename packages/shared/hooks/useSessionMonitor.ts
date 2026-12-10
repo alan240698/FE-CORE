@@ -36,6 +36,8 @@ export interface UseSessionMonitorResult {
 /**
  * Client-side idle timer for UX (warn, redirect to login). Not a security control: a
  * client timer is trivially bypassed, so the server must still expire sessions itself.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useSessionMonitor({
   idleMinutes,

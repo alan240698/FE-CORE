@@ -31,12 +31,16 @@ Use `makeStore()`/`StoreProvider`'s `extraReducers` parameter — **do not** edi
 ```ts
 // apps/<module>/app/providers.tsx ("use client")
 import { StoreProvider } from "@archetype/core";
-import { yourReducer } from "../modules/<module>/store/yourSlice";
+// modules/<module>/store/reducers.ts: export const YOUR_MODULE_REDUCERS = { your: yourReducer };
+import { YOUR_MODULE_REDUCERS } from "@/modules/<module>";
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  return <StoreProvider extraReducers={{ yourKey: yourReducer }}>{children}</StoreProvider>;
+  return <StoreProvider extraReducers={YOUR_MODULE_REDUCERS}>{children}</StoreProvider>;
 }
 ```
+
+The same object types the module's `store/hooks.ts` (`InferRootState<typeof
+YOUR_MODULE_REDUCERS>`, see `docs/HOWTO.md` §2), so store and types can't drift.
 
 ⚠️ **Required**: `providers.tsx` must have `"use client"` and live in its own file —
 **never** call `StoreProvider` directly in `layout.tsx` (a Server Component) — a reducer
@@ -99,7 +103,7 @@ The backend has 2 real login methods (verified against `archetype-intranet-new`,
 
 The browser NEVER talks to Laravel's login/refresh/logout. It talks to the shell's own
 same-origin route `POST /api/session/[action]` (`apps/shell/app/api/session/[action]/
-route.ts`, 3 lines), whose logic is `handleSessionRequest` in
+route.ts`, a few lines), whose logic is `handleSessionRequest` in
 `auth/server/sessionHandler.ts` (exported from `@archetype/core/server`):
 
 - **Refresh token**: only in the `__Host-archetype-rt` cookie (`HttpOnly; Secure;
@@ -258,11 +262,11 @@ same rule as `@archetype/env-schema`, instead of blindly trusting `process.env`.
 > places an RTK Query hook couldn't be used (a Server Component, a script...). It was
 > REMOVED (2026-11-26) because 0 app used it for real, and it wasn't equivalent to RTK
 > Query (no 401 retry, didn't call `/auth/refresh`) — keeping an abstraction nobody
-> used, whose API shape had never been proven correct, was more risk than benefit (see
-> `audit-nextjs-core-principal-architect-2026-11-26.md`, repo `archetype-intranet-new`,
-> finding D-9). **If fetching from a Server Component is genuinely needed later**: add
-> something similar again, but write it AT THE SAME TIME as its first real consumer —
-> don't build it ahead of the need.
+> used, whose API shape had never been proven correct, was more risk than benefit.
+> Server Components now fetch through `serverFetch()` (`@archetype/core/server`),
+> written together with its first real consumer (`apps/it-ticket/app/page.tsx`) — do
+> the same for any other non-RTK-Query fetch: build it with its first consumer, not
+> ahead of the need.
 
 ## A real gotcha already hit: `@types/node` must be declared in EVERY package, it can't be borrowed
 
@@ -308,17 +312,13 @@ pnpm --filter @archetype/core run test         # authSlice, authApi (incl. the r
 pnpm --filter @archetype/core run type-check
 ```
 
-If you edit `authApi.ts`, you must keep the test "only calls the refresh endpoint ONCE
-even when 3 requests hit 401 at the same time" passing — this test guards against the exact
-concurrency bug that really happened when this package was first written (see
-`setup-tu-zero-archetype-frontend.md`).
+If you edit `authApi.ts`, you must keep the test "refreshes ONCE even when 3 requests hit
+401 at the same time" (`auth/authApi.test.ts`) passing — this test guards against the exact
+concurrency bug that really happened when this package was first written.
 
 ## Related
 
-- `audit-best-practice-structure.md` §1.5 — the cross-zone race-condition risk for
-  token refresh (still needs checking against the Laravel `RefreshTokenService`, not
-  yet confirmed).
-- `nguyen-tac-code-fe-va-tai-lieu-cho-ai.md` §1.1 — why `CLAUDE.md` is nested per
-  package/module.
+- Root `CLAUDE.md` "Known pending item" — the backend's refresh-token rotation grace
+  period (IAM/001) is still unconfirmed.
 - `docs/adr/` (the overall decision log) — records major architecture decisions related
   to this package as they happen.

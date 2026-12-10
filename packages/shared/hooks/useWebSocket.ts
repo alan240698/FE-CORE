@@ -69,6 +69,8 @@ function reconnectDelay(attempt: number, baseMs: number, maxMs: number): number 
  *
  * Callbacks are read through a ref, so a new inline callback each render never reopens
  * the socket.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useWebSocket({
   url,

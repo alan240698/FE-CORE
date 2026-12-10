@@ -55,7 +55,8 @@ pnpm exec prettier --check .
 - `commit-msg`: enforces [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `chore:`...) — configured in `commitlint.config.js`. A malformed
   commit message is rejected locally, before CI ever sees it.
-- `pre-push`: runs `lint && type-check && test` before allowing a push — catching a
+- `pre-push`: runs `turbo run lint type-check test` for what changed since
+  `origin/main` (and everything depending on it) before allowing a push — catching a
   mistake here is far cheaper than discovering it in CI.
 
 **Specifically when editing `packages/next-config/` (headers, basePath), an app's
@@ -89,8 +90,8 @@ PR description, not just "fix bug".
 ## What CI hard-blocks vs. only warns about
 
 - **Hard gate** (the PR cannot merge if this fails): lint, type-check, test, build,
-  `generate-infra:check`, E2E (Playwright), depcruise, `prettier --check`, secret scan
-  (TruffleHog).
+  `generate-infra:check`, E2E (Playwright), secret scan (TruffleHog), Docker image build
+  - Trivy scan (CRITICAL/HIGH), depcruise, `prettier --check`.
 - **Warning only, not blocking** (`continue-on-error: true`): `pnpm audit
 --audit-level=high` — there's currently a specific, documented reason for this
   (recorded in `CLAUDE.md`'s "Known pending item": zod is pinned to v3 by

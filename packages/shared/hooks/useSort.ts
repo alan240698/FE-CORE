@@ -30,6 +30,8 @@ interface SortState<K extends string> {
 /**
  * Sort key/direction state for a loaded array. The caller supplies the comparators;
  * the hook tracks and toggles the active key and direction.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useSort<T, K extends string>({
   comparators,

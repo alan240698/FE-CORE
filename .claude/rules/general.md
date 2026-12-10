@@ -29,11 +29,11 @@ justification, the handbook has the "why" + real example; don't duplicate that h
 6. **`strict: true` + `noUncheckedIndexedAccess: true` are mandatory** (inherited from
    `packages/tsconfig/base.json` — don't override them locally). **No `any`** without a
    comment explaining the root cause — e.g. `packages/env-schema/index.ts`'s `as never`
-   - `as unknown as` (t3-env's branded key type can't be expressed through a generic;
-     each cast carries its reason). A new `any`/`as any`/`as unknown as` needs the same
-     bar: a documented, specific reason, not "to make the error go away."
-     `import type { X }` always on its own line — never mixed into a value import
-     (`import { type X, y }`).
+   and `as unknown as` (t3-env's branded key type can't be expressed through a generic;
+   each cast carries its reason). A new `any`/`as any`/`as unknown as` needs the same
+   bar: a documented, specific reason, not "to make the error go away."
+   `import type { X }` always on its own line — never mixed into a value import
+   (`import { type X, y }`).
 7. **Don't add `useMemo`/`useCallback`/`memo()` without a real profiling result**
    showing a re-render cost — don't optimize on a hunch.
 8. **New module/app: always `pnpm run create-module <name>`.** Never hand-create
@@ -60,8 +60,8 @@ justification, the handbook has the "why" + real example; don't duplicate that h
     format, parse or validate a date by hand. **ESLint-enforced**
     (`packages/eslint-config/datetime.js` + the date-library ban in `boundaries.js`):
     `Intl.DateTimeFormat`, `Intl.RelativeTimeFormat`, `toLocale*String`,
-    `getTimezoneOffset`, `z.string().datetime()` and moment/dayjs/luxon/date-fns are
-    blocked outside `**/datetime/**`.
+    `getTimezoneOffset` are blocked outside `**/datetime/**`; moment/dayjs/luxon/date-fns
+    and `z.string().datetime()` (`no-raw-date-schema.js`) are blocked everywhere.
     - **Show** a moment in time: `<FormattedInstant value preset />`, `<RelativeTime />`;
       a calendar date (birthday, leave day): `<FormattedCalendarDate />`. Anything else
       (a string for an attribute, a CSV): `useDateFormatter()` in a Client Component,

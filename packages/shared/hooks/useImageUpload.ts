@@ -112,6 +112,8 @@ export interface UseImageUploadOptions extends UseFileUploadOptions, ImageResize
 /**
  * `useFileUpload` for images: defaults to raster MIME types and extensions (no SVG) and
  * resizes client-side first (a bandwidth optimization, not a security boundary).
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useImageUpload({
   maxWidthPx,

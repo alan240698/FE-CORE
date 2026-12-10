@@ -22,6 +22,8 @@ export interface UsePrefetchHandlers {
 /**
  * Calls `onIntent` when hover or focus lasts past `delayMs`. Spread the handlers onto
  * the trigger (`<Link {...usePrefetch({ onIntent })}>`). Fires at most once per mount.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function usePrefetch({
   onIntent,

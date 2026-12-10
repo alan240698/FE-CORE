@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from "react";
  * values (scroll, progress). Unlike `useDebounce`, it updates during the changes.
  *
  * `"use client"`: required for the same reason as `useDebounce.ts`.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useThrottle<T>(value: T, intervalMs: number): T {
   const [throttled, setThrottled] = useState(value);

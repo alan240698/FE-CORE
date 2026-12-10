@@ -32,9 +32,12 @@ existing state-management code for consistency with `docs/HANDBOOK.md` §7 and
    action names.
 3. If any field's value set already exists as a Zod schema elsewhere (e.g. an API
    contract enum), derive from `Schema.options` — never retype the literals.
-4. Add/update `modules/<module>/store/hooks.ts` (`InferRootState`, `useAppSelector`,
-   `useAppDispatch` via react-redux v9.1's native `withTypes()`).
-5. Wire into `app/providers.tsx` (never directly in `layout.tsx` — RSC boundary).
+4. Add the reducer to the module's ONE reducers object (`modules/<module>/store/reducers.ts`,
+   e.g. `IT_TICKET_REDUCERS`) and type `modules/<module>/store/hooks.ts` from it
+   (`InferRootState<typeof X_REDUCERS>`, `useAppSelector`/`useAppDispatch` via
+   react-redux v9.1's native `withTypes()`).
+5. Pass that same object to `<StoreProvider extraReducers>` in `app/providers.tsx`
+   (never directly in `layout.tsx` — RSC boundary).
 6. Use `useAppSelector`/`useAppDispatch` in components, never bare `useSelector`/
    `useDispatch`, except for `useAuth()`-style cross-app selectors in `packages/core`.
 

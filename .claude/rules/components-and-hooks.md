@@ -25,7 +25,7 @@ Full rationale: `docs/HANDBOOK.md` §2-3, `docs/HOWTO.md` §1-2.
    convention, deliberate); a feature component in `modules/<name>/components/` or
    `app/components/` is `PascalCase.tsx`. Never mix the two naming conventions in one
    directory. `ui/` itself is organized into subfolders by category —
-   `atoms/` (Box, Typography, Button, Badge, Link, Avatar, Divider — generic,
+   `atoms/` (Box, Typography, Button, Badge, Link, Avatar, Divider, TextField — generic,
    composable primitives with no business/layout semantics), `layout/` (everything
    chrome-related, itself split into 2 further subfolders once it grew past ~5 files -
    `frame/` (the page skeleton/slots - AppFrame, AppSidebar, AppHeader, PageBody,
@@ -34,7 +34,8 @@ Full rationale: `docs/HANDBOOK.md` §2-3, `docs/HOWTO.md` §1-2.
    with Breadcrumb, LanguageSwitcher, and TabStrip staying directly under `layout/`
    itself, each independent enough that forcing it into a 3rd bucket wouldn't earn its
    keep), `overlays/` (portal/floating UI — Menu, CommandPalette, NewTabDialog,
-   NotificationsMenu, PanelSearchField), `data-display/` (Table), `feedback/`
+   NotificationsMenu, PanelSearchField, plus their shared non-component helpers
+   `use-modal-dialog.ts`, `search-text.ts`, `list-navigation.ts`), `data-display/` (Table), `feedback/`
    (ErrorFallback), and `utils/` (cn, the polymorphic-ref helper, non-component
    constants — no React components). A new component goes in the subfolder matching
    what it IS, not where its first caller happens to live; a subfolder that grows past
@@ -56,9 +57,10 @@ new-tab-dialog.tsx}` is (pure search logic, shared presentational pieces, deskto
    region) — don't add `aria-live` manually on top of this.
 6. Only create a `packages/shared/ui/` component when ≥2 real places need the exact
    same markup (rule-of-2). A single consumer stays local to its module/app.
-7. **Never `dangerouslySetInnerHTML` with unsanitized content** — 0 usage exists today;
-   if ever genuinely needed, sanitize with a real library (e.g. DOMPurify) at the
-   point of render and say so in a comment. See `.claude/rules/api-and-security.md`
+7. **Never `dangerouslySetInnerHTML` with unsanitized content** — 0 usage exists today,
+   and ESLint blocks it (`no-unsafe-html.js`); if ever genuinely needed, sanitize with a
+   real library (e.g. DOMPurify) at the point of render and give the reason in the
+   `eslint-disable` comment. See `.claude/rules/api-and-security.md`
    for the full security rule set — this file only duplicates the one rule most
    likely to come up while writing a component.
 8. **Every list render (`.map()`) needs a stable, unique `key`** — a real ID from the
@@ -98,11 +100,14 @@ new-tab-dialog.tsx}` is (pure search logic, shared presentational pieces, deskto
 13. **Internal file layout for a non-trivial `packages/shared/ui/` component** (see
     `tab-strip.tsx`, `product-switcher.tsx`, `sidebar-pinned.tsx`,
     `sidebar-recents.tsx`) — order the file in these sections, each under its own
-    `// --- Section ---` comment divider, in this order: `Constants` (named
+    boxed comment header (a `// ----` line, `// Constants`, a `// ----` line), in this
+    order: `Constants` (named
     `UPPER_SNAKE_CASE` numbers/strings instead of magic values, plus any
     `const X_STYLES = { ... } as const` object replacing repeated inline className
     strings), `Types`, `Helpers` (plain functions, e.g. `getTabTone()`), `Sub-components`
-    (real components used as JSX tags, e.g. `<Tab/>`), `Component` (the exported one):
+    (real components used as JSX tags, e.g. `<Tab/>`), `Component` (the exported one).
+    `tab-strip.tsx` also has a `Hooks` section after `Helpers` and splits its
+    sub-components into named groups:
     - A `renderX(args)` **helper that returns JSX, called as a plain function**
       (`{renderNavigationButton(frame, label)}`) — never instantiated as a JSX tag
       (`<RenderNavigationButton/>`) — carries no component "type" for React to diff, so
@@ -120,7 +125,7 @@ new-tab-dialog.tsx}` is (pure search logic, shared presentational pieces, deskto
       check) — never a raw possibly-`0`/possibly-`""` value - same as rule 2's ternary
       preference, just inside a helper now instead of inline.
 
-14. **Never use `w-`/`h-`/`size-`/`max-w-`/`min-w-` with `xs`..`2xl`** (e.g. `max-w-lg`).
+14. **Never use `w-`/`h-`/`size-`/`max-w-`/`min-w-`/`max-h-`/`min-h-` with `xs`..`2xl`** (e.g. `max-w-lg`).
     `packages/tailwind-config/theme.css` defines spacing tokens `--spacing-xs`..`--spacing-2xl`
     (0.25-3rem), and Tailwind v4 resolves those size utilities from them instead of the
     usual container sizes - `max-w-lg` compiles to `max-width: 1.5rem`, silently
@@ -134,7 +139,7 @@ new-tab-dialog.tsx}` is (pure search logic, shared presentational pieces, deskto
    need isolated testing. This repo deleted speculative hooks before
    (`ticketSlice.statusFilter`-era pattern) — don't reintroduce it. A hand-built hook
    whose JSDoc says "0 consumer yet, remove if X by date Y" is an accepted interim
-   state (see `packages/shared/hooks/*`), not a pattern to copy without that note.
+   state, not a pattern to copy without that note.
 2. Hook name must exactly describe what it returns — no generic names (`useData`,
    `useLogic`).
 3. A hook using a browser API (`window`, `document`, `localStorage`) must guard

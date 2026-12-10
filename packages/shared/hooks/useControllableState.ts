@@ -14,6 +14,8 @@ export interface UseControllableStateOptions<T> {
 /**
  * Controlled/uncontrolled state for a UI primitive (a Dialog's `open`, an Accordion's
  * `value`), same shape as Radix's `useControllableState`. Reuse it; don't write a variant.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useControllableState<T>({
   value: controlledValue,

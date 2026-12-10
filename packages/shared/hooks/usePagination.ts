@@ -38,6 +38,8 @@ export interface UsePaginationResult {
  * clamped at render time, not in an effect, so a shrinking list never points past the
  * last page and needs no extra render. Invalid numbers (NaN, negative, fractional) are
  * normalized, never propagated into the indices.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function usePagination({
   totalItems,

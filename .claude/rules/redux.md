@@ -19,7 +19,8 @@ Full rationale and examples: `docs/HANDBOOK.md` §7, `docs/HOWTO.md` §4-5.
 5. **Server data (API responses) lives in RTK Query's cache, never duplicated into a
    Redux slice by hand.** A slice only ever holds local UI state (a filter, a selected
    tab, a form draft).
-6. **New module with its first slice → add `store/hooks.ts`** exporting
+6. **New module with its first slice → add `store/reducers.ts` (the ONE object passed
+   to `extraReducers`) + `store/hooks.ts`** typed from it, exporting
    `useAppSelector`/`useAppDispatch` via react-redux v9.1's native
    `useSelector.withTypes()`/`useDispatch.withTypes()`. Never write a custom
    `createTypedHooks()` factory — this architecture deliberately has no single fixed

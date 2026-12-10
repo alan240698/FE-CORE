@@ -67,10 +67,11 @@ Full rationale: `docs/HANDBOOK.md` §6, §9, §10; `packages/core/CLAUDE.md`.
     (CORS config, cookie `SameSite`, rate limiting, route existence, deploy pipeline)
     gets a backend ticket (`docs/tasks/` in the Laravel repo), never a guess coded
     around it on the FE side.
-11. **Never use `dangerouslySetInnerHTML`** with unsanitized content — if a real need
-    ever appears (rendering HTML
-    from a CMS/rich-text field), sanitize with a library built for it (e.g. DOMPurify)
-    at the point of render, and say so in a comment next to the call; never trust that
+11. **Never use `dangerouslySetInnerHTML`** with unsanitized content (ESLint blocks it
+    and `innerHTML`/`outerHTML` assignment: `no-unsafe-html.js`) — if a real need ever
+    appears (rendering HTML from a CMS/rich-text field), sanitize with a library built
+    for it (e.g. DOMPurify) at the point of render, and give the reason in the
+    `eslint-disable` comment next to the call; never trust that
     the source "should already be safe." Same bar for `eval()`/`new Function()` — no
     justified use case for either in a React app.
 12. **Never build a redirect target from unsanitized user/URL input** (`router.push()`,

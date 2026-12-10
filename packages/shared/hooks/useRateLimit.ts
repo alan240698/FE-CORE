@@ -49,6 +49,8 @@ export interface UseRateLimitResult {
 /**
  * Surfaces the server's rate limit as UI state (e.g. disable submit during a cooldown).
  * A UX hint only: the server is the sole enforcement point.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useRateLimit(): UseRateLimitResult {
   const [info, setInfo] = useState<RateLimitInfo>({

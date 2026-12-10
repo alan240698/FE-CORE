@@ -22,6 +22,8 @@ export interface UseLazyLoadResult<T extends Element> {
  * Whether an element is (or has been) in the viewport, via `IntersectionObserver`.
  * Only reports visibility. Fails open: without `IntersectionObserver` it reports
  * `isVisible: true` so content is never hidden.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useLazyLoad<T extends Element = Element>({
   root = null,

@@ -71,6 +71,8 @@ function toText(value: unknown): string {
 /**
  * Thin wrapper over DOMPurify. Never replace it with a hand-rolled regex: sanitizing
  * is security-critical.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useInputSanitizer({
   allowedTags = NO_NAMES,

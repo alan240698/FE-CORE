@@ -22,6 +22,8 @@ export interface UseFilterResult<T, F> {
 /**
  * Named filters over a loaded array, combined with AND. The caller owns the predicates;
  * the hook owns the current values. For one filter, plain `useState` is enough.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useFilter<T, F extends Record<string, unknown>>({
   initialFilters,

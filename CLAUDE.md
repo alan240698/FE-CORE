@@ -73,7 +73,7 @@ packages/i18n/        - locale messages (createMessages/pickMessages), LocalePro
 packages/test-utils/  - renderWithProviders and other test helpers
 packages/eslint-config/   - shared ESLint rules (architecture boundaries)
 packages/tailwind-config/ - shared brand tokens (Archetype Group design system)
-packages/next-config/     - shared next.config.js base (output: standalone, security headers except CSP)
+packages/next-config/     - shared Next.js config base, withBaseConfig() (output: standalone, security headers except CSP)
 packages/env-schema/      - env var validation (@t3-oss/env-nextjs + Zod)
 packages/tsconfig/        - shared tsconfig bases
 ```
@@ -125,10 +125,10 @@ packages/tsconfig/        - shared tsconfig bases
       run locally. Images are built once and promoted across environments, so there are
       no per-environment `.env.<stage>` files.
     - Server-only runtime values (`AUTH_REFRESH_TOKEN_TTL_SECONDS`,
-      `AUTH_TRUSTED_PROXY_HOPS`, `CSP_IMG_SRC`) and the `AUTH_COOKIE_SECRET` secret
-      (`AUTH_COOKIE_SECRET_FILE` in Swarm, from a Docker secret) are also declared in
-      `environments.config.ts` and read at request time — change them per deployment,
-      no rebuild. The shell also needs `ZONE_URL_<MODULE>` for every internal module at
+      `AUTH_TRUSTED_PROXY_HOPS`, `CSP_IMG_SRC`/`CSP_CONNECT_SRC`/`CSP_FRAME_SRC`) and the
+      `AUTH_COOKIE_SECRET` secret (`AUTH_COOKIE_SECRET_FILE` in Swarm, from a Docker
+      secret) are also declared in `environments.config.ts` and read at runtime (the
+      `CSP_*` ones once per server start) — change them per deployment, no rebuild. The shell also needs `ZONE_URL_<MODULE>` for every internal module at
       runtime (set by the generated `infra/swarm/shell.yml`).
     - A missing/invalid value fails the build IMMEDIATELY (Zod, via
       `packages/env-schema` and `packages/core/api-client/apiBaseUrl.ts`) — this is

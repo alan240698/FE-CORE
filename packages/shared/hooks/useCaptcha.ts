@@ -81,6 +81,8 @@ export interface UseCaptchaResult {
  * Cloudflare Turnstile (the captcha the backend verifies). Loads Cloudflare's script and
  * renders its widget into `ref`; it never calls Cloudflare or the backend itself - the
  * caller sends `token` with its own request.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useCaptcha({ siteKey, theme = "auto" }: UseCaptchaOptions): UseCaptchaResult {
   const [container, setContainer] = useState<HTMLElement | null>(null);

@@ -18,6 +18,8 @@ export type Breakpoint = keyof typeof BREAKPOINTS;
  *
  * Always `false` on the server and during hydration (no viewport yet), so hydration
  * matches.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useBreakpoint(breakpoint: Breakpoint): boolean {
   return useMediaQuery(`(min-width: ${BREAKPOINTS[breakpoint]}px)`, false);

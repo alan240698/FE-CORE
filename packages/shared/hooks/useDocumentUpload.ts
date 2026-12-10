@@ -24,6 +24,8 @@ export type UseDocumentUploadOptions = UseFileUploadOptions;
 /**
  * `useFileUpload` for documents, with the allow-list above. No client-side transform:
  * a document's bytes must reach the server unmodified.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useDocumentUpload({
   allowedExtensions = DEFAULT_DOCUMENT_EXTENSIONS,

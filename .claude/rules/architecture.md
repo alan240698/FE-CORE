@@ -48,7 +48,7 @@ paths: ["apps/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"]
 9. **`cacheComponents`/`partialPrefetching` (Next.js Cache Components/PPR) stay
    disabled** in every `next.config.ts` — conflicts with Redux Toolkit's dev
    `immutableCheck` middleware, confirmed by a real build error.
-10. Run `npx depcruise --config .dependency-cruiser.js apps packages` before
+10. Run `pnpm run depcruise` (`.dependency-cruiser.js`) before
     considering an architectural change done — it catches circular dependencies and
     boundary violations the ESLint rules above don't reach (cross-package, not just
     deep-import).
