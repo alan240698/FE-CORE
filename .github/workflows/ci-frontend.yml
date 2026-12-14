@@ -22,7 +22,10 @@ concurrency:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: "latest" moved to 26.04, where `playwright install
+    # --with-deps` failed (apt: a preinstalled Microsoft repo answered 403). Playwright
+    # supports the LTS images; bump this deliberately and re-run the e2e step.
+    runs-on: ubuntu-24.04
     # A hung step (e.g. a stuck e2e server) fails the run instead of burning 6 hours.
     timeout-minutes: 60
     steps:
