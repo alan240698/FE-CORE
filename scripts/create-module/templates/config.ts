@@ -35,11 +35,11 @@ export function packageJsonTemplate(params: {
         "@archetype/env-schema": "workspace:*",
         "@archetype/i18n": "workspace:*",
         "@archetype/next-config": "workspace:*",
+        "@archetype/shared": "workspace:*",
         ...deps,
       },
       devDependencies: {
         "@archetype/eslint-config": "workspace:*",
-        "@archetype/shared": "workspace:*",
         "@archetype/test-utils": "workspace:*",
         "@archetype/tailwind-config": "workspace:*",
         "@archetype/tsconfig": "workspace:*",

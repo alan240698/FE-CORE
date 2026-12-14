@@ -14,12 +14,12 @@ to make your module work — stop, that's a sign you're doing it the wrong way. 
 
 ## What's FIXED (closed, must not be edited)
 
-| File                | Fixed role                                                                                                                                                                                                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `auth/authSlice.ts` | Exactly 1 state: `accessToken`, `user`, `permissions`. Don't add a module-specific field here (a platform-wide shared field like `tenantId` is different — see "1 Open/Closed point that will be costly" below, still not added because there's no consumer yet).                                |
-| `auth/authApi.ts`   | `createBaseQueryWithReauth(strategy)` — the FIXED mutex-against-race-condition + 401-retry-chain mechanism, shared by EVERY `AuthStrategy` (see `auth/authApi.test.ts` — has a real red/green test confirming a real bug if the mutex is removed). NO module may re-implement this logic itself. |
-| `store/baseApi.ts`  | The root RTK Query API, `endpoints: () => ({})` — always empty.                                                                                                                                                                                                                                  |
-| `store/index.ts`    | `makeStore()` has exactly 3 fixed reducers: `auth`, `baseApi` and `sessionApi` (the same-origin session route, see §4b).                                                                                                                                                                         |
+| File                | Fixed role                                                                                                                                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth/authSlice.ts` | One fixed shape: `accessToken`, `user`, `permissions`, `role`, `loginMethod`, `sessionStatus`. Don't add a module-specific field here (a platform-wide shared field like `tenantId` is different — see "1 Open/Closed point that will be costly" below, still not added because there's no consumer yet). |
+| `auth/authApi.ts`   | `createBaseQueryWithReauth(strategy)` — the FIXED mutex-against-race-condition + 401-retry-chain mechanism, shared by EVERY `AuthStrategy` (see `auth/authApi.test.ts` — has a real red/green test confirming a real bug if the mutex is removed). NO module may re-implement this logic itself.          |
+| `store/baseApi.ts`  | The root RTK Query API, `endpoints: () => ({})` — always empty.                                                                                                                                                                                                                                           |
+| `store/index.ts`    | `makeStore()` has exactly 3 fixed reducers: `auth`, `baseApi` and `sessionApi` (the same-origin session route, see §4b).                                                                                                                                                                                  |
 
 ## What's OPEN (extensible from outside, without touching code here)
 
@@ -160,8 +160,12 @@ SameSite=Strict; Path=/`) — no JavaScript can read it, never in Redux or a JSO
   https), a WebSocket endpoint (connect, https/wss), Cloudflare Turnstile (`frame`,
   `https://challenges.cloudflare.com`, needed by `useCaptcha`). A path, wildcard, `http:`
   or `;` fails every request loudly (`parseCspSources()`).
-- **`ZONE_URL_<MODULE>`** (shell, runtime): REQUIRED in production - a missing one makes
-  the shell answer 503 for that module instead of routing to localhost.
+- **`ZONE_URL_<MODULE>`** (shell, runtime): the module's origin. The generated
+  `infra/swarm/shell.yml` defaults it to the module's service; the generated
+  `zoneOrigin()` (`apps/shell/zone-routes.generated.js`) accepts only a bare http(s)
+  origin and, in production, refuses an unset value - either way the shell answers 503
+  for that module instead of forwarding requests (and cookies) somewhere unexpected.
+  `next dev` falls back to the module's local port.
 - **Backend outage = sign-in page**: a refresh that can't reach the backend leaves the
   session `anonymous`, so the page goes to `/login`; the refresh cookie is kept, and the
   next load after recovery restores the session and returns to the page.
@@ -252,11 +256,13 @@ internal package has an `exports` map the same way.
 
 ## `api-client/apiBaseUrl.ts` — validates `NEXT_PUBLIC_API_BASE_URL` independently
 
-`authApi.ts` reads `NEXT_PUBLIC_API_BASE_URL` through this file (self-validated with Zod
-`z.string().url()`, NOT reading `process.env` directly) — `packages/core` cannot import
-any specific app's already-validated `env.ts` (the dependency direction only goes
-app → core, never the reverse), so it validates this one variable itself, using the
-same rule as `@archetype/env-schema`, instead of blindly trusting `process.env`.
+`authApi.ts` reads `NEXT_PUBLIC_API_BASE_URL` through this file (self-validated with Zod:
+`z.string().url()` restricted to `http:`/`https:`, NOT reading `process.env` directly) —
+`packages/core` cannot import any specific app's already-validated `env.ts` (the
+dependency direction only goes app → core, never the reverse), so it validates this one
+variable itself, using the same rule as `@archetype/env-schema`'s `httpUrlSchema`,
+instead of blindly trusting `process.env`. (http is accepted for a local backend in
+`.env.local`; the committed default in `environments.config.ts` must be https.)
 
 > This package used to also have `api-client/httpClient.ts` — a fetch wrapper for
 > places an RTK Query hook couldn't be used (a Server Component, a script...). It was
@@ -291,7 +297,7 @@ package that uses `process.env`) must add its own `"@types/node": "^24"` to its 
 ## 1 remaining Open/Closed point that will be COSTLY to fix later — know this upfront, don't be surprised
 
 > ✅ **Multi-auth-strategy is handled (2026-11-26)**: `authApi.ts` is now
-> `createBaseQueryWithReauth(strategy)` taking an `AuthStrategy` (see "4. Adding a
+> `createBaseQueryWithReauth(strategy)` taking an `AuthStrategy` (see "5. Adding a genuinely
 > different auth strategy" above) — adding a 2nd strategy no longer requires editing
 > this file. This refactor changed 0 behavior (verified: the old race-condition test
 > still passes unchanged + a fresh red/green pass to be sure).

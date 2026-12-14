@@ -100,6 +100,8 @@ export interface UseFileUploadResult {
  * Single-file upload: client-side pre-validation (UX only, never a substitute for the
  * server's checks), status/progress/error state and `AbortController` cancel.
  * Transport-agnostic.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useFileUpload({
   upload,

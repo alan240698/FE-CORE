@@ -57,6 +57,8 @@ function throwIfAborted(signal: AbortSignal) {
  * (the server counts received chunks; no out-of-order or parallel sends). The caller
  * supplies the transport; this hook slices (zero-copy), sequences, tracks and cancels.
  * Fails unless the server reports `complete` on the last chunk.
+ *
+ * No consumer yet (rule-of-2 interim): remove if still unused by 2027-02-28.
  */
 export function useChunkUpload({
   chunkSizeBytes = DEFAULT_CHUNK_SIZE_BYTES,

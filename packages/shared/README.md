@@ -15,25 +15,28 @@ Next.js/Redux, it belongs in `packages/core` or a module's own
 
 ```
 ui/        - UI primitives (lowercase.tsx file names - shadcn/ui convention, deliberate),
-             organized into subfolders by category (2026-12-01):
+             organized into subfolders by category:
   atoms/         - generic, composable primitives (Box, Typography, Button, Badge,
-                   Link, Avatar, Divider) - no business/layout semantics of their own
-  layout/        - everything chrome-related, itself split once it outgrew ~5 files
-                   (2026-12-03):
+                   Link, Avatar, Divider, TextField) - no business/layout semantics
+  layout/        - everything chrome-related:
     frame/           - the page skeleton/slots (AppFrame, AppSidebar, AppHeader,
                        PageBody, PageHeader)
     sidebar/         - what fills that sidebar slot (ShellSidebar, ProductSwitcher,
                        SidebarAccount, SidebarPinned, SidebarRecents, SidebarSearch)
-    Breadcrumb, LanguageSwitcher, TabStrip - stay directly under layout/, each
-    independent enough that a 3rd bucket wouldn't earn its keep
-  overlays/      - portal/floating UI (Menu, CommandPalette, NewTabDialog,
-                   NotificationsMenu, PanelSearchField)
+    workspace/       - WorkspaceChrome (the signed-in chrome every app mounts),
+                       WORKSPACE_PAGES/WORKSPACE_ZONES (pages.ts) and its messages -
+                       scripts/create-module.ts inserts a new module's zone and page here
+    Breadcrumb, LanguageSwitcher, TabStrip - directly under layout/
+  overlays/      - portal/floating UI (Menu/MenuItem, CommandPalette, NewTabDialog,
+                   NotificationsMenu, PanelSearchField) plus their internal helpers
+                   (use-modal-dialog, list-navigation, search-text)
   data-display/  - Table
   feedback/      - ErrorFallback
-  utils/         - cn, the polymorphic-ref helper, non-component constants - no
-                   React components here
+  utils/         - cn (tailwind-merge with the theme's custom names), the
+                   polymorphic-ref helper, control sizes, surface classes - no React
+                   components here
   <subfolder>/<name>.tsx
-  <subfolder>/<name>.stories.tsx   - every ui/ component has a matching story
+  <subfolder>/<name>.stories.tsx   - stories live next to the component
   .storybook/    - Storybook config (stories glob is recursive), isolated from the
                    rest of the monorepo
 hooks/      - pure-React hooks with 0 Next.js/Redux dependency
@@ -43,14 +46,29 @@ The root `index.ts` still re-exports every component directly from its own file
 (never through a per-subfolder `index.ts`) - this subfolder split does NOT add a
 barrel-of-barrels; see `index.ts`'s own comment.
 
+A few component contracts worth knowing before using them:
+
+- `Button` with `iconOnly` must get an `aria-label` (or `aria-labelledby`) - the props
+  type requires it.
+- `Menu` takes an `id` for the trigger's `aria-controls`; `MenuItem`'s optional `checked`
+  makes it one choice of a set (`menuitemradio` with `aria-checked`).
+- Spacing tokens (`xs`..`2xl`) are for `gap-`/`p-`/`m-` only; ESLint
+  (`no-spacing-size-class`) rejects them in `w-`/`h-`/`size-`/`min-`/`max-` classes.
+
 ## When to add something here (rule-of-2)
 
 Only when **≥2 real places** (2 apps, or 2 modules) need the exact same component/hook
-— a single consumer stays local to its own module/app. Every hook in `hooks/` today has
-a `STATUS` doc-comment noting it currently has 0 real consumer and the trigger
-condition for removing it if that stays true — this is an intentional, tracked
-exception (see `audit-architecture-security-review-2026-11-27.md`, repo
-`archetype-intranet-new`), not a pattern to copy without that note.
+— a single consumer stays local to its own module/app.
+
+Hooks with a real consumer today: `useWorkspaceTabs` (+ `clearWorkspaceTabs`, called on
+sign-out; tabs are stored per user) and `useCache` (`WorkspaceChrome`), `useStoredFlag`
+(`ShellSidebar`), `useMediaQuery` (`AppFrame`, `NewTabDialog`), `useFocusTrap`
+(`AppFrame`, the overlays' modal helper). The rest are exported ahead of a consumer as a
+tracked interim exception: each carries a "No consumer yet (rule-of-2 interim): remove if
+still unused by 2027-02-28" note. `validateFile` (with `useFileUpload`) returns an error
+code - `FileValidationError.code` is `too-large` / `extension-not-allowed` /
+`type-not-allowed` - for the caller to translate. Don't copy this pattern without that
+note.
 
 ## Commands
 
@@ -64,18 +82,13 @@ pnpm --filter @archetype/shared run type-check
 
 ## Test coverage status
 
-- `ui/`: every component (atoms, the full layout system, overlays, `Table`,
-  `ErrorFallback`) has a Storybook story (visual/interaction coverage); none have a
-  Vitest unit test (thin enough that the story + consuming apps' own tests cover
-  them) - matches the hooks-get-unit-tests/components-get-stories split documented in
-  `.claude/rules/components-and-hooks.md`'s Hooks section.
-- `hooks/`: `useDebounce`, `useThrottle` have real red/green-verified Vitest tests
-  (including fake-timer edge cases). `useControllableState`, `useBreakpoint` have
-  basic tests; none of those 4 have a real app consumer yet (see rule-of-2 note
-  above). `useStoredFlag`, `useMediaQuery`, `useWorkspaceTabs` (2026-12-01) DO have
-  real consumers (`apps/shell` and `apps/it-ticket`'s own `app/providers.tsx`) and
-  each has its own Vitest suite - `useWorkspaceTabs`'s is what caught a real bug
-  during development (the first page of a session never entering `recentIds`).
+- `ui/`: every component except `LanguageSwitcher` and `WorkspaceChrome` has a Storybook
+  story. Vitest tests cover the atoms with behavior (Avatar, Button, Divider, Link,
+  TextField), `ErrorFallback`, `Breadcrumb`, `LanguageSwitcher`, `TabStrip`, `AppFrame`,
+  the sidebar parts (except `SidebarSearch`), `WorkspaceChrome`, the overlays (except
+  `PanelSearchField`) and `cn`.
+- `hooks/`: every hook has a Vitest suite except `useUploadTask` (internal, covered
+  through `useFileUpload`/`useChunkUpload`).
 
 ## Full conventions
 

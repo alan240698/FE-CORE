@@ -256,6 +256,53 @@ backend.
 4. The component uses the auto-generated `useGetYourQuery()` — read
    `isLoading`/`isError`/`data`, don't call `fetch()` yourself.
 
+## 6. Adding a new business module (app)
+
+Never hand-create `apps/<name>/`. Local setup (Node 24, `.env.local` per app) is in
+`CONTRIBUTING.md`'s Setup section.
+
+1. `pnpm run create-module <name>` (an internal module, served at `/<name>` under the
+   shell's domain) or `pnpm run create-module <name> --zone standalone --domain <domain>`.
+   The name is validated first (`config/schemas.ts`: kebab-case, not `shell`/`api`/
+   `auth`/`login` or another shell route, not a duplicate).
+2. Review the `modules.config.ts` and `packages/shared/ui/layout/workspace/` diffs - give
+   the new page a real icon, description and Vietnamese label.
+3. `pnpm install`, then `pnpm run generate-infra` (`.env.example`, `Dockerfile`,
+   `base-path.generated.js`, `infra/swarm/<name>.yml`, the shell's zone route).
+4. `cp apps/<name>/.env.example apps/<name>/.env.local`, set the real
+   `NEXT_PUBLIC_API_BASE_URL`, then `pnpm --filter @archetype/<name> run build`.
+5. Fill `modules/<name>/{domain,store,components,types,mocks,messages}/` (sections 1-5
+   above), add an `e2e/*.spec.ts` for the critical path (CI runs it automatically) and
+   the team's line in `.github/CODEOWNERS`.
+
+Dev ports are assigned in `modules.config.ts` order: internal modules from 3101,
+standalone ones from 4101 (`scripts/generate-infra/module-info.ts`).
+
+## 7. Adding an environment variable or a feature flag
+
+Values are never hardcoded per app: they live in the root config files and are
+generated into every app's `.env.example`, `Dockerfile` (build args) and Swarm stack.
+
+- **Public, build-time** (`NEXT_PUBLIC_*`): add it to `SharedEnvironmentSchema` in
+  `environments.config.ts` with a schema from `config/schemas.ts` (not a bare
+  `z.string()`) and its committed default. If that default can only be a placeholder,
+  add the name to `DEPLOYMENT_BUILD_ARGS` (the Dockerfile then refuses to build without
+  `--build-arg`). Read it Zod-validated where it is used - an app's `env.ts`
+  (`createArchetypeEnv()`) or a small parser like `apiBaseUrl.ts`/`featureFlags.ts` -
+  with `process.env.NEXT_PUBLIC_X` written out literally (Next.js inlines only literal
+  reads) and no `?? "literal"` fallback (import the default from the config instead).
+- **Server-only, runtime**: `ServerEnvironmentSchema` in the same file; the stacks get
+  `${NAME:-default}`, so a deployment changes it without a rebuild.
+- **Secret**: `ServerSecretsSchema`, committed empty. Only `AUTH_COOKIE_SECRET` is wired
+  to a Docker secret today (`AUTH_COOKIE_SECRET_FILE` in
+  `scripts/generate-infra/templates/swarm-stack.ts`) - a new secret needs the same wiring.
+- **Feature flag**: `feature-flags.config.ts` (`NEXT_PUBLIC_FEATURE_*`, `"true"`/
+  `"false"`), only together with its first reader and a test of both states (see
+  `apps/it-ticket/modules/it-ticket/featureFlags.ts`).
+
+Then `pnpm run generate-infra`, commit the generated files (`pnpm run
+generate-infra:check` in CI catches a forgotten run) and update your own `.env.local`.
+
 ---
 
 Missing a HOWTO for something else you run into often? Add a new section to this file

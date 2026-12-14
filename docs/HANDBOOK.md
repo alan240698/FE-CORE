@@ -298,19 +298,21 @@ external system), not stop at internal config.
 **Correct example (actually applied today — see section 4.4):**
 
 ```ts
-const TicketSchema = z.object({
+// modules/it-ticket/types/ticket.ts
+export const TicketSchema = z.object({
   id: z.number(),
   title: z.string(),
-  priority: z.enum(["low", "medium", "high", "urgent"]),
-  status: z.enum(["open", "in_progress", "resolved", "closed"]),
-  createdAt: z.string(),
+  priority: TicketPrioritySchema, // z.enum(["low", "medium", "high", "urgent"])
+  status: TicketStatusSchema, // z.enum(["open", "in_progress", "resolved", "closed"])
+  createdAt: InstantSchema, // RFC 3339 with a zone (@archetype/core datetime)
 });
 
+// modules/it-ticket/store/ticketApi.ts
 const ticketApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getTickets: builder.query<Ticket[], void>({
-      query: () => "/tickets",
-      transformResponse: (raw) => z.array(TicketSchema).parse(raw),
+      query: () => TICKETS_PATH,
+      transformResponse: (raw) => parseApiResponse(z.array(TicketSchema), raw, "getTickets"),
     }),
   }),
 });
@@ -665,8 +667,8 @@ already correct.
 **Rule:**
 
 1. Unit/component tests: Vitest + React Testing Library + MSW. MSW handlers ALWAYS go
-   in their own file (`mocks/handlers.ts` for a module, or a `*.mocks.ts` file next to
-   the test for an app-level component) — do NOT define the default handlers inline in
+   in their own file (`modules/<module>/mocks/handlers.ts` for a module,
+   `app/mocks/handlers.ts` for an app-level component - see `apps/shell/app/mocks/`) — do NOT define the default handlers inline in
    the test file. A per-test override (`server.use(...)` for one error case) is fine.
 2. E2E: Playwright, **1 test per module** for exactly 1 critical path (the
    minimal-E2E policy) — don't write E2E tests for every screen.
@@ -774,11 +776,11 @@ with a comment citing that evidence.
    "which tests are covered, which aren't." A package only requires a README once it's
    complex enough to need its own starting point (many files, its own
    process/workflow like Storybook, or it's a foundation package many apps depend on)
-   — a 1-2 file package that already explains itself through its name + comments in
+   — a small package that already explains itself through its name + comments in
    `index.ts` is NOT required to have one (see the Exception below). This is why
-   `tsconfig`/`eslint-config`/`i18n`/`test-utils` currently have 0 README and are NOT
-   violating this rule — each of those packages is only 1-3 files, already
-   self-explanatory.
+   `tsconfig`/`eslint-config`/`i18n`/`test-utils`/`env-schema`/`next-config`/
+   `tailwind-config` currently have no README and are NOT violating this rule
+   (`packages/core` has its `CLAUDE.md` instead, rule 3; `packages/shared` has a README).
 2. A BIG architecture decision (affecting ≥2 modules or not cheaply reversible) → write
    an ADR in `docs/adr/` (see `0001-no-shared-bundle-across-zones.md` as a template).
 3. A FIXED package (Open/Closed, like `packages/core`) MUST have its own `CLAUDE.md`
@@ -851,8 +853,10 @@ Before approving a PR, check:
 A feature is considered DONE when:
 
 - [ ] The code passes `pnpm exec turbo run lint type-check test build` cleanly across
-      the whole repo.
-- [ ] `pnpm run depcruise` — 0 new circular dependencies.
+      the whole repo, plus `pnpm run type-check:root` and `pnpm run test:root` (root
+      config files and `scripts/`, outside turbo).
+- [ ] `pnpm run generate-infra:check` is clean.
+- [ ] `pnpm run depcruise` — 0 new circular dependencies or boundary violations.
 - [ ] `pnpm exec prettier --check .` is clean.
 - [ ] There's at least 1 real test for the success path + 1 for the error path (if
       error handling exists).
@@ -896,7 +900,7 @@ a new module):
 | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ESLint `consistent-type-imports`                                                                                   | ✅ Already have it (`packages/eslint-config/typescript-style.js:13`)                                                                                                                                                                                                                                                                                                                                                                                              |
 | TruffleHog secret scanning in CI                                                                                   | ✅ Already have it (`ci-frontend.yml`, hard gate, `--only-verified`)                                                                                                                                                                                                                                                                                                                                                                                              |
-| `docs/HOWTO.md`                                                                                                    | ✅ Already have it, you're reading it                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `docs/HOWTO.md`                                                                                                    | ✅ Already have it (step-by-step tasks, incl. a new module and a new env variable)                                                                                                                                                                                                                                                                                                                                                                                |
 | `CONTRIBUTING.md` + PR template                                                                                    | ✅ Already have them (`CONTRIBUTING.md`, `.github/pull_request_template.md`)                                                                                                                                                                                                                                                                                                                                                                                      |
 | `packages/shared/ui/layout/frame/page-header.tsx`                                                                  | ✅ Already have it, used in both `page.tsx` files                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Zod schema for `Ticket`/`MenuItem`/the refresh response                                                            | ✅ Already have it (section 4.4)                                                                                                                                                                                                                                                                                                                                                                                                                                  |

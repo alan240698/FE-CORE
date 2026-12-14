@@ -10,8 +10,8 @@ Full rationale: `docs/HANDBOOK.md` §12, `docs/HOWTO.md` §3.
 1. **Unit/component tests: Vitest + React Testing Library + MSW.** Never mock the
    Redux store (`redux-mock-store` doesn't work with RTK Query's real middleware) —
    mock the network with MSW instead.
-2. **MSW handlers live in their own file** (`mocks/handlers.ts` for a module, or a
-   sibling `*.mocks.ts` for an app-level component) — never inline in the test file.
+2. **MSW handlers live in their own file** (`modules/<name>/mocks/handlers.ts` for a
+   module, `app/mocks/handlers.ts` for app-level code) — never inline in the test file.
 3. **E2E (Playwright): one test per module's critical write/read path** — this repo's
    deliberate minimal-E2E policy, not full screen coverage. Don't add an E2E test for
    every screen; add one for a genuinely critical flow.

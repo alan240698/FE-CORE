@@ -24,7 +24,9 @@
 > | An API call / auth / anything security-sensitive | `docs/HANDBOOK.md` §6+§9, `.claude/rules/api-and-security.md`                                                                                                     |
 > | Constants / shared values                        | `docs/HANDBOOK.md` §5                                                                                                                                             |
 > | Tests                                            | `docs/HANDBOOK.md` §12, `.claude/rules/testing.md`                                                                                                                |
-> | A brand-new module/app                           | `docs/HOWTO.md`, run `pnpm run create-module <name>` — never hand-create `apps/<name>/`                                                                           |
+> | A brand-new module/app                           | `docs/HOWTO.md` §6, run `pnpm run create-module <name>` — never hand-create `apps/<name>/`                                                                        |
+> | A new env variable or feature flag               | `docs/HOWTO.md` §7, rule 10/11 below                                                                                                                              |
+> | Build, deploy, per-environment values            | `infra/README.md`                                                                                                                                                 |
 >
 > `.claude/rules/*.md` hold the same rules in short, path-scoped form Claude Code loads
 > automatically by file glob — they summarize, not replace, the handbook. `.claude/skills/`
@@ -48,19 +50,29 @@
 ## Commands
 
 ```bash
-pnpm install              # always run from repo root
-pnpm run dev              # turbo run dev (all apps)
+pnpm install              # always run from repo root (Node 24 from .nvmrc, engine-strict)
+pnpm run dev              # turbo run dev: type-check + lint each app first, then
+                          # shell on :3000 and it-ticket on :3101 (PORT overrides)
 pnpm run build            # turbo run build
 pnpm run lint             # turbo run lint
-pnpm run type-check       # turbo run type-check
+pnpm run type-check       # turbo run type-check (apps: next typegen && tsc --noEmit)
 pnpm run test             # turbo run test
 pnpm run type-check:root  # root *.config.ts, config/ and scripts/ (outside turbo)
 pnpm run test:root        # their tests (node:test via tsx)
+pnpm run generate-infra   # regenerate .env.example, Dockerfiles, stacks, zone routes
+pnpm run generate-infra:check  # fails if a generated file is stale (CI gate)
+pnpm run depcruise        # dependency direction + circular dependencies
+pnpm run create-module <name>  # scaffold a new module app (see CONTRIBUTING.md)
 
-# Scope a command to one package:
+# Scope a command to one package (a direct dev server skips the lint/type-check gate):
+pnpm --filter @archetype/it-ticket run dev
 pnpm --filter @archetype/it-ticket run build
 pnpm --filter @archetype/core run test
+pnpm --filter @archetype/shared run storybook   # :6006
 ```
+
+Running locally needs each app's `apps/<app>/.env.local` (copy `.env.example`, then set
+the real `NEXT_PUBLIC_API_BASE_URL`) - see rule 10 below and `CONTRIBUTING.md`.
 
 ## Repo structure
 
@@ -78,6 +90,12 @@ packages/tailwind-config/ - shared brand tokens (Archetype Group design system)
 packages/next-config/     - shared Next.js config base, withBaseConfig() (output: standalone, security headers except CSP)
 packages/env-schema/      - env var validation (@t3-oss/env-nextjs + Zod)
 packages/tsconfig/        - shared tsconfig bases
+modules.config.ts         - which modules exist and how each is routed (internal/standalone)
+environments.config.ts    - every env value's committed default (rule 10)
+feature-flags.config.ts   - feature flag defaults (rule 11)
+config/schemas.ts         - shared zod schemas validating the three root configs
+scripts/                  - generate-infra, create-module, print-env, run-e2e, dev-with-port
+infra/swarm/<app>.yml     - generated Docker Swarm stacks (deploy steps: infra/README.md)
 ```
 
 ## Rules that apply everywhere in this repo
@@ -124,23 +142,38 @@ packages/tsconfig/        - shared tsconfig bases
     `.env.example` or hardcode the value a 4th time somewhere else; change
     `environments.config.ts` and re-run `pnpm run generate-infra`.
     - Copy the generated `.env.example` to `.env.local` (never commit `.env.local`) to
-      run locally. Images are built once and promoted across environments, so there are
-      no per-environment `.env.<stage>` files.
+      run locally, and set the real `NEXT_PUBLIC_API_BASE_URL` there (an http URL is
+      accepted locally; only the committed value must be https). For UI work without a
+      backend, `apps/<app>/.env.development.local` may set
+      `NEXT_PUBLIC_AUTH_REQUIRE_SIGN_IN=false` (read by `next dev` only, never by a build).
+    - `NEXT_PUBLIC_*` values are compiled into the bundle, so **an image belongs to one
+      environment**: each environment builds its own image with its own `--build-arg`s.
+      There are no committed per-environment `.env.<stage>` files.
     - Server-only runtime values (`AUTH_REFRESH_TOKEN_TTL_SECONDS`,
       `AUTH_TRUSTED_PROXY_HOPS`, `CSP_IMG_SRC`/`CSP_CONNECT_SRC`/`CSP_FRAME_SRC`) and the
       `AUTH_COOKIE_SECRET` secret (`AUTH_COOKIE_SECRET_FILE` in Swarm, from a Docker
       secret) are also declared in `environments.config.ts` and read at runtime (the
-      `CSP_*` ones once per server start) — change them per deployment, no rebuild. The shell also needs `ZONE_URL_<MODULE>` for every internal module at
-      runtime (the generated `infra/swarm/shell.yml` defaults it to the module's service; a deployment may override it with any bare http(s) origin - the shell refuses anything else). Only internal modules are
+      `CSP_*` ones once per server start) — change them per deployment, no rebuild.
+      Cloudflare Turnstile (`useCaptcha`) needs
+      `CSP_FRAME_SRC=https://challenges.cloudflare.com`.
+    - The shell also needs `ZONE_URL_<MODULE>` (e.g. `ZONE_URL_IT_TICKET`) for every
+      internal module at runtime: the generated `infra/swarm/shell.yml` defaults it to
+      the module's service (`http://it-ticket-web:3000`), a deployment may override it
+      with any bare http(s) origin, and the shell's generated `zoneOrigin()` answers 503
+      for anything else - or for an unset value in production (`next dev` falls back to
+      the module's local port, e.g. `http://localhost:3101`). Only internal modules are
       proxied by the shell: a standalone module has its own origin and never receives
       the shell's cookies.
     - **No real host is committed** (security): `NEXT_PUBLIC_API_BASE_URL` defaults to
       the placeholder `https://api.example.com`, and examples/tests use `example.com`.
-      Each deployment supplies the real values: `docker build --build-arg
-NEXT_PUBLIC_API_BASE_URL=<api url>` (the generated Dockerfile fails without it -
-      list in `DEPLOYMENT_BUILD_ARGS`), and `REGISTRY=<host> IMAGE_TAG=<tag> docker stack
-deploy` (the generated stacks refuse to deploy without them). Locally, put the real
-      API URL in `.env.local`. Per-environment build/deploy steps: `infra/README.md`.
+      Each deployment supplies the real values:
+      `docker build --build-arg NEXT_PUBLIC_API_BASE_URL=<api url>` (the generated
+      Dockerfile fails without it - the list is `DEPLOYMENT_BUILD_ARGS`), and
+      `REGISTRY=<host> IMAGE_TAG=<tag> docker stack deploy` (the generated stacks refuse
+      to deploy without them; the optional `STACK_SETTINGS` variables - Traefik
+      entrypoint/cert resolver/network, replicas, CPU/memory - default per stack).
+      Locally, put the real API URL in `.env.local`. Per-environment build/deploy steps:
+      `infra/README.md`.
     - Every value is validated by the shared schemas in `config/schemas.ts` (https API
       base, CSP origin lists, module names/domains, NEXT_PUBLIC_ only for public values,
       secrets always committed empty, no quotes/`$`/line breaks that could inject into a
@@ -208,4 +241,6 @@ The Laravel backend (`archetype-intranet-new`) is a separate git repo, by explic
 decision; backend tickets (IAM/0xx, Shared/0xx) live in its `docs/tasks/`. This repo's
 own `docs/adr/` holds architecture decisions specific to this codebase — e.g.
 `0001-no-shared-bundle-across-zones.md` (why Module Federation / CDN-shared bundles are
-rejected for now, and the threshold for revisiting that).
+rejected for now, and the threshold for revisiting that) and
+`0002-ai-ready-engineering-system.md` (why `.claude/` has rules, skills and commands but
+no agents).

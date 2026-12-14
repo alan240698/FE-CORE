@@ -8,7 +8,7 @@ supplies its own values at build and deploy time; the same commit builds for all
 | Value                                                                                                                                              | When         | How                                                                                                                                                                        |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_API_BASE_URL`                                                                                                                         | image build  | `--build-arg` - **required**, the build fails without it                                                                                                                   |
-| Other `NEXT_PUBLIC_*` (auth methods, sign-in, time zone, feature flags)                                                                            | image build  | `--build-arg` - optional, defaults from `environments.config.ts`                                                                                                           |
+| Other `NEXT_PUBLIC_*` (auth methods, sign-in, time zone, feature flags)                                                                            | image build  | `--build-arg` - optional, defaults from `environments.config.ts` / `feature-flags.config.ts`                                                                               |
 | `REGISTRY`, `IMAGE_TAG`                                                                                                                            | stack deploy | shell env - **required**, the deploy fails without them                                                                                                                    |
 | `AUTH_REFRESH_TOKEN_TTL_SECONDS`, `AUTH_TRUSTED_PROXY_HOPS`, `CSP_*_SRC`                                                                           | stack deploy | shell env - optional, defaults from `environments.config.ts`; no rebuild                                                                                                   |
 | `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERT_RESOLVER`, `TRAEFIK_NETWORK`, `REPLICAS`, `CPU_LIMIT`, `MEMORY_LIMIT`, `CPU_RESERVATION`, `MEMORY_RESERVATION` | stack deploy | shell env - optional, defaults in `STACK_SETTINGS` (`scripts/generate-infra/templates/swarm-stack.ts`)                                                                     |
@@ -21,7 +21,15 @@ so a deploy can never pull another environment's image.
 
 ## Commands
 
-Build context is always the repo root.
+Once per cluster (names must match the stacks: the secret is `auth_cookie_secret`, the
+network `traefik-public` unless `TRAEFIK_NETWORK` says otherwise):
+
+```bash
+openssl rand -base64 32 | docker secret create auth_cookie_secret -
+docker network create --driver overlay --opt encrypted traefik-public
+```
+
+Per release: build context is always the repo root; images are named `<app>-web`.
 
 ```bash
 docker build -f apps/shell/Dockerfile \
@@ -37,7 +45,12 @@ REGISTRY=registry.example.com IMAGE_TAG=<sha>-staging \
 ```
 
 Check a stack file before deploying: `REGISTRY=... IMAGE_TAG=... docker stack config -c
-infra/swarm/shell.yml`.
+infra/swarm/shell.yml` (it fails when `REGISTRY` or `IMAGE_TAG` is unset). `IMAGE_TAG` is
+also passed as `RELEASE_SHA`, reported as `version` by each app's `/api/health`.
+
+The stacks and Dockerfiles are generated (`pnpm run generate-infra`) from
+`modules.config.ts`, `environments.config.ts` and `feature-flags.config.ts` - never edit
+them by hand.
 
 ## Caches
 
